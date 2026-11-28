@@ -15,6 +15,7 @@ export interface PromoSystemFlags {
   builder: boolean;
   acrilicas: boolean;
   esmaltado_gel?: boolean;
+  rubber?: boolean;
 }
 
 export interface PromoLevelFlags {
@@ -73,6 +74,7 @@ export interface PromoDesign {
     builder: boolean;
     acrilicas: boolean;
     esmaltado_gel?: boolean;
+    rubber?: boolean;
   };
   allowedLevels?: PromoLevelFlags;
   promoType?: PromoType;
@@ -382,6 +384,9 @@ export interface UserProfile {
   reference?: string;
   isEmailVerified?: boolean;
   verificationToken?: string;
+  verificationTokenExpiresAt?: number;
+  /** ISO timestamp used to resolve cross-device merges (Supabase site_state). */
+  updatedAt?: string;
 }
 
 export interface BeeCoinTransaction {
