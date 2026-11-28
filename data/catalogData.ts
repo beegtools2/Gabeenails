@@ -875,13 +875,52 @@ export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
   },
 ];
 
+/** Imagen por defecto del inventario (archivo real incluido en /public/assets/aistudio). */
+export const INVENTORY_FALLBACK_IMAGE = '/assets/aistudio/CREMAS.jpg';
+
+/** Rutas antiguas que nunca existieron en el repositorio y dejaban la tarjeta sin foto. */
+const LEGACY_INVENTORY_IMAGES = new Set([
+  '/assets/aistudio/PO_1_f5e6a392.JPG',
+  '/assets/aistudio/PO_2_4dd05dab.JPG',
+  '/assets/aistudio/PO_3_401fe5ea.JPG',
+  '/assets/aistudio/PO_glazed_rose.jpg',
+]);
+
+/**
+ * Normaliza la foto de un producto de Cuidado & Bienestar sin importar si viene
+ * del catálogo inicial, localStorage, Firestore o un snapshot remoto de Supabase.
+ * Las URLs públicas (Supabase Storage u otro CDN) se conservan tal cual.
+ */
+export function normalizeInventoryImage(image?: string | null, name = ''): string {
+  const value = image?.trim();
+  if (!value || LEGACY_INVENTORY_IMAGES.has(value)) {
+    const label = name.toLowerCase();
+    if (label.includes('aceite') || label.includes('cutícula') || label.includes('cuticula')) {
+      return '/assets/aistudio/ACEITE.jpg';
+    }
+    if (label.includes('esponja')) {
+      return '/assets/aistudio/ESPONJAS.jpg';
+    }
+    return INVENTORY_FALLBACK_IMAGE;
+  }
+  return value;
+}
+
+export function normalizeInventoryList(items: InventoryItem[]): InventoryItem[] {
+  if (!Array.isArray(items)) return INITIAL_INVENTORY_DATA;
+  return items.map((item) => ({
+    ...item,
+    image: normalizeInventoryImage(item.image, item.name),
+  }));
+}
+
 export const INITIAL_INVENTORY_DATA: InventoryItem[] = [
   {
     id: 'inv-01',
     name: 'CREMA DE MANOS FRUTAL',
     price: 15.00,
     stock: 10,
-    image: '/assets/aistudio/PO_1_f5e6a392.JPG',
+    image: INVENTORY_FALLBACK_IMAGE,
     description: 'Crema hidratante de manos frutal con extractos naturales y textura ligera.',
     active: true,
     featuredInCarousel: true,
@@ -897,7 +936,7 @@ export const INITIAL_INVENTORY_DATA: InventoryItem[] = [
     name: 'ACEITE DE CUTÍCULA NUTRITIVO',
     price: 18.00,
     stock: 8,
-    image: '/assets/aistudio/PO_2_4dd05dab.JPG',
+    image: '/assets/aistudio/ACEITE.jpg',
     description: 'Aceite de almendras y vitamina E para reparar y nutrir la cutícula profundamente.',
     active: true,
     featuredInCarousel: true,
