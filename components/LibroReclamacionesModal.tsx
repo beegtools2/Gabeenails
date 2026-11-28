@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, BookOpen, Send, CheckCircle2, AlertCircle, Paperclip, Loader2 } from 'lucide-react';
 import { GabeeBeeMark } from './GabeeBeeMark';
+import { compressImage } from '../utils/imageUtils';
 
 interface LibroReclamacionesModalProps {
   isOpen: boolean;
@@ -116,23 +117,15 @@ export const LibroReclamacionesModal: React.FC<LibroReclamacionesModalProps> = (
     }
 
     const converted = await Promise.all(
-      selected.map(
-        (file) =>
-          new Promise<EvidenceAttachment>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => {
-              const preview = String(reader.result || '');
-              resolve({
-                filename: file.name,
-                contentType: file.type || 'image/jpeg',
-                content: preview.includes(',') ? preview.split(',')[1] : preview,
-                preview,
-              });
-            };
-            reader.onerror = () => reject(new Error(`No se pudo leer "${file.name}".`));
-            reader.readAsDataURL(file);
-          })
-      )
+      selected.map(async (file) => {
+        const preview = await compressImage(file, 1400, 0.82);
+        return {
+          filename: file.name,
+          contentType: 'image/jpeg',
+          content: preview.includes(',') ? preview.split(',')[1] : preview,
+          preview,
+        } as EvidenceAttachment;
+      })
     );
     setEvidence((prev) => [...prev, ...converted]);
   };
@@ -166,7 +159,7 @@ export const LibroReclamacionesModal: React.FC<LibroReclamacionesModalProps> = (
       <div
         className="relative border border-[#5D3704]/20 rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
         style={{
-          backgroundImage: 'var(--site-window-pattern)',
+          backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
           backgroundSize: '240px auto',
           backgroundRepeat: 'repeat',
         }}
@@ -178,7 +171,7 @@ export const LibroReclamacionesModal: React.FC<LibroReclamacionesModalProps> = (
           className="relative z-10 p-5 sm:p-6 border-b border-[#5D3704]/15 flex items-center justify-between gap-4"
           style={{
             backgroundColor: '#FAF7F2',
-            backgroundImage: 'var(--site-window-pattern)',
+            backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
             backgroundSize: '200px auto',
             backgroundPosition: 'center',
             backgroundRepeat: 'repeat',

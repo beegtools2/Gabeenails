@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { compressImage } from '../utils/imageUtils';
 import { NailViewer3D } from './NailViewer3D';
 import { NAIL_SHAPES, NAIL_LENGTHS, NAIL_SYSTEMS, getServicePrices } from '../data/catalogData';
 import { DesignLevel } from '../types';
@@ -101,10 +102,9 @@ export const CustomServiceBuilder: React.FC = () => {
     }
 
     const filesToProcess = files.slice(0, remainingSlots);
-    filesToProcess.forEach((file) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const result = reader.result as string;
+    for (const file of filesToProcess) {
+      try {
+        const result = await compressImage(file, 1400, 0.82);
         setPhotoPreviews((prev) => {
           const updated = [...prev, result].slice(0, 3);
           setCustomConfig((cPrev) => ({
@@ -114,9 +114,10 @@ export const CustomServiceBuilder: React.FC = () => {
           }));
           return updated;
         });
-      };
-      reader.readAsDataURL(file);
-    });
+      } catch (err) {
+        console.warn('No se pudo procesar la imagen de referencia:', err);
+      }
+    }
   };
 
   return (

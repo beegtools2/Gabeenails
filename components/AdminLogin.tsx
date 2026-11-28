@@ -46,7 +46,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({
           <div className="relative">
             <div className="flex justify-center mb-4">
               <img
-                src="/assets/aistudio/Logo_Abejita_Sin_Circulo_Gold.png"
+                src="/assets/aistudio/Logo_Abejita_Sin_Circulo_Gold.PNG"
                 alt="Gabee Studio"
                 className="h-16 w-auto object-contain drop-shadow-[0_0_8px_rgba(212,175,55,0.4)]"
                 draggable={false}

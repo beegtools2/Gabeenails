@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { GabeeLogo } from './GabeeLogo';
 import { BeeCoinIcon } from './BeeCoinIcon';
 import {
   Calendar,
@@ -8,7 +7,6 @@ import {
   X,
   Search,
   Share2,
-  Sparkles,
   CheckCheck,
 } from 'lucide-react';
 
@@ -21,7 +19,6 @@ export const Navbar: React.FC = () => {
     setIsCoursesModalOpen,
     setIsPressOnModalOpen,
     setShowAdditionalsModal,
-    openBooking,
     settings,
     promoDesigns,
     setSelectedPromoForDetails,
@@ -130,7 +127,7 @@ export const Navbar: React.FC = () => {
             title="Inicio"
           >
             <img
-              src="/assets/aistudio/Logo_Abejita_Sin_Circulo_Gold.png"
+              src="/assets/aistudio/Logo_Abejita_Sin_Circulo_Gold.PNG"
               alt="Gabee Studio"
               className="h-12 sm:h-14 w-auto object-contain transition-all duration-300 drop-shadow-[0_0_6px_rgba(212,175,55,0.4)] group-hover:drop-shadow-[0_0_10px_rgba(212,175,55,0.65)]"
               draggable={false}
@@ -226,7 +223,12 @@ export const Navbar: React.FC = () => {
                     />
                   ) : (
                     <div className="w-6 h-6 rounded-full bg-[#F2E6D0] border border-[#DFC89E] flex items-center justify-center overflow-hidden shrink-0">
-                      <GabeeLogo size="sm" showSubtitle={false} className="scale-[0.55]" />
+                      <img
+                        src="/assets/aistudio/Logo_Abejita_Sin_Circulo_Gold.PNG"
+                        alt="Gabee Studio"
+                        className="w-full h-full object-contain p-[2px]"
+                        draggable={false}
+                      />
                     </div>
                   )}
                   <span className="text-[11px] sm:text-xs font-['Cinzel'] font-bold text-[#5D3704] max-w-[72px] sm:max-w-[110px] truncate">
@@ -375,51 +377,7 @@ export const Navbar: React.FC = () => {
                 MÁS DE MÍ
               </button>
 
-              <div className="h-px bg-[#D4AF37]/25 my-1" />
-              <button
-                type="button"
-                onClick={() => {
-                  setShowTermsModal(true);
-                  setMobileMenuOpen(false);
-                }}
-                className="text-left py-2.5 px-3 rounded-xl hover:bg-[#D4AF37]/10 transition-colors cursor-pointer"
-              >
-                TÉRMINOS Y CONDICIONES
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAdditionalsModal(true);
-                  setMobileMenuOpen(false);
-                }}
-                className="text-left py-2.5 px-3 rounded-xl hover:bg-[#D4AF37]/10 transition-colors cursor-pointer flex items-center gap-1.5"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-[#8C6B1C]" />
-                <span>SERVICIOS ADICIONALES</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowGuideModal(true);
-                  setMobileMenuOpen(false);
-                }}
-                className="text-left py-2.5 px-3 rounded-xl hover:bg-[#D4AF37]/10 transition-colors cursor-pointer"
-              >
-                GUÍA DE MEDIDAS
-              </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                openBooking('promotion');
-                setMobileMenuOpen(false);
-              }}
-              className="w-full py-3 px-4 rounded-full bg-[#F3E4C3] border border-[#DFC89E] text-[#5D3704] text-xs font-['Cinzel'] font-bold flex items-center justify-center gap-2 hover:bg-[#D4AF37]/10 hover:text-[#B8942A] transition-colors cursor-pointer"
-            >
-              <Calendar className="w-4 h-4" />
-              <span>AGENDAR CITA</span>
-            </button>
           </div>
         )}
       </header>

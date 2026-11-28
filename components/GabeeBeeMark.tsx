@@ -29,7 +29,7 @@ export const GabeeBeeMark: React.FC<GabeeBeeMarkProps> = ({
         }}
       />
       <img
-        src="/assets/aistudio/Logo_Abejita_Sin_Circulo_Gold.png"
+        src="/assets/aistudio/Logo_Abejita_Sin_Circulo_Gold.PNG"
         alt="Gabee Studio"
         className="relative w-full h-full object-contain select-none drop-shadow-[0_0_7px_rgba(212,175,55,0.45)]"
         draggable={false}

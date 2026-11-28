@@ -182,7 +182,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete }) => {
 
             {/* BASE LAYER: Translucent outline/silhouette of the clean bee */}
             <img
-              src="/assets/aistudio/Logo_Abejita_Sin_Circulo_Gold.png"
+              src="/assets/aistudio/Logo_Abejita_Sin_Circulo_Gold.PNG"
               alt="Gabee Studio - Isotipo Oficial Abejita"
               className="w-full h-full object-contain select-none opacity-20 filter contrast-125"
             />
@@ -191,7 +191,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete }) => {
                 so the golden glow dissolves softly in every direction */}
             <div className="absolute inset-0 animate-bee-fill pointer-events-none overflow-visible">
               <img
-                src="/assets/aistudio/Logo_Abejita_Sin_Circulo_Gold.png"
+                src="/assets/aistudio/Logo_Abejita_Sin_Circulo_Gold.PNG"
                 alt="Gabee Studio - Isotipo Oficial Abejita Dorada"
                 className="w-full h-full object-contain select-none drop-shadow-[0_0_20px_rgba(212,175,55,0.9)] filter brightness-105"
               />

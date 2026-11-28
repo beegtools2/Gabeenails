@@ -38,7 +38,6 @@ import {
   DEFAULT_PRESS_ON_PROMO_DETAILS_BLOCKS,
 } from '../data/catalogData';
 import { AdditionalItem } from '../data/additionalsData';
-import { GabeeLogo } from './GabeeLogo';
 import { BeeCoinIcon } from './BeeCoinIcon';
 import { safeGetLocalStorage, safeSetLocalStorage } from '../utils/storageUtils';
 import { compressImage } from '../utils/imageUtils';
@@ -96,6 +95,7 @@ const SERVICE_SYSTEM_LABELS: Record<string, string> = {
   builder_gel: 'Builder Gel',
   builder: 'Builder Gel',
   acrilicas: 'Uñas Acrílicas',
+  rubber: 'Rubber',
 };
 
 interface AdminPanelProps {
@@ -321,6 +321,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       builder: boolean;
       acrilicas: boolean;
       esmaltado_gel: boolean;
+      rubber: boolean;
     };
     allowedLevels: {
       sencillo: boolean;
@@ -334,6 +335,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       builder: boolean;
       acrilicas: boolean;
       esmaltado_gel: boolean;
+      rubber: boolean;
     };
     companionAllowedLevels: {
       sencillo: boolean;
@@ -352,10 +354,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     recommendedSystem: 'Softgel o Polygel',
     featured: false,
     active: true,
-    allowedSystems: { polygel: true, softgel: true, builder: true, acrilicas: false, esmaltado_gel: false },
+    allowedSystems: { polygel: true, softgel: true, builder: true, acrilicas: false, esmaltado_gel: false, rubber: false },
     allowedLevels: { sencillo: false, moderado: true, complejo: false },
     promoType: 'clasica',
-    companionAllowedSystems: { polygel: true, softgel: true, builder: true, acrilicas: false, esmaltado_gel: false },
+    companionAllowedSystems: { polygel: true, softgel: true, builder: true, acrilicas: false, esmaltado_gel: false, rubber: false },
     companionAllowedLevels: { sencillo: false, moderado: true, complejo: false },
     companionOptions: '',
     promoDetailsTitle: DEFAULT_PROMO_DETAILS_TITLE,
@@ -1009,16 +1011,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         featured: !!promoToEdit.featured,
         active: promoToEdit.active !== false,
         allowedSystems: promoToEdit.allowedSystems
-          ? { ...promoToEdit.allowedSystems, esmaltado_gel: promoToEdit.allowedSystems.esmaltado_gel === true }
-          : { polygel: true, softgel: true, builder: true, acrilicas: false, esmaltado_gel: false },
+          ? {
+              ...promoToEdit.allowedSystems,
+              esmaltado_gel: promoToEdit.allowedSystems.esmaltado_gel === true,
+              rubber: promoToEdit.allowedSystems.rubber === true,
+            }
+          : { polygel: true, softgel: true, builder: true, acrilicas: false, esmaltado_gel: false, rubber: false },
         allowedLevels: promoToEdit.allowedLevels || { sencillo: false, moderado: true, complejo: false },
         promoType: normalizePromoType(promoToEdit.promoType),
         companionAllowedSystems: promoToEdit.companionAllowedSystems
           ? {
               ...promoToEdit.companionAllowedSystems,
               esmaltado_gel: promoToEdit.companionAllowedSystems.esmaltado_gel === true,
+              rubber: promoToEdit.companionAllowedSystems.rubber === true,
             }
-          : { polygel: true, softgel: true, builder: true, acrilicas: false, esmaltado_gel: false },
+          : { polygel: true, softgel: true, builder: true, acrilicas: false, esmaltado_gel: false, rubber: false },
         companionAllowedLevels: promoToEdit.companionAllowedLevels || { sencillo: false, moderado: true, complejo: false },
         companionOptions: promoToEdit.companionOptions || '',
         promoDetailsTitle: promoToEdit.promoDetailsTitle || DEFAULT_PROMO_DETAILS_TITLE,
@@ -1038,10 +1045,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         recommendedSystem: 'Softgel o Polygel',
         featured: false,
         active: true,
-        allowedSystems: { polygel: true, softgel: true, builder: true, acrilicas: false, esmaltado_gel: false },
+        allowedSystems: { polygel: true, softgel: true, builder: true, acrilicas: false, esmaltado_gel: false, rubber: false },
         allowedLevels: { sencillo: false, moderado: true, complejo: false },
         promoType: 'clasica',
-        companionAllowedSystems: { polygel: true, softgel: true, builder: true, acrilicas: false, esmaltado_gel: false },
+        companionAllowedSystems: { polygel: true, softgel: true, builder: true, acrilicas: false, esmaltado_gel: false, rubber: false },
         companionAllowedLevels: { sencillo: false, moderado: true, complejo: false },
         companionOptions: '',
         promoDetailsTitle: DEFAULT_PROMO_DETAILS_TITLE,
@@ -1708,14 +1715,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     }
   };
 
-  const handlePressOnImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePressOnImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPressOnForm((prev) => ({ ...prev, image: reader.result as string }));
-      };
-      reader.readAsDataURL(file);
+      try {
+        const compressed = await compressImage(file, 1400, 0.82);
+        setPressOnForm((prev) => ({ ...prev, image: compressed }));
+      } catch (err) {
+        console.warn('No se pudo procesar la imagen Press On:', err);
+      }
     }
   };
 
@@ -1822,14 +1830,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     setShowServiceModal(false);
   };
 
-  const handleServiceImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleServiceImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setServiceForm((prev) => ({ ...prev, image: reader.result as string }));
-      };
-      reader.readAsDataURL(file);
+      try {
+        const compressed = await compressImage(file, 1400, 0.82);
+        setServiceForm((prev) => ({ ...prev, image: compressed }));
+      } catch (err) {
+        console.warn('No se pudo procesar la imagen del servicio:', err);
+      }
     }
   };
 
@@ -1841,14 +1850,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     }));
   };
 
-  const handleQrUpload = (e: React.ChangeEvent<HTMLInputElement>, field: 'yapeQrImage' | 'plinQrImage' | 'bcpQrImage') => {
+  const handleQrUpload = async (e: React.ChangeEvent<HTMLInputElement>, field: 'yapeQrImage' | 'plinQrImage' | 'bcpQrImage') => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setSettingsForm((prev) => ({ ...prev, [field]: reader.result as string }));
-      };
-      reader.readAsDataURL(file);
+      try {
+        const compressed = await compressImage(file, 900, 0.85);
+        setSettingsForm((prev) => ({ ...prev, [field]: compressed }));
+      } catch (err) {
+        console.warn('No se pudo procesar la imagen QR:', err);
+      }
     }
   };
 
@@ -1938,7 +1948,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         {/* Top Header of Admin Console */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-8 border-b border-[#E8DEC9]">
           <div className="flex items-center gap-3.5">
-            <GabeeLogo size="sm" />
+            <img
+              src="/assets/aistudio/Logo_Abejita_Sin_Circulo_Gold.PNG"
+              alt="Gabee Studio"
+              className="h-11 w-11 sm:h-12 sm:w-12 object-contain shrink-0 drop-shadow-[0_1px_4px_rgba(212,175,55,0.25)]"
+              draggable={false}
+            />
             <div>
               <span className="text-[10px] font-brand uppercase tracking-widest text-[#947D68]">
                 Panel de Administración Oficial
@@ -5652,41 +5667,50 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                   <label className="block font-['Cinzel'] font-bold text-xs text-[#5D3704]">
                     Sistemas Permitidos en esta Promoción (Toggles)
                   </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                    {[
-                      { id: 'polygel', label: 'POLYGEL' },
-                      { id: 'softgel', label: 'SOFT GEL' },
-                      { id: 'builder', label: 'BUILDER GEL' },
-                      { id: 'acrilicas', label: 'ACRÍLICAS' },
-                      { id: 'esmaltado_gel', label: 'ESMALTADO EN GEL' },
-                    ].map((sys) => {
-                      const isEnabled = promoSistemaForm.allowedSystems[sys.id as keyof typeof promoSistemaForm.allowedSystems];
-                      return (
-                        <button
-                          key={sys.id}
-                          type="button"
-                          onClick={() =>
-                            setPromoSistemaForm((p) => ({
-                              ...p,
-                              allowedSystems: {
-                                ...p.allowedSystems,
-                                [sys.id]: !isEnabled,
-                              },
-                            }))
-                          }
-                          className={`py-2.5 px-2 rounded-xl border text-center transition-all cursor-pointer text-xs font-['Cinzel'] font-bold flex flex-col items-center justify-center ${
-                            isEnabled
-                              ? 'bg-[#5D3704]/10 border-[#D4AF37] shadow-[0_0_8px_rgba(212,175,55,0.3)] text-[#5D3704]'
-                              : 'bg-white/80 border-[#DFD1BD] text-[#8C7664] line-through opacity-60 hover:opacity-80'
-                          }`}
-                        >
-                          <span className={isEnabled ? '' : 'line-through'}>{sys.label}</span>
-                          <span className="text-[9px] font-sans no-underline font-semibold block mt-0.5">
-                            {isEnabled ? 'Permitido ✓' : 'Oculto ✕'}
-                          </span>
-                        </button>
-                      );
-                    })}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {(() => {
+                      const systemOptions = [
+                        { id: 'polygel', label: 'POLYGEL' },
+                        { id: 'softgel', label: 'SOFT GEL' },
+                        { id: 'builder', label: 'BUILDER GEL' },
+                        { id: 'acrilicas', label: 'ACRÍLICAS' },
+                        { id: 'esmaltado_gel', label: 'ESMALTADO EN GEL' },
+                        { id: 'rubber', label: 'RUBBER' },
+                      ];
+                      const sorted = [...systemOptions].sort((a, b) => {
+                        const ea = !!promoSistemaForm.allowedSystems[a.id as keyof typeof promoSistemaForm.allowedSystems];
+                        const eb = !!promoSistemaForm.allowedSystems[b.id as keyof typeof promoSistemaForm.allowedSystems];
+                        return ea === eb ? 0 : ea ? -1 : 1;
+                      });
+                      return sorted.map((sys) => {
+                        const isEnabled = !!promoSistemaForm.allowedSystems[sys.id as keyof typeof promoSistemaForm.allowedSystems];
+                        return (
+                          <button
+                            key={sys.id}
+                            type="button"
+                            onClick={() =>
+                              setPromoSistemaForm((p) => ({
+                                ...p,
+                                allowedSystems: {
+                                  ...p.allowedSystems,
+                                  [sys.id]: !isEnabled,
+                                },
+                              }))
+                            }
+                            className={`py-2.5 px-2 rounded-xl border text-center transition-all cursor-pointer text-xs font-['Cinzel'] font-bold flex flex-col items-center justify-center ${
+                              isEnabled
+                                ? 'bg-[#5D3704]/10 border-[#D4AF37] shadow-[0_0_8px_rgba(212,175,55,0.3)] text-[#5D3704]'
+                                : 'bg-white/80 border-[#DFD1BD] text-[#8C7664] line-through opacity-60 hover:opacity-80'
+                            }`}
+                          >
+                            <span className={isEnabled ? '' : 'line-through'}>{sys.label}</span>
+                            <span className="text-[9px] font-sans no-underline font-semibold block mt-0.5">
+                              {isEnabled ? 'Permitido ✓' : 'Oculto ✕'}
+                            </span>
+                          </button>
+                        );
+                      });
+                    })()}
                   </div>
                   <span className="text-[10px] font-['Marcellus'] text-[#7A6655] block">
                     Activa o desactiva los sistemas que la clienta podrá seleccionar en la ventana de reserva.
@@ -5793,38 +5817,47 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                     <label className="block font-['Cinzel'] font-bold text-[#5D3704]">
                       Sistemas permitidos para la acompañante
                     </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                      {[
-                        { id: 'polygel', label: 'POLYGEL' },
-                        { id: 'softgel', label: 'SOFT GEL' },
-                        { id: 'builder', label: 'BUILDER GEL' },
-                        { id: 'acrilicas', label: 'ACRÍLICAS' },
-                        { id: 'esmaltado_gel', label: 'ESMALTADO EN GEL' },
-                      ].map((sys) => {
-                        const isEnabled = promoSistemaForm.companionAllowedSystems[sys.id as keyof typeof promoSistemaForm.companionAllowedSystems];
-                        return (
-                          <button
-                            key={sys.id}
-                            type="button"
-                            onClick={() =>
-                              setPromoSistemaForm((p) => ({
-                                ...p,
-                                companionAllowedSystems: { ...p.companionAllowedSystems, [sys.id]: !isEnabled },
-                              }))
-                            }
-                            className={`py-2 px-1.5 rounded-xl border text-center transition-all cursor-pointer text-[10px] font-['Cinzel'] font-bold flex flex-col items-center justify-center ${
-                              isEnabled
-                                ? 'bg-[#5D3704]/10 border-[#D4AF37] text-[#5D3704]'
-                                : 'bg-white/80 border-[#DFD1BD] text-[#8C7664] line-through opacity-60 hover:opacity-80'
-                            }`}
-                          >
-                            {sys.label}
-                            <span className="text-[8px] font-sans no-underline font-semibold block mt-0.5">
-                              {isEnabled ? 'Permitido ✓' : 'Oculto ✕'}
-                            </span>
-                          </button>
-                        );
-                      })}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {(() => {
+                        const systemOptions = [
+                          { id: 'polygel', label: 'POLYGEL' },
+                          { id: 'softgel', label: 'SOFT GEL' },
+                          { id: 'builder', label: 'BUILDER GEL' },
+                          { id: 'acrilicas', label: 'ACRÍLICAS' },
+                          { id: 'esmaltado_gel', label: 'ESMALTADO EN GEL' },
+                          { id: 'rubber', label: 'RUBBER' },
+                        ];
+                        const sorted = [...systemOptions].sort((a, b) => {
+                          const ea = !!promoSistemaForm.companionAllowedSystems[a.id as keyof typeof promoSistemaForm.companionAllowedSystems];
+                          const eb = !!promoSistemaForm.companionAllowedSystems[b.id as keyof typeof promoSistemaForm.companionAllowedSystems];
+                          return ea === eb ? 0 : ea ? -1 : 1;
+                        });
+                        return sorted.map((sys) => {
+                          const isEnabled = !!promoSistemaForm.companionAllowedSystems[sys.id as keyof typeof promoSistemaForm.companionAllowedSystems];
+                          return (
+                            <button
+                              key={sys.id}
+                              type="button"
+                              onClick={() =>
+                                setPromoSistemaForm((p) => ({
+                                  ...p,
+                                  companionAllowedSystems: { ...p.companionAllowedSystems, [sys.id]: !isEnabled },
+                                }))
+                              }
+                              className={`py-2 px-1.5 rounded-xl border text-center transition-all cursor-pointer text-[10px] font-['Cinzel'] font-bold flex flex-col items-center justify-center ${
+                                isEnabled
+                                  ? 'bg-[#5D3704]/10 border-[#D4AF37] text-[#5D3704]'
+                                  : 'bg-white/80 border-[#DFD1BD] text-[#8C7664] line-through opacity-60 hover:opacity-80'
+                              }`}
+                            >
+                              {sys.label}
+                              <span className="text-[8px] font-sans no-underline font-semibold block mt-0.5">
+                                {isEnabled ? 'Permitido ✓' : 'Oculto ✕'}
+                              </span>
+                            </button>
+                          );
+                        });
+                      })()}
                     </div>
                   </div>
 

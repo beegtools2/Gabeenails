@@ -38,6 +38,7 @@ import { calculateBirthdayDiscount } from '../utils/birthdayDiscountUtils';
 import { BirthdayDiscountButton } from './BirthdayDiscountButton';
 import { OperationCodeInput } from './OperationCodeInput';
 import { validateOperationCode } from '../utils/validationUtils';
+import { compressImage } from '../utils/imageUtils';
 import gatobejaImg from '../assets/images/gatobeja_mascot_transparent.png';
 
 const REGULAR_TIME_SLOTS = [
@@ -58,6 +59,7 @@ const SYSTEM_OPTIONS = [
   { id: 'builder_gel', name: 'Builder Gel', allowedKey: 'builder' as const, label: 'Builder Gel' },
   { id: 'acrilicas', name: 'Acrílicas', allowedKey: 'acrilicas' as const, label: 'Acrílicas' },
   { id: 'esmaltado_gel', name: 'Esmaltado en Gel', allowedKey: 'esmaltado_gel' as const, label: 'Esmaltado en Gel' },
+  { id: 'rubber', name: 'Rubber', allowedKey: 'rubber' as const, label: 'Rubber' },
 ];
 
 const getSystemNameFromId = (id?: string): string => {
@@ -167,22 +169,24 @@ export const BookingModal: React.FC = () => {
 
   // Sistemas/niveles realmente ofrecidos al elegir la promoción
   const effectiveAllowedSystems = useMemo<PromoSystemFlags>(() => {
-    const fallback: PromoSystemFlags = { polygel: true, softgel: true, builder: true, acrilicas: false, esmaltado_gel: false };
+    const fallback: PromoSystemFlags = { polygel: true, softgel: true, builder: true, acrilicas: false, esmaltado_gel: false, rubber: false };
     if (!activePromo) return fallback;
     return {
       ...fallback,
       ...activePromo.allowedSystems,
       esmaltado_gel: activePromo.allowedSystems?.esmaltado_gel === true,
+      rubber: activePromo.allowedSystems?.rubber === true,
     };
   }, [activePromo]);
 
   const effectiveCompanionAllowedSystems = useMemo<PromoSystemFlags>(() => {
-    const fallback: PromoSystemFlags = { polygel: true, softgel: true, builder: true, acrilicas: false, esmaltado_gel: false };
+    const fallback: PromoSystemFlags = { polygel: true, softgel: true, builder: true, acrilicas: false, esmaltado_gel: false, rubber: false };
     const raw = activePromo?.companionAllowedSystems || effectiveAllowedSystems || fallback;
     return {
       ...fallback,
       ...raw,
       esmaltado_gel: raw.esmaltado_gel === true,
+      rubber: raw.rubber === true,
     };
   }, [activePromo, effectiveAllowedSystems]);
 
@@ -519,10 +523,9 @@ export const BookingModal: React.FC = () => {
     }
 
     const filesToProcess = files.slice(0, remainingSlots);
-    filesToProcess.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = reader.result as string;
+    for (const file of filesToProcess) {
+      try {
+        const result = await compressImage(file, 1400, 0.82);
         setCustomConfig((prev) => {
           const existing = prev.referenceImages || (prev.referenceImage ? [prev.referenceImage] : []);
           const updated = [...existing, result].slice(0, 3);
@@ -532,9 +535,10 @@ export const BookingModal: React.FC = () => {
             referenceImages: updated,
           };
         });
-      };
-      reader.readAsDataURL(file);
-    });
+      } catch (err) {
+        console.warn('No se pudo procesar la imagen de referencia:', err);
+      }
+    }
   };
 
   const handleFinalSubmit = () => {
@@ -747,7 +751,7 @@ export const BookingModal: React.FC = () => {
       <div
         className="relative border border-[#5D3704]/20 rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
         style={{
-          backgroundImage: 'var(--site-window-pattern)',
+          backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
           backgroundSize: '240px auto',
           backgroundRepeat: 'repeat',
         }}
@@ -760,7 +764,7 @@ export const BookingModal: React.FC = () => {
           className="relative z-10 p-5 sm:p-6 flex items-center justify-between gap-4"
           style={{
             backgroundColor: '#FAF7F2',
-            backgroundImage: 'var(--site-window-pattern)',
+            backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
             backgroundSize: '200px auto',
             backgroundPosition: 'center',
             backgroundRepeat: 'repeat',
@@ -1072,46 +1076,53 @@ export const BookingModal: React.FC = () => {
                     </span>
                   </div>
 
-                  {/* Recuadros Interactivos de Selección Dinámicos (4 Sistemas) */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-                    {SYSTEM_OPTIONS.map((sys) => {
+                  {/* Recuadros Interactivos de Selección Dinámicos */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
+                    {(() => {
                       const allowedObj = effectiveAllowedSystems;
-                      const isAllowed = allowedObj[sys.allowedKey] !== false;
-                      const isSelected = (customConfig.system || 'polygel') === sys.id;
+                      const sortedSystems = [...SYSTEM_OPTIONS].sort((a, b) => {
+                        const ea = allowedObj[a.allowedKey] !== false;
+                        const eb = allowedObj[b.allowedKey] !== false;
+                        return ea === eb ? 0 : ea ? -1 : 1;
+                      });
+                      return sortedSystems.map((sys) => {
+                        const isAllowed = allowedObj[sys.allowedKey] !== false;
+                        const isSelected = (customConfig.system || 'polygel') === sys.id;
 
-                      if (!isAllowed) {
+                        if (!isAllowed) {
+                          return (
+                            <div
+                              key={sys.id}
+                              className="py-3 px-2 rounded-xl border border-gray-200 bg-gray-100/80 text-gray-400 text-center flex flex-col items-center justify-center cursor-not-allowed opacity-50 select-none"
+                              title="Sistema no disponible en esta promoción"
+                            >
+                              <span className="text-xs font-['Cinzel'] font-bold uppercase line-through">{sys.name}</span>
+                              <span className="text-[9px] font-['Cinzel'] font-bold text-gray-400 mt-0.5">
+                                No disponible
+                              </span>
+                            </div>
+                          );
+                        }
+
                         return (
-                          <div
+                          <button
                             key={sys.id}
-                            className="py-3 px-2 rounded-xl border border-gray-200 bg-gray-100/80 text-gray-400 text-center flex flex-col items-center justify-center cursor-not-allowed opacity-50 select-none"
-                            title="Sistema no disponible en esta promoción"
+                            type="button"
+                            onClick={() => setCustomConfig((prev) => ({ ...prev, system: sys.id }))}
+                            className={`py-3 px-2 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
+                              isSelected
+                                ? 'border-[#5D3704] bg-[#F5EBE1] ring-2 ring-[#5D3704]/40 font-bold text-[#5D3704] shadow-xs'
+                                : 'border-[#5D3704]/20 bg-white/80 text-[#5D3704] hover:bg-[#F5EBE1]/60'
+                            }`}
                           >
-                            <span className="text-xs font-['Cinzel'] font-bold uppercase line-through">{sys.name}</span>
-                            <span className="text-[9px] font-['Cinzel'] font-bold text-gray-400 mt-0.5">
-                              No disponible
+                            <span className="text-xs font-['Cinzel'] font-bold uppercase">{sys.name}</span>
+                            <span className="text-[9px] font-['Cinzel'] font-bold text-[#5D3704]/80 mt-0.5">
+                              Incluido
                             </span>
-                          </div>
+                          </button>
                         );
-                      }
-
-                      return (
-                        <button
-                          key={sys.id}
-                          type="button"
-                          onClick={() => setCustomConfig((prev) => ({ ...prev, system: sys.id }))}
-                          className={`py-3 px-2 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
-                            isSelected
-                              ? 'border-[#5D3704] bg-[#F5EBE1] ring-2 ring-[#5D3704]/40 font-bold text-[#5D3704] shadow-xs'
-                              : 'border-[#5D3704]/20 bg-white/80 text-[#5D3704] hover:bg-[#F5EBE1]/60'
-                          }`}
-                        >
-                          <span className="text-xs font-['Cinzel'] font-bold uppercase">{sys.name}</span>
-                          <span className="text-[9px] font-['Cinzel'] font-bold text-[#5D3704]/80 mt-0.5">
-                            Incluido
-                          </span>
-                        </button>
-                      );
-                    })}
+                      });
+                    })()}
                   </div>
 
                   {/* Descripciones Dinámicas del Sistema Elegido */}
@@ -1128,6 +1139,8 @@ export const BookingModal: React.FC = () => {
                         ? settings.systemDescBuilderGel || 'Nivelación y refuerzo sobre uña natural o extensión con gel de construcción autonivelante. Ideal para fortalecer uñas frágiles y quebradizas.'
                         : customConfig.system === 'acrilicas'
                         ? 'Extensión esculpida con acrílico de alta resistencia y durabilidad excepcional. Ideal para estructuras firmes.'
+                        : customConfig.system === 'rubber'
+                        ? 'Base rubber de alta flexibilidad que refuerza la uña natural con un acabado resistente, ligero y de aspecto natural.'
                         : settings.systemDescPolygel || 'Esculpido o nivelación con hibridación de gel de alta densidad. Brinda máxima resistencia, ligereza y flexibilidad con acabado natural.'}
                     </p>
                   </div>
@@ -1348,31 +1361,38 @@ export const BookingModal: React.FC = () => {
                         Sistema permitido (Persona 2)
                       </label>
                       <div className="grid grid-cols-2 gap-2">
-                        {SYSTEM_OPTIONS.map((sys) => {
+                        {(() => {
                           const flags = effectiveCompanionAllowedSystems;
-                          const isAllowed = flags[sys.allowedKey] !== false;
-                          if (!isAllowed) {
+                          const sortedSystems = [...SYSTEM_OPTIONS].sort((a, b) => {
+                            const ea = flags[a.allowedKey] !== false;
+                            const eb = flags[b.allowedKey] !== false;
+                            return ea === eb ? 0 : ea ? -1 : 1;
+                          });
+                          return sortedSystems.map((sys) => {
+                            const isAllowed = flags[sys.allowedKey] !== false;
+                            if (!isAllowed) {
+                              return (
+                                <div key={sys.id} className="py-2 px-1.5 rounded-xl border border-gray-200 bg-gray-100/80 text-gray-400 text-center text-[10px] font-['Cinzel'] font-bold uppercase line-through opacity-50 select-none">
+                                  {sys.name}
+                                </div>
+                              );
+                            }
                             return (
-                              <div key={sys.id} className="py-2 px-1.5 rounded-xl border border-gray-200 bg-gray-100/80 text-gray-400 text-center text-[10px] font-['Cinzel'] font-bold uppercase line-through opacity-50 select-none">
+                              <button
+                                key={sys.id}
+                                type="button"
+                                onClick={() => setCompanionSystem(sys.id)}
+                                className={`py-2 px-1.5 rounded-xl border text-center text-[10px] font-['Cinzel'] font-bold uppercase transition-all cursor-pointer ${
+                                  companionSystem === sys.id
+                                    ? 'border-[#5D3704] bg-[#F5EBE1] ring-2 ring-[#5D3704]/40 text-[#5D3704]'
+                                    : 'border-[#5D3704]/20 bg-white/80 text-[#5D3704] hover:bg-[#F5EBE1]/60'
+                                }`}
+                              >
                                 {sys.name}
-                              </div>
+                              </button>
                             );
-                          }
-                          return (
-                            <button
-                              key={sys.id}
-                              type="button"
-                              onClick={() => setCompanionSystem(sys.id)}
-                              className={`py-2 px-1.5 rounded-xl border text-center text-[10px] font-['Cinzel'] font-bold uppercase transition-all cursor-pointer ${
-                                companionSystem === sys.id
-                                  ? 'border-[#5D3704] bg-[#F5EBE1] ring-2 ring-[#5D3704]/40 text-[#5D3704]'
-                                  : 'border-[#5D3704]/20 bg-white/80 text-[#5D3704] hover:bg-[#F5EBE1]/60'
-                              }`}
-                            >
-                              {sys.name}
-                            </button>
-                          );
-                        })}
+                          });
+                        })()}
                       </div>
                     </div>
 
@@ -2194,7 +2214,7 @@ export const BookingModal: React.FC = () => {
             className="relative z-10 p-4 border-t border-[#5D3704]/20 flex items-center justify-between gap-3"
             style={{
               backgroundColor: '#FAF7F2',
-              backgroundImage: 'var(--site-window-pattern)',
+              backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
               backgroundSize: '200px auto',
               backgroundPosition: 'center',
               backgroundRepeat: 'repeat',

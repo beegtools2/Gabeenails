@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { SiteImage } from '../context/SiteImagesContext';
 import { GabeeBeeMark } from './GabeeBeeMark';
 import { ImageLightbox } from './ImageLightbox';
 import {
@@ -41,6 +40,7 @@ import { renderWhatsAppTemplate, getWhatsAppTemplate } from '../utils/whatsappTe
 import { BirthdayDiscountButton } from './BirthdayDiscountButton';
 import { OperationCodeInput } from './OperationCodeInput';
 import { validateOperationCode } from '../utils/validationUtils';
+import { compressImage } from '../utils/imageUtils';
 import gatobejaImg from '../assets/images/gatobeja_mascot_transparent.png';
 
 interface PressOnModalProps {
@@ -184,7 +184,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
   const [itemFormTip, setItemFormTip] = useState<TipType>('almendra');
 
   // Lightbox Zoom Modal
-  const [lightboxImage, setLightboxImage] = useState<string | { imageKey: 'coin-guide' | 'tape-guide' } | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
   // ==========================================
   // CATALOG FLOW STATE
@@ -807,33 +807,31 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
     );
   };
 
-  const handleNaturalHandPhotosUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleNaturalHandPhotosUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const filesArr = Array.from(e.target.files);
-      filesArr.forEach((file) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (typeof reader.result === 'string') {
-            setNaturalHandPhotos((prev) => [...prev, reader.result as string].slice(0, 3));
-          }
-        };
-        reader.readAsDataURL(file);
-      });
+      for (const file of filesArr) {
+        try {
+          const compressed = await compressImage(file, 1400, 0.82);
+          setNaturalHandPhotos((prev) => [...prev, compressed].slice(0, 3));
+        } catch (err) {
+          console.warn('No se pudo procesar la foto de mano natural:', err);
+        }
+      }
     }
   };
 
-  const handleDreamDesignPhotosUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleDreamDesignPhotosUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const filesArr = Array.from(e.target.files);
-      filesArr.forEach((file) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (typeof reader.result === 'string') {
-            setDreamDesignPhotos((prev) => [...prev, reader.result as string].slice(0, 3));
-          }
-        };
-        reader.readAsDataURL(file);
-      });
+      for (const file of filesArr) {
+        try {
+          const compressed = await compressImage(file, 1400, 0.82);
+          setDreamDesignPhotos((prev) => [...prev, compressed].slice(0, 3));
+        } catch (err) {
+          console.warn('No se pudo procesar la foto de diseño deseado:', err);
+        }
+      }
     }
   };
 
@@ -893,7 +891,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
         <div
           className="px-5 py-3.5 border-b border-[#E8DEC9] flex items-center justify-between"
           style={{
-            backgroundImage: 'var(--site-window-pattern)',
+            backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
             backgroundSize: '220px auto',
             backgroundPosition: 'center',
             backgroundRepeat: 'repeat',
@@ -1105,7 +1103,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                   onClick={() => {
                     const waPhone = '51' + (settings.whatsappNumber || '934403311').replace(/[^0-9]/g, '').replace(/^51/, '');
                     const clientBirthday = birthDate || currentUser?.birthDate || 'N/A';
-                    const isPickupResend = deliveryType === 'studio';
+                    const isPickupResend = deliveryType === 'studio' || /studio|recojo/i.test(deliveryType === 'studio' ? 'Recojo en Studio' : 'Envío a Domicilio');
                     const addressStr = isPickupResend ? 'Av. Arnaldo Márquez 1165 N° 168' : `${address.trim()}${district.trim() ? ` (${district.trim()})` : ''}`.trim() || 'N/A';
                     const referenceStr = isPickupResend ? 'Plaza Márquez' : (reference.trim() || 'N/A');
                     const instagramStr = instagram.trim() ? `@${instagram.trim().replace('@', '')}` : 'N/A';
@@ -1650,11 +1648,11 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {/* Método de la Moneda */}
                       <div
-                        onClick={() => setLightboxImage({ imageKey: 'coin-guide' })}
+                        onClick={() => setLightboxImage('/assets/aistudio/M_TODO_DE_LA_MONEDA_fc5fdd97.png')}
                         className="relative aspect-square sm:aspect-4/3 rounded-2xl overflow-hidden border border-[#DFD1BD] bg-[#FAF7F2] cursor-pointer group shadow-2xs hover:shadow-md transition-all"
                       >
-                        <SiteImage
-                          imageKey="coin-guide"
+                        <img
+                          src="/assets/aistudio/M_TODO_DE_LA_MONEDA_fc5fdd97.png"
                           alt="Método de la Moneda"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
@@ -1667,11 +1665,11 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
 
                       {/* Método de la Cinta */}
                       <div
-                        onClick={() => setLightboxImage({ imageKey: 'tape-guide' })}
+                        onClick={() => setLightboxImage('/assets/aistudio/M_TODO_DE_LA_CINTA_93ee9fef.png')}
                         className="relative aspect-square sm:aspect-4/3 rounded-2xl overflow-hidden border border-[#DFD1BD] bg-[#FAF7F2] cursor-pointer group shadow-2xs hover:shadow-md transition-all"
                       >
-                        <SiteImage
-                          imageKey="tape-guide"
+                        <img
+                          src="/assets/aistudio/M_TODO_DE_LA_CINTA_93ee9fef.png"
                           alt="Método de la Cinta"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
@@ -2617,7 +2615,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
           <div
             className="px-5 py-3 border-t border-[#E8DEC9] flex items-center justify-between bg-[#F8F3EC]"
             style={{
-              backgroundImage: 'var(--site-window-pattern)',
+              backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
               backgroundSize: '220px auto',
               backgroundPosition: 'center',
               backgroundRepeat: 'repeat',
@@ -2858,7 +2856,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
             <div
               className="px-5 py-3.5 border-b border-[#E8DEC9] flex items-center justify-between shrink-0"
               style={{
-                backgroundImage: 'var(--site-window-pattern)',
+                backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
                 backgroundSize: '200px auto',
                 backgroundPosition: 'center',
                 backgroundRepeat: 'repeat',
@@ -2959,19 +2957,11 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
             >
               <X className="w-5 h-5" />
             </button>
-            {typeof lightboxImage === 'string' ? (
-              <img
-                src={lightboxImage}
-                alt="Vista Ampliada"
-                className="max-w-full max-h-[82vh] object-contain rounded-2xl border-2 border-white/20 shadow-2xl"
-              />
-            ) : (
-              <SiteImage
-                {...lightboxImage}
-                alt="Vista Ampliada"
-                className="max-w-full max-h-[82vh] object-contain rounded-2xl border-2 border-white/20 shadow-2xl"
-              />
-            )}
+            <img
+              src={lightboxImage}
+              alt="Vista Ampliada"
+              className="max-w-full max-h-[82vh] object-contain rounded-2xl border-2 border-white/20 shadow-2xl"
+            />
           </div>
         </div>
       )}
@@ -2985,7 +2975,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
             <div
               className="px-5 py-3.5 border-b border-[#E8DEC9] flex items-center justify-between"
               style={{
-                backgroundImage: 'var(--site-window-pattern)',
+                backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
                 backgroundSize: '200px auto',
                 backgroundPosition: 'center',
                 backgroundRepeat: 'repeat',
