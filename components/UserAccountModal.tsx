@@ -498,8 +498,9 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
     setEmailSendResult(null);
 
     const token = 'vtok_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 9);
+    const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
 
-    // Guardar token pendiente localmente y en el perfil
+    // Guardar token pendiente localmente y en el perfil (que se sincroniza con Supabase)
     localStorage.setItem(
       'gabee_pending_verification',
       JSON.stringify({
@@ -507,12 +508,14 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
         userId: currentUser.id,
         email: currentUser.email,
         createdAt: Date.now(),
+        expires: expiresAt,
       })
     );
 
     const updated: UserProfile = {
       ...currentUser,
       verificationToken: token,
+      verificationTokenExpiresAt: expiresAt,
     };
     updateUserProfile(updated);
 
