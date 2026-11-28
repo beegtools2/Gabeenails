@@ -38,6 +38,7 @@ import {
   DEFAULT_PRESS_ON_PROMO_DETAILS_BLOCKS,
 } from '../data/catalogData';
 import { AdditionalItem } from '../data/additionalsData';
+import { siteImageEndpoint } from '../data/siteImages';
 import { BeeCoinIcon } from './BeeCoinIcon';
 import { safeGetLocalStorage, safeSetLocalStorage } from '../utils/storageUtils';
 import { compressImage } from '../utils/imageUtils';
@@ -8882,7 +8883,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
               <div className="flex items-center gap-3.5">
                 <div className="w-14 h-14 rounded-full border-2 border-[#D4AF37] bg-[#FAF4EB] overflow-hidden shrink-0 shadow-md flex items-center justify-center">
                   <img
-                    src="/assets/aistudio/gatobeja_transparent.png"
+                    src={siteImageEndpoint('catbee-floating')}
                     alt="Catbee"
                     style={{ objectFit: 'cover', objectPosition: 'center', transform: 'scale(1.1)' }}
                     className="w-full h-full"
