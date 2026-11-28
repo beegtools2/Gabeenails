@@ -36,20 +36,22 @@ export function mergeUserLists(
     );
   }
 
-  // La sesión activa conserva los campos locales que aún no se han sincronizado
-  // (por ejemplo, un avatar recién cargado), pero no primi su saldo desactualizado.
+  // La sesión activa solo aporta campos que el remoto aún no tiene (por ejemplo,
+  // un avatar recién cargado). Nunca debe revivir isEmailVerified/token/saldo
+  // locales desactualizados: eso permitiría acreditar dos veces los 10 BeeCoins.
   if (activeUserId) {
     const activeLocal = (local || []).find((u) => u.id === activeUserId);
     const mergedActive = byId.get(activeUserId);
     if (activeLocal && mergedActive) {
-      byId.set(activeUserId, {
-        ...mergedActive,
-        ...activeLocal,
-        beeCoins: mergedActive.beeCoins,
-        visitsCount: mergedActive.visitsCount,
-        stampsCount: mergedActive.stampsCount,
-        isVip: mergedActive.isVip,
+      const mergedRecord = mergedActive as unknown as Record<string, unknown>;
+      const localRecord = activeLocal as unknown as Record<string, unknown>;
+      const patch: Record<string, unknown> = {};
+      Object.keys(localRecord).forEach((key) => {
+        if (mergedRecord[key] === undefined || mergedRecord[key] === null) {
+          patch[key] = localRecord[key];
+        }
       });
+      byId.set(activeUserId, { ...mergedActive, ...patch } as UserProfile);
     }
   }
 
