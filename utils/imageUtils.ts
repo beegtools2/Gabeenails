@@ -1,6 +1,6 @@
 import heic2any from 'heic2any';
 
-export async function compressImage(file: File, maxWidth = 600, quality = 0.75): Promise<string> {
+export async function compressImage(file: File, maxWidth = 1200, quality = 0.8): Promise<string> {
   let targetFile: Blob | File = file;
 
   // Detectar y convertir formatos HEIC / HEIF de iOS (iPhones/iPads)
@@ -31,7 +31,7 @@ export async function compressImage(file: File, maxWidth = 600, quality = 0.75):
       const convertedBlob = await heic2any({
         blob: file,
         toType: 'image/jpeg',
-        quality: 0.75,
+        quality: 0.82,
       });
       targetFile = Array.isArray(convertedBlob) ? convertedBlob[0] : convertedBlob;
     } catch (err) {
@@ -48,9 +48,15 @@ export async function compressImage(file: File, maxWidth = 600, quality = 0.75):
         let width = img.width;
         let height = img.height;
 
-        if (width > maxWidth) {
-          height = Math.round((height * maxWidth) / width);
-          width = maxWidth;
+        const maxDimension = Math.max(320, maxWidth);
+        if (width > maxDimension || height > maxDimension) {
+          if (width > height) {
+            height = Math.round((height * maxDimension) / width);
+            width = maxDimension;
+          } else {
+            width = Math.round((width * maxDimension) / height);
+            height = maxDimension;
+          }
         }
 
         canvas.width = width;
@@ -67,6 +73,8 @@ export async function compressImage(file: File, maxWidth = 600, quality = 0.75):
           return;
         }
 
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
         const dataUrl = canvas.toDataURL('image/jpeg', quality);
         if (dataUrl && dataUrl.startsWith('data:image')) {
