@@ -64,6 +64,11 @@ import {
   storeSpreadsheetId,
 } from '../services/googleSheetsService';
 import {
+  isSupabaseStateConfigured,
+  loadSiteStateFromSupabase,
+  saveSiteStateToSupabase,
+} from '../services/supabaseStateService';
+import {
   testFirestoreConnection,
   subscribeToAppointments,
   saveAppointmentToFirestore,
@@ -1620,6 +1625,97 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(INITIAL_SERVICES_CATALOG));
     batchSaveInitialServices(INITIAL_SERVICES_CATALOG);
   };
+
+  // --- Supabase site_state: carga prioritaria + persistencia perenne ---
+  const supabaseHydratedRef = useRef(false);
+  const supabaseSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const SUPABASE_SITE_STATE_ID = 'gabee_main';
+
+  const buildSupabaseSiteState = () => ({
+    settings,
+    promoDesigns,
+    pressOnCatalog,
+    servicesCatalog,
+    additionalsList,
+    coursesList,
+    catbeeConfig,
+    catbeeKnowledge,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!isSupabaseStateConfigured()) {
+        supabaseHydratedRef.current = true;
+        return;
+      }
+      try {
+        const remote = await loadSiteStateFromSupabase<any>(SUPABASE_SITE_STATE_ID);
+        if (cancelled) return;
+        if (remote && typeof remote === 'object') {
+          if (remote.settings && typeof remote.settings === 'object') {
+            setSettings((prev) => {
+              const merged = { ...prev, ...remote.settings };
+              safeSetLocalStorage(SETTINGS_STORAGE_KEY, JSON.stringify(merged));
+              return merged;
+            });
+          }
+          if (Array.isArray(remote.promoDesigns) && remote.promoDesigns.length > 0) {
+            setPromoDesigns(remote.promoDesigns);
+            safeSetLocalStorage('gabee_studio_designs', JSON.stringify(remote.promoDesigns));
+          }
+          if (Array.isArray(remote.pressOnCatalog) && remote.pressOnCatalog.length > 0) {
+            setPressOnCatalog(remote.pressOnCatalog);
+            safeSetLocalStorage(PRESS_ON_STORAGE_KEY, JSON.stringify(remote.pressOnCatalog));
+          }
+          if (Array.isArray(remote.servicesCatalog) && remote.servicesCatalog.length > 0) {
+            setServicesCatalog(remote.servicesCatalog);
+            safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(remote.servicesCatalog));
+          }
+          if (Array.isArray(remote.additionalsList) && remote.additionalsList.length > 0) {
+            setAdditionalsList(remote.additionalsList);
+            safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(remote.additionalsList));
+          }
+          if (Array.isArray(remote.coursesList) && remote.coursesList.length > 0) {
+            setCoursesList(remote.coursesList);
+            safeSetLocalStorage(COURSES_STORAGE_KEY, JSON.stringify(remote.coursesList));
+          }
+          if (remote.catbeeConfig && typeof remote.catbeeConfig === 'object') {
+            setCatbeeConfig((prev) => {
+              const merged = { ...prev, ...remote.catbeeConfig };
+              safeSetLocalStorage(CATBEE_CONFIG_STORAGE_KEY, JSON.stringify(merged));
+              return merged;
+            });
+          }
+          if (Array.isArray(remote.catbeeKnowledge)) {
+            setCatbeeKnowledge(remote.catbeeKnowledge);
+            safeSetLocalStorage(CATBEE_KNOWLEDGE_STORAGE_KEY, JSON.stringify(remote.catbeeKnowledge));
+          }
+        }
+      } catch (err) {
+        console.error('[supabaseState] hydrate error:', err);
+      } finally {
+        if (!cancelled) supabaseHydratedRef.current = true;
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!supabaseHydratedRef.current) return;
+    if (!isSupabaseStateConfigured()) return;
+    if (supabaseSaveTimerRef.current) clearTimeout(supabaseSaveTimerRef.current);
+    supabaseSaveTimerRef.current = setTimeout(() => {
+      const snapshot = buildSupabaseSiteState();
+      saveSiteStateToSupabase(SUPABASE_SITE_STATE_ID, snapshot).then((ok) => {
+        if (!ok) console.error('[supabaseState] snapshot save failed');
+      });
+    }, 800);
+    return () => {
+      if (supabaseSaveTimerRef.current) clearTimeout(supabaseSaveTimerRef.current);
+    };
+  }, [settings, promoDesigns, pressOnCatalog, servicesCatalog, additionalsList, coursesList, catbeeConfig, catbeeKnowledge]);
 
   const openBooking = (serviceType: ServiceType, promoId?: string, preloadedSystem?: string) => {
     setBookingServiceType(serviceType);
