@@ -42,6 +42,7 @@ import { siteImageEndpoint } from '../data/siteImages';
 import { BeeCoinIcon } from './BeeCoinIcon';
 import { safeGetLocalStorage, safeSetLocalStorage } from '../utils/storageUtils';
 import { compressImage } from '../utils/imageUtils';
+import { uploadImageToSupabaseStorage } from '../services/supabaseStateService';
 import {
   ShieldCheck,
   Calendar,
@@ -177,6 +178,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     deleteCatbeeKnowledge,
     resetCatbeeKnowledge,
   } = useApp();
+
+  const resolveAdminImage = async (file: File, maxWidth: number, quality: number, prefix: string) => {
+    const compressed = await compressImage(file, maxWidth, quality);
+    const uploaded = await uploadImageToSupabaseStorage(compressed, prefix);
+    if (uploaded) return uploaded;
+    console.warn(`[adminImage] No se pudo subir a Supabase Storage (${prefix}); usando data URL comprimida.`);
+    return compressed;
+  };
 
   const [activeTab, setActiveTab] = useState<'appointments' | 'catalog' | 'presson' | 'services' | 'inventory' | 'courses' | 'reviews' | 'store_orders' | 'additionals' | 'settings' | 'sheets' | 'user_accounts' | 'loyalty_vip' | 'catbee'>('appointments');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -1124,7 +1133,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     const file = e.target.files?.[0];
     if (file) {
       try {
-        const compressed = await compressImage(file, 800, 0.8);
+        const compressed = await resolveAdminImage(file, 800, 0.8, 'promos');
         setPromoSistemaForm((prev) => ({ ...prev, image: compressed }));
       } catch {
         const reader = new FileReader();
@@ -1266,7 +1275,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     const file = e.target.files?.[0];
     if (file) {
       try {
-        const compressed = await compressImage(file, 800, 0.8);
+        const compressed = await resolveAdminImage(file, 800, 0.8, 'promos-presson');
         setPromoPressOnForm((prev) => ({ ...prev, image: compressed }));
       } catch {
         const reader = new FileReader();
@@ -1500,7 +1509,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     const file = e.target.files?.[0];
     if (file) {
       try {
-        const compressed = await compressImage(file, 600, 0.75);
+        const compressed = await resolveAdminImage(file, 600, 0.75, 'inventory');
         setInventoryForm((prev) => ({ ...prev, image: compressed }));
       } catch {
         const reader = new FileReader();
@@ -1598,7 +1607,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     const file = e.target.files?.[0];
     if (file) {
       try {
-        const compressed = await compressImage(file, 600, 0.75);
+        const compressed = await resolveAdminImage(file, 600, 0.75, 'courses');
         setCourseForm((prev) => ({ ...prev, image: compressed }));
       } catch {
         const reader = new FileReader();
@@ -1696,7 +1705,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     const file = e.target.files?.[0];
     if (file) {
       try {
-        const compressed = await compressImage(file, 800, 0.8);
+        const compressed = await resolveAdminImage(file, 800, 0.8, 'reviews');
         setReviewForm((prev) => ({
           ...prev,
           mediaUrl: compressed,
@@ -1720,7 +1729,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     const file = e.target.files?.[0];
     if (file) {
       try {
-        const compressed = await compressImage(file, 1400, 0.82);
+        const compressed = await resolveAdminImage(file, 1400, 0.82, 'presson');
         setPressOnForm((prev) => ({ ...prev, image: compressed }));
       } catch (err) {
         console.warn('No se pudo procesar la imagen Press On:', err);
@@ -1835,7 +1844,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     const file = e.target.files?.[0];
     if (file) {
       try {
-        const compressed = await compressImage(file, 1400, 0.82);
+        const compressed = await resolveAdminImage(file, 1400, 0.82, 'services');
         setServiceForm((prev) => ({ ...prev, image: compressed }));
       } catch (err) {
         console.warn('No se pudo procesar la imagen del servicio:', err);
@@ -1855,7 +1864,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     const file = e.target.files?.[0];
     if (file) {
       try {
-        const compressed = await compressImage(file, 900, 0.85);
+        const compressed = await resolveAdminImage(file, 900, 0.85, 'qr');
         setSettingsForm((prev) => ({ ...prev, [field]: compressed }));
       } catch (err) {
         console.warn('No se pudo procesar la imagen QR:', err);
@@ -4397,7 +4406,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                               const file = e.target.files?.[0];
                               if (file) {
                                 try {
-                                  const result = await compressImage(file, 900, 0.9);
+                                  const result = await resolveAdminImage(file, 900, 0.9, 'qr');
                                   if (result) {
                                     setSettingsForm((p) => ({ ...p, yapeQrImage: result, plinQrImage: result }));
                                     triggerToast('✔ Imagen QR cargada. Recuerda guardar cambios (Grabar).');
@@ -4549,7 +4558,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                           const file = e.target.files?.[0];
                           if (file) {
                             try {
-                              const result = await compressImage(file, 900, 0.85);
+                              const result = await resolveAdminImage(file, 900, 0.85, 'settings');
                               if (result) setSettingsForm((prev) => ({ ...prev, aboutPhoto: result }));
                             } catch {
                               // no bloquear: intentar lectura directa como respaldo
