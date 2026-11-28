@@ -118,6 +118,7 @@ import {
   deleteSeedReviewsFromFirestore,
 } from '../services/firebase';
 import { renderWhatsAppTemplate, getWhatsAppTemplate } from '../utils/whatsappTemplateUtils';
+import { mergeRechargeLists, mergeUserLists, touchUser } from '../utils/userSyncUtils';
 import {
   fetchTelegramActions,
   notifyTelegramAppointment,
@@ -266,6 +267,7 @@ interface AppContextType {
   loginUser: (phoneOrEmail: string, pass?: string) => UserProfile | null;
   logoutUser: () => void;
   updateUserProfile: (updatedUser: UserProfile) => void;
+  verifyEmailWithToken: (token: string) => Promise<{ ok: boolean; message: string }>;
   deleteUserAccount: (userId: string) => void;
   updateUserCoinsAndVisits: (userId: string, newCoins: number, newVisits: number) => void;
   purchaseBeeCoins: (coinsAmount: number, priceSoles: number) => void;
@@ -314,6 +316,7 @@ const REVIEWED_TARGETS_STORAGE_KEY = 'gabee_reviewed_target_ids_v1';
 const CATBEE_CONFIG_STORAGE_KEY = 'gabee_catbee_config_v1';
 const CATBEE_KNOWLEDGE_STORAGE_KEY = 'gabee_catbee_knowledge_v1';
 const STORE_ORDERS_STORAGE_KEY = 'gabee_nail_studio_store_orders_v1';
+const SUPABASE_SITE_STATE_ID = 'gabee_main';
 const TELEGRAM_APPLIED_ACTIONS_KEY = 'gabee_telegram_applied_actions_v1';
 const INITIAL_SAMPLE_STORE_ORDERS: StoreOrder[] = [
   {
@@ -376,7 +379,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const registerUser = (data: Omit<UserProfile, 'id' | 'beeCoins' | 'isVip' | 'visitsCount' | 'stampsCount' | 'consecutivePromoMonths' | 'promoPauseHistory' | 'rouletteSpun' | 'createdAt'>): UserProfile => {
-    const newUser: UserProfile = {
+    const newUser = touchUser<UserProfile>({
       ...data,
       id: `usr-${Date.now()}`,
       beeCoins: 0,
@@ -387,7 +390,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       promoPauseHistory: [],
       rouletteSpun: false,
       createdAt: new Date().toISOString(),
-    };
+    });
 
     setAllUsers((prev) => {
       const updated = [...prev.filter((u) => u.id !== newUser.id), newUser];
@@ -431,10 +434,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateUserProfile = (updatedUser: UserProfile) => {
     const visits = updatedUser.visitsCount ?? 0;
-    const synchronizedUser: UserProfile = {
+    const synchronizedUser = touchUser<UserProfile>({
       ...updatedUser,
       isVip: visits >= 4,
-    };
+    });
 
     // Always update active currentUser state & localStorage
     setCurrentUser(synchronizedUser);
@@ -450,8 +453,94 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return updated;
     });
 
-    // Save to Firestore
+    // Save to Firestore; Supabase se sincroniza con el snapshot del provider.
     saveUserToFirestore(synchronizedUser);
+  };
+
+  /**
+   * Verifica un enlace de correo de forma centralizada. El token debe coincidir
+   * con un usuario persistido (local o Supabase), no estar expirado y no haberse
+   * usado antes. Solo entonces se acreditan los 10 BeeCoins de regalo.
+   */
+  const verifyEmailWithToken = async (
+    token: string
+  ): Promise<{ ok: boolean; message: string }> => {
+    const cleanToken = token.trim();
+    if (!cleanToken) return { ok: false, message: 'Enlace de verificación inválido.' };
+
+    const deletedIds = safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []);
+    const activeUsers = allUsers.filter((u) => !deletedIds.includes(u.id));
+    const pending = safeGetLocalStorage<{
+      token: string;
+      userId?: string;
+      email?: string;
+      expires?: number;
+    } | null>('gabee_pending_verification', null);
+
+    let target = activeUsers.find((u) => u.verificationToken === cleanToken);
+    if (!target && pending?.token === cleanToken) {
+      target = activeUsers.find(
+        (u) =>
+          u.id === pending.userId ||
+          (pending.email && u.email?.toLowerCase() === pending.email.toLowerCase())
+      );
+    }
+
+    // Si el enlace se abre en otro dispositivo, el usuario puede no estar en
+    // localStorage: lo buscamos en el snapshot central de Supabase.
+    if ((!target || target.verificationToken !== cleanToken) && isSupabaseStateConfigured()) {
+      const remote = await loadSiteStateFromSupabase<any>(SUPABASE_SITE_STATE_ID);
+      const remoteUsers: UserProfile[] = Array.isArray(remote?.allUsers) ? remote.allUsers : [];
+      const remoteDeletedIds: string[] = Array.isArray(remote?.deletedUserIds)
+        ? remote.deletedUserIds
+        : [];
+      const candidates = remoteUsers.filter((u) => !remoteDeletedIds.includes(u.id));
+
+      const remoteTarget =
+        candidates.find((u) => u.verificationToken === cleanToken) ||
+        (pending
+          ? candidates.find(
+              (u) =>
+                u.id === pending.userId ||
+                (pending.email && u.email?.toLowerCase() === pending.email.toLowerCase())
+            )
+          : undefined);
+
+      if (remoteTarget) {
+        target = remoteTarget;
+        setAllUsers((prev) => mergeUserLists(prev, [remoteTarget]));
+      }
+    }
+
+    if (!target || target.verificationToken !== cleanToken) {
+      return { ok: false, message: 'Este enlace de verificación no es válido.' };
+    }
+
+    const expiresAt =
+      target.verificationTokenExpiresAt ?? (pending?.token === cleanToken ? pending.expires : undefined);
+    if (typeof expiresAt === 'number' && Date.now() > expiresAt) {
+      return {
+        ok: false,
+        message: 'El enlace de verificación ha expirado. Solicita uno nuevo desde tu perfil.',
+      };
+    }
+
+    if (target.isEmailVerified) {
+      return { ok: false, message: 'Tu cuenta ya se encuentra verificada previamente ✔' };
+    }
+
+    const verifiedUser = touchUser<UserProfile>({
+      ...target,
+      isEmailVerified: true,
+      beeCoins: (target.beeCoins || 0) + 10,
+      verificationToken: undefined,
+      verificationTokenExpiresAt: undefined,
+    });
+
+    updateUserProfile(verifiedUser);
+    localStorage.removeItem('gabee_pending_verification');
+
+    return { ok: true, message: '¡Cuenta verificada con éxito! Has ganado 10 BeeCoins' };
   };
 
   const deleteUserAccount = (userId: string) => {
@@ -490,13 +579,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAllUsers((prev) => {
       const updated = prev.map((u) => {
         if (u.id === userId) {
-          const mod: UserProfile = {
+          const mod = touchUser<UserProfile>({
             ...u,
             beeCoins: Math.max(0, newCoins),
             visitsCount: Math.max(0, newVisits),
             stampsCount: Math.max(0, stampsCount),
             isVip: isVip,
-          };
+          });
           modifiedUser = mod;
           if (currentUser && currentUser.id === userId) {
             setCurrentUser(mod);
@@ -516,10 +605,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const purchaseBeeCoins = (coinsAmount: number) => {
     if (!currentUser) return;
-    const updatedUser: UserProfile = {
+    const updatedUser = touchUser<UserProfile>({
       ...currentUser,
       beeCoins: currentUser.beeCoins + coinsAmount,
-    };
+    });
     setCurrentUser(updatedUser);
     safeSetLocalStorage(USER_ACCOUNT_STORAGE_KEY, JSON.stringify(updatedUser));
 
@@ -534,12 +623,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const spinRoulette = (prizeName: string) => {
     if (!currentUser) return { prize: prizeName, token: '' };
     const token = `RTL-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-    const updatedUser: UserProfile = {
+    const updatedUser = touchUser<UserProfile>({
       ...currentUser,
       rouletteSpun: true,
       roulettePrize: prizeName,
       rouletteToken: token,
-    };
+    });
     setCurrentUser(updatedUser);
     safeSetLocalStorage(USER_ACCOUNT_STORAGE_KEY, JSON.stringify(updatedUser));
 
@@ -592,7 +681,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const updatedUsers = prevUsers.map((u) => {
           const isTargetUser = u.id === target.userId || (u.phone && target.userPhone && u.phone === target.userPhone);
           if (isTargetUser) {
-            const updatedUser = { ...u, beeCoins: (u.beeCoins || 0) + target.coinsAmount };
+            const updatedUser = touchUser<UserProfile>({ ...u, beeCoins: (u.beeCoins || 0) + target.coinsAmount });
             if (currentUser && (currentUser.id === u.id || currentUser.phone === u.phone)) {
               setCurrentUser(updatedUser);
               safeSetLocalStorage(USER_ACCOUNT_STORAGE_KEY, JSON.stringify(updatedUser));
@@ -1636,7 +1725,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const supabaseHydratedRef = useRef(false);
   const supabaseSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [supabaseHydrationTick, setSupabaseHydrationTick] = useState(0);
-  const SUPABASE_SITE_STATE_ID = 'gabee_main';
 
   const buildSupabaseSiteState = () => ({
     settings,
@@ -1645,6 +1733,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     servicesCatalog,
     additionalsList,
     inventoryList,
+    allUsers,
+    rechargeRequests,
+    deletedUserIds: safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []),
     coursesList,
     catbeeConfig,
     catbeeKnowledge,
@@ -1689,6 +1780,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             setInventoryList(normalizedInventory);
             safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(normalizedInventory));
           }
+          if (Array.isArray(remote.deletedUserIds)) {
+            const mergedDeleted = Array.from(
+              new Set([
+                ...safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []),
+                ...remote.deletedUserIds.filter((id: unknown): id is string => typeof id === 'string'),
+              ])
+            );
+            safeSetLocalStorage(DELETED_USER_IDS_STORAGE_KEY, JSON.stringify(mergedDeleted));
+          }
+          if (Array.isArray(remote.allUsers) && remote.allUsers.length > 0) {
+            const deleted = safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []);
+            const remoteUsers = remote.allUsers.filter((u: UserProfile) => u?.id && !deleted.includes(u.id));
+            const activeStored = safeGetLocalStorage<UserProfile | null>(USER_ACCOUNT_STORAGE_KEY, null);
+            const mergedUsers = mergeUserLists(safeGetLocalStorage<UserProfile[]>(ALL_USERS_STORAGE_KEY, []), remoteUsers, activeStored?.id);
+            safeSetLocalStorage(ALL_USERS_STORAGE_KEY, JSON.stringify(mergedUsers));
+            setAllUsers(mergedUsers);
+          }
+          if (Array.isArray(remote.rechargeRequests) && remote.rechargeRequests.length > 0) {
+            const mergedRecharges = mergeRechargeLists(
+              safeGetLocalStorage<BeeCoinRechargeRequest[]>(RECHARGES_STORAGE_KEY, []),
+              remote.rechargeRequests
+            );
+            safeSetLocalStorage(RECHARGES_STORAGE_KEY, JSON.stringify(mergedRecharges));
+            setRechargeRequests(mergedRecharges);
+          }
           if (Array.isArray(remote.coursesList) && remote.coursesList.length > 0) {
             setCoursesList(remote.coursesList);
             safeSetLocalStorage(COURSES_STORAGE_KEY, JSON.stringify(remote.coursesList));
@@ -1720,6 +1836,60 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // El panel de Admin debe ver cuentas creadas/verificadas en otros dispositivos
+  // aunque la pestaña ya estuviera abierta: refresca periódicamente y al enfocar.
+  useEffect(() => {
+    if (!isSupabaseStateConfigured()) return;
+
+    const refreshAccountsFromSupabase = async () => {
+      if (!supabaseHydratedRef.current) return;
+      try {
+        const remote = await loadSiteStateFromSupabase<any>(SUPABASE_SITE_STATE_ID);
+        if (!remote || typeof remote !== 'object') return;
+
+        if (Array.isArray(remote.deletedUserIds)) {
+          const mergedDeleted = Array.from(
+            new Set([
+              ...safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []),
+              ...remote.deletedUserIds.filter((id: unknown): id is string => typeof id === 'string'),
+            ])
+          );
+          safeSetLocalStorage(DELETED_USER_IDS_STORAGE_KEY, JSON.stringify(mergedDeleted));
+        }
+
+        if (Array.isArray(remote.allUsers)) {
+          const deleted = safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []);
+          const remoteUsers = remote.allUsers.filter((u: UserProfile) => u?.id && !deleted.includes(u.id));
+          const activeId = safeGetLocalStorage<UserProfile | null>(USER_ACCOUNT_STORAGE_KEY, null)?.id;
+          setAllUsers((prev) => {
+            const merged = mergeUserLists(prev, remoteUsers, activeId);
+            if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+            safeSetLocalStorage(ALL_USERS_STORAGE_KEY, JSON.stringify(merged));
+            return merged;
+          });
+        }
+
+        if (Array.isArray(remote.rechargeRequests)) {
+          setRechargeRequests((prev) => {
+            const merged = mergeRechargeLists(prev, remote.rechargeRequests);
+            if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+            safeSetLocalStorage(RECHARGES_STORAGE_KEY, JSON.stringify(merged));
+            return merged;
+          });
+        }
+      } catch (err) {
+        console.warn('[supabaseState] account refresh failed:', err);
+      }
+    };
+
+    const interval = window.setInterval(refreshAccountsFromSupabase, 10000);
+    window.addEventListener('focus', refreshAccountsFromSupabase);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refreshAccountsFromSupabase);
+    };
+  }, []);
+
   useEffect(() => {
     if (!supabaseHydratedRef.current) return;
     if (!isSupabaseStateConfigured()) return;
@@ -1733,7 +1903,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       if (supabaseSaveTimerRef.current) clearTimeout(supabaseSaveTimerRef.current);
     };
-  }, [settings, promoDesigns, pressOnCatalog, servicesCatalog, additionalsList, inventoryList, coursesList, catbeeConfig, catbeeKnowledge, supabaseHydrationTick]);
+  }, [settings, promoDesigns, pressOnCatalog, servicesCatalog, additionalsList, inventoryList, allUsers, rechargeRequests, coursesList, catbeeConfig, catbeeKnowledge, supabaseHydrationTick]);
 
   const openBooking = (serviceType: ServiceType, promoId?: string, preloadedSystem?: string) => {
     setBookingServiceType(serviceType);
@@ -2520,6 +2690,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loginUser,
         logoutUser,
         updateUserProfile,
+        verifyEmailWithToken,
         deleteUserAccount,
         updateUserCoinsAndVisits,
         purchaseBeeCoins,
