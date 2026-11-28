@@ -35,10 +35,21 @@ function getHeaders(preferUpsert = false): HeadersInit {
   return headers;
 }
 
-export async function loadSiteStateFromSupabase<T = unknown>(
+export type SiteStateLoadResult<T> = {
+  /** true cuando Supabase respondió (aunque la fila no exista todavía). */
+  ok: boolean;
+  data: T | null;
+};
+
+/**
+ * Igual que loadSiteStateFromSupabase pero distingue "fila no encontrada" de
+ * "no se pudo leer". Esa distinción evita que un cliente sin conexión
+ * sobrescriba el snapshot remoto con un localStorage desactualizado.
+ */
+export async function loadSiteStateResult<T = unknown>(
   id: string
-): Promise<T | null> {
-  if (!isSupabaseStateConfigured()) return null;
+): Promise<SiteStateLoadResult<T>> {
+  if (!isSupabaseStateConfigured()) return { ok: false, data: null };
 
   try {
     const url = `${getBaseUrl()}/rest/v1/site_state?id=eq.${encodeURIComponent(
@@ -53,17 +64,23 @@ export async function loadSiteStateFromSupabase<T = unknown>(
     if (!response.ok) {
       const text = await response.text().catch(() => '');
       console.error(`[supabaseState] load failed (${response.status}) for ${id}:`, text);
-      return null;
+      return { ok: false, data: null };
     }
 
     const rows = (await response.json()) as Array<{ data?: T }>;
-    if (!Array.isArray(rows) || rows.length === 0) return null;
+    if (!Array.isArray(rows) || rows.length === 0) return { ok: true, data: null };
 
-    return rows[0]?.data ?? null;
+    return { ok: true, data: rows[0]?.data ?? null };
   } catch (err) {
     console.error(`[supabaseState] load error for ${id}:`, err);
-    return null;
+    return { ok: false, data: null };
   }
+}
+
+export async function loadSiteStateFromSupabase<T = unknown>(
+  id: string
+): Promise<T | null> {
+  return (await loadSiteStateResult<T>(id)).data;
 }
 
 export async function saveSiteStateToSupabase<T = unknown>(
