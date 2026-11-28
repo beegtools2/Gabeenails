@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   PromoDesign,
   CustomServiceConfig,
@@ -252,6 +252,7 @@ interface AppContextType {
   isFirestoreConnected: boolean;
 
   allUsers: UserProfile[];
+  refreshAccountsFromSupabase: () => Promise<void>;
   currentUser: UserProfile | null;
   setCurrentUser: React.Dispatch<React.SetStateAction<UserProfile | null>>;
   isAccountModalOpen: boolean;
@@ -1190,13 +1191,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             const activeStored = safeGetLocalStorage<UserProfile | null>(USER_ACCOUNT_STORAGE_KEY, null);
             const activeId = activeStored?.id;
 
-            const mergedList = activeUsers.map((remoteUser) => {
+            const fromFirestore = activeUsers.map((remoteUser) => {
               if (activeId && remoteUser.id === activeId) {
                 return { ...remoteUser, ...activeStored };
               }
               return remoteUser;
             });
 
+            // Importante: no reemplazar la lista completa, o una cuenta recién
+            // cargada desde Supabase podría perderse si Firestore va desfasado.
+            const mergedList = mergeUserLists(prevAll, fromFirestore, activeId);
             safeSetLocalStorage(ALL_USERS_STORAGE_KEY, JSON.stringify(mergedList));
             return mergedList;
           });
@@ -1223,8 +1227,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     unsubs.push(
       subscribeToRecharges((reqs) => {
         if (reqs && reqs.length > 0) {
-          setRechargeRequests(reqs);
-          safeSetLocalStorage(RECHARGES_STORAGE_KEY, JSON.stringify(reqs));
+          setRechargeRequests((prev) => {
+            const merged = mergeRechargeLists(prev, reqs);
+            safeSetLocalStorage(RECHARGES_STORAGE_KEY, JSON.stringify(merged));
+            return merged;
+          });
         }
       })
     );
@@ -1836,59 +1843,60 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // El panel de Admin debe ver cuentas creadas/verificadas en otros dispositivos
-  // aunque la pestaña ya estuviera abierta: refresca periódicamente y al enfocar.
+  // Fuente de verdad para cuentas/recargas: Supabase site_state.
+  // Expuesta para que Admin la invoque al abrir "Cuentas y recargas", además del
+  // refresco automático periódico y al enfocar la ventana.
+  const refreshAccountsFromSupabase = useCallback(async () => {
+    if (!isSupabaseStateConfigured() || !supabaseHydratedRef.current) return;
+    try {
+      const remote = await loadSiteStateFromSupabase<any>(SUPABASE_SITE_STATE_ID);
+      if (!remote || typeof remote !== 'object') return;
+
+      if (Array.isArray(remote.deletedUserIds)) {
+        const mergedDeleted = Array.from(
+          new Set([
+            ...safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []),
+            ...remote.deletedUserIds.filter((id: unknown): id is string => typeof id === 'string'),
+          ])
+        );
+        safeSetLocalStorage(DELETED_USER_IDS_STORAGE_KEY, JSON.stringify(mergedDeleted));
+      }
+
+      if (Array.isArray(remote.allUsers)) {
+        const deleted = safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []);
+        const remoteUsers = remote.allUsers.filter((u: UserProfile) => u?.id && !deleted.includes(u.id));
+        const activeId = safeGetLocalStorage<UserProfile | null>(USER_ACCOUNT_STORAGE_KEY, null)?.id;
+        setAllUsers((prev) => {
+          const merged = mergeUserLists(prev, remoteUsers, activeId);
+          if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+          safeSetLocalStorage(ALL_USERS_STORAGE_KEY, JSON.stringify(merged));
+          return merged;
+        });
+      }
+
+      if (Array.isArray(remote.rechargeRequests)) {
+        setRechargeRequests((prev) => {
+          const merged = mergeRechargeLists(prev, remote.rechargeRequests);
+          if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+          safeSetLocalStorage(RECHARGES_STORAGE_KEY, JSON.stringify(merged));
+          return merged;
+        });
+      }
+    } catch (err) {
+      console.warn('[supabaseState] account refresh failed:', err);
+    }
+  }, []);
+
   useEffect(() => {
     if (!isSupabaseStateConfigured()) return;
-
-    const refreshAccountsFromSupabase = async () => {
-      if (!supabaseHydratedRef.current) return;
-      try {
-        const remote = await loadSiteStateFromSupabase<any>(SUPABASE_SITE_STATE_ID);
-        if (!remote || typeof remote !== 'object') return;
-
-        if (Array.isArray(remote.deletedUserIds)) {
-          const mergedDeleted = Array.from(
-            new Set([
-              ...safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []),
-              ...remote.deletedUserIds.filter((id: unknown): id is string => typeof id === 'string'),
-            ])
-          );
-          safeSetLocalStorage(DELETED_USER_IDS_STORAGE_KEY, JSON.stringify(mergedDeleted));
-        }
-
-        if (Array.isArray(remote.allUsers)) {
-          const deleted = safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []);
-          const remoteUsers = remote.allUsers.filter((u: UserProfile) => u?.id && !deleted.includes(u.id));
-          const activeId = safeGetLocalStorage<UserProfile | null>(USER_ACCOUNT_STORAGE_KEY, null)?.id;
-          setAllUsers((prev) => {
-            const merged = mergeUserLists(prev, remoteUsers, activeId);
-            if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
-            safeSetLocalStorage(ALL_USERS_STORAGE_KEY, JSON.stringify(merged));
-            return merged;
-          });
-        }
-
-        if (Array.isArray(remote.rechargeRequests)) {
-          setRechargeRequests((prev) => {
-            const merged = mergeRechargeLists(prev, remote.rechargeRequests);
-            if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
-            safeSetLocalStorage(RECHARGES_STORAGE_KEY, JSON.stringify(merged));
-            return merged;
-          });
-        }
-      } catch (err) {
-        console.warn('[supabaseState] account refresh failed:', err);
-      }
-    };
-
-    const interval = window.setInterval(refreshAccountsFromSupabase, 10000);
-    window.addEventListener('focus', refreshAccountsFromSupabase);
+    const interval = window.setInterval(() => { void refreshAccountsFromSupabase(); }, 10000);
+    const onFocus = () => { void refreshAccountsFromSupabase(); };
+    window.addEventListener('focus', onFocus);
     return () => {
       window.clearInterval(interval);
-      window.removeEventListener('focus', refreshAccountsFromSupabase);
+      window.removeEventListener('focus', onFocus);
     };
-  }, []);
+  }, [refreshAccountsFromSupabase]);
 
   useEffect(() => {
     if (!supabaseHydratedRef.current) return;
@@ -2675,6 +2683,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isFirestoreConnected,
 
         allUsers,
+        refreshAccountsFromSupabase,
         currentUser,
         setCurrentUser,
         isAccountModalOpen,
