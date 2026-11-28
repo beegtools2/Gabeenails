@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { INVENTORY_FALLBACK_IMAGE, normalizeInventoryImage } from '../data/catalogData';
 import { ShoppingBag } from 'lucide-react';
 
 export const CuidadoBienestarSection: React.FC = () => {
@@ -86,11 +87,11 @@ export const CuidadoBienestarSection: React.FC = () => {
                 }`}
               >
                 <img
-                  src={product.image || '/assets/aistudio/PO_1_f5e6a392.JPG'}
+                  src={normalizeInventoryImage(product.image, product.name)}
                   alt={product.name}
                   onError={(e) => {
                     e.currentTarget.onerror = null;
-                    e.currentTarget.src = '/assets/aistudio/PO_1_f5e6a392.JPG';
+                    e.currentTarget.src = INVENTORY_FALLBACK_IMAGE;
                   }}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out select-none"
                 />

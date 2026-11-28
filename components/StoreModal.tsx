@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
 import { InventoryItem, InventoryVariant, StoreOrder } from '../types';
+import { INVENTORY_FALLBACK_IMAGE, normalizeInventoryImage } from '../data/catalogData';
 import { GabeeBeeMark } from './GabeeBeeMark';
 import { BeeCoinIcon } from './BeeCoinIcon';
 import { OperationCodeInput } from './OperationCodeInput';
@@ -291,7 +292,7 @@ const handleCheckout = (e: React.FormEvent) => {
         className="relative border border-[#5D3704]/20 rounded-3xl max-w-3xl w-full flex flex-col max-h-[85vh] shadow-2xl overflow-hidden"
         style={{
           backgroundColor: '#FAF7F2',
-          backgroundImage: 'var(--site-window-pattern)',
+          backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
           backgroundSize: '240px auto',
           backgroundRepeat: 'repeat',
         }}
@@ -303,7 +304,7 @@ const handleCheckout = (e: React.FormEvent) => {
           className="relative z-10 flex-shrink-0 p-4 sm:p-5 border-b border-[#5D3704]/20 flex items-center justify-between gap-3 rounded-t-3xl"
           style={{
             backgroundColor: '#FAF7F2',
-            backgroundImage: 'var(--site-window-pattern)',
+            backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
             backgroundSize: '200px auto',
             backgroundPosition: 'center',
             backgroundRepeat: 'repeat',
@@ -532,11 +533,11 @@ const handleCheckout = (e: React.FormEvent) => {
                           {/* Imagen a la izquierda */}
                           <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-[#F0E6D8] border border-[#DDD1BF] shrink-0">
                             <img
-                              src={prod.image || '/assets/aistudio/PO_1_f5e6a392.JPG'}
+                              src={normalizeInventoryImage(prod.image, prod.name)}
                               alt={prod.name}
                               onError={(e) => {
                                 e.currentTarget.onerror = null;
-                                e.currentTarget.src = '/assets/aistudio/PO_1_f5e6a392.JPG';
+                                e.currentTarget.src = INVENTORY_FALLBACK_IMAGE;
                               }}
                               className="w-full h-full object-cover"
                             />
@@ -1288,7 +1289,7 @@ const handleCheckout = (e: React.FormEvent) => {
             className="relative border-2 border-[#D4AF37] rounded-3xl max-w-md w-full shadow-[0_20px_60px_rgba(93,55,4,0.45),0_0_30px_rgba(212,175,55,0.35)] overflow-hidden text-center p-6 sm:p-7 space-y-4"
             style={{
               backgroundColor: '#FAF7F2',
-              backgroundImage: 'var(--site-window-pattern)',
+              backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
               backgroundSize: '220px auto',
               backgroundRepeat: 'repeat',
             }}

@@ -36,6 +36,8 @@ import {
   DEFAULT_PROMO_DETAILS_BLOCKS,
   DEFAULT_PRESS_ON_PROMO_DETAILS_TITLE,
   DEFAULT_PRESS_ON_PROMO_DETAILS_BLOCKS,
+  INVENTORY_FALLBACK_IMAGE,
+  normalizeInventoryImage,
 } from '../data/catalogData';
 import { AdditionalItem } from '../data/additionalsData';
 import { siteImageEndpoint } from '../data/siteImages';
@@ -1476,7 +1478,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       name: inventoryForm.name.trim(),
       price: Number(inventoryForm.price) || 0,
       stock: Number(inventoryForm.stock) || 0,
-      image: inventoryForm.image && inventoryForm.image.trim() !== '' ? inventoryForm.image.trim() : '/assets/aistudio/PO_1_f5e6a392.JPG',
+      image: normalizeInventoryImage(inventoryForm.image, inventoryForm.name),
       description: inventoryForm.description.trim(),
       active: inventoryForm.active,
       featuredInCarousel: inventoryForm.featuredInCarousel,
@@ -1492,7 +1494,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         name: updates.name || 'Nuevo Producto',
         price: updates.price || 0,
         stock: updates.stock || 0,
-        image: updates.image || '/assets/aistudio/PO_1_f5e6a392.JPG',
+        image: normalizeInventoryImage(updates.image, updates.name),
         description: updates.description || '',
         active: updates.active !== false,
         featuredInCarousel: updates.featuredInCarousel !== false,
@@ -2649,11 +2651,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                         {/* Thumbnail photo with badges */}
                         <div className="relative aspect-4/3 bg-[#F0E6D8] overflow-hidden">
                           <img
-                            src={item.image || '/assets/aistudio/PO_1_f5e6a392.JPG'}
+                            src={normalizeInventoryImage(item.image, item.name)}
                             alt={item.name}
                             onError={(e) => {
                               e.currentTarget.onerror = null;
-                              e.currentTarget.src = '/assets/aistudio/PO_1_f5e6a392.JPG';
+                              e.currentTarget.src = INVENTORY_FALLBACK_IMAGE;
                             }}
                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                           />
@@ -8102,7 +8104,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                         alt="Preview"
                         onError={(e) => {
                           e.currentTarget.onerror = null;
-                          e.currentTarget.src = '/assets/aistudio/PO_1_f5e6a392.JPG';
+                          e.currentTarget.src = INVENTORY_FALLBACK_IMAGE;
                         }}
                         className="w-full h-full object-cover"
                       />
@@ -9769,7 +9771,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <img
-                            src={prod.image || '/assets/aistudio/PO_1_f5e6a392.JPG'}
+                            src={normalizeInventoryImage(prod.image, prod.name)}
                             alt={prod.name}
                             className="w-9 h-9 rounded-lg object-cover border border-[#E7DDCE] shrink-0"
                           />
