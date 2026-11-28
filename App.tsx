@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import { CheckCircle2, X } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
-import { UserProfile } from './types';
 import { Navbar } from './components/Navbar';
 import { HeroCover } from './components/HeroCover';
 import { PromoCatalog } from './components/PromoCatalog';
@@ -46,9 +45,7 @@ const MainContent: React.FC = () => {
     setIsRouletteModalOpen,
     isStoreModalOpen,
     setIsStoreModalOpen,
-    currentUser,
-    allUsers,
-    updateUserProfile,
+    verifyEmailWithToken,
     setIsAdmin,
   } = useApp();
 
@@ -70,90 +67,35 @@ const MainContent: React.FC = () => {
   }, [setIsAccountModalOpen]);
 
   useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const verifyToken = urlParams.get('verify_token');
-
+    const verifyToken = new URLSearchParams(window.location.search).get('verify_token');
     if (!verifyToken || tokenHandledRef.current) return;
+    tokenHandledRef.current = true;
 
-    // Obtener información pendiente de verificación de localStorage
-    let pendingInfo: { token: string; userId?: string; email?: string } | null = null;
-    try {
-      const stored = localStorage.getItem('gabee_pending_verification');
-      if (stored) pendingInfo = JSON.parse(stored);
-    } catch {
-      // ignore
-    }
+    // Limpiar el parámetro de la URL sin recargar la página.
+    const cleanUrl = window.location.pathname + window.location.hash;
+    window.history.replaceState({}, document.title, cleanUrl);
 
-    // Buscar el usuario al que corresponde este token:
-    let target = currentUser;
-    if (!target || (target.verificationToken !== verifyToken && pendingInfo?.token !== verifyToken)) {
-      target =
-        allUsers.find(
-          (u) =>
-            u.verificationToken === verifyToken ||
-            (pendingInfo &&
-              pendingInfo.token === verifyToken &&
-              (u.id === pendingInfo.userId || u.email?.toLowerCase() === pendingInfo.email?.toLowerCase()))
-        ) || null;
-    }
-
-    // Si aún no está en currentUser ni en allUsers, revisar almacenamiento local persistente
-    if (!target) {
-      try {
-        const storedUser = localStorage.getItem('gabee_nail_studio_user_account_v1');
-        if (storedUser) {
-          const parsed = JSON.parse(storedUser);
-          if (parsed.verificationToken === verifyToken || (pendingInfo && pendingInfo.token === verifyToken)) {
-            target = parsed;
-          }
+    // La validación del token y la acreditación centralizada viven en AppContext:
+    // funciona aunque el enlace se abra en otro dispositivo y evita dar 10 BeeCoins
+    // con un token inválido, expirado o ya usado.
+    void (async () => {
+      const result = await verifyEmailWithToken(verifyToken);
+      setVerificationBanner(result.message);
+      if (result.ok) {
+        try {
+          confetti({
+            particleCount: 140,
+            spread: 90,
+            origin: { y: 0.4 },
+            colors: ['#FAF7F2', '#C89D3C', '#D4AF37', '#10B981'],
+          });
+        } catch {
+          // ignore
         }
-      } catch {
-        // ignore
       }
-    }
-
-    if (target) {
-      tokenHandledRef.current = true;
-
-      // Limpiar el parámetro de la URL sin recargar la página
-      const cleanUrl = window.location.pathname + window.location.hash;
-      window.history.replaceState({}, document.title, cleanUrl);
-
-      // Si ya estaba verificada:
-      if (target.isEmailVerified) {
-        setVerificationBanner('Tu cuenta ya se encuentra verificada previamente ✔');
-        setTimeout(() => setVerificationBanner(null), 6000);
-        return;
-      }
-
-      // Cambiar estado a Cuenta Verificada y acreditar automáticamente 10 BeeCoins
-      const verifiedUser: UserProfile = {
-        ...target,
-        isEmailVerified: true,
-        beeCoins: (target.beeCoins || 0) + 10,
-        verificationToken: undefined,
-      };
-
-      updateUserProfile(verifiedUser);
-      localStorage.removeItem('gabee_pending_verification');
-
-      // Animación de confeti festivo
-      try {
-        confetti({
-          particleCount: 140,
-          spread: 90,
-          origin: { y: 0.4 },
-          colors: ['#FAF7F2', '#C89D3C', '#D4AF37', '#10B981'],
-        });
-      } catch {
-        // ignore
-      }
-
-      // Notificación de felicitaciones solicitada
-      setVerificationBanner('¡Cuenta verificada con éxito! Has ganado 10 BeeCoins');
-      setTimeout(() => setVerificationBanner(null), 10000);
-    }
-  }, [allUsers, currentUser, updateUserProfile]);
+      setTimeout(() => setVerificationBanner(null), result.ok ? 10000 : 6000);
+    })();
+  }, [verifyEmailWithToken]);
 
   // ── RUTA PRIVADA /admin ──────────────────────────────────────────────────
   // El panel solo existe en /admin. La sesión se valida contra la contraseña
