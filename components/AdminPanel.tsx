@@ -148,6 +148,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     approveBeeCoinRecharge,
     rejectBeeCoinRecharge,
     allUsers,
+    refreshAccountsFromSupabase,
     deleteUserAccount,
     updateUserCoinsAndVisits,
     updateUserProfile,
@@ -190,6 +191,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
   };
 
   const [activeTab, setActiveTab] = useState<'appointments' | 'catalog' | 'presson' | 'services' | 'inventory' | 'courses' | 'reviews' | 'store_orders' | 'additionals' | 'settings' | 'sheets' | 'user_accounts' | 'loyalty_vip' | 'catbee'>('appointments');
+
+  // Al entrar a Cuentas & Recargas se fuerza la lectura desde Supabase site_state,
+  // independientemente de lo que tenga el localStorage de esta computadora.
+  useEffect(() => {
+    if (activeTab === 'user_accounts' || activeTab === 'loyalty_vip') {
+      void refreshAccountsFromSupabase();
+    }
+  }, [activeTab, refreshAccountsFromSupabase]);
+
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchClient, setSearchClient] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
