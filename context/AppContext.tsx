@@ -29,6 +29,9 @@ import {
   INITIAL_PRESS_ON_ITEMS,
   INITIAL_SERVICES_CATALOG,
   INITIAL_INVENTORY_DATA,
+  INVENTORY_FALLBACK_IMAGE,
+  normalizeInventoryImage,
+  normalizeInventoryList,
   INITIAL_COURSES_DATA,
   DEFAULT_CATBEE_CONFIG,
   INITIAL_CATBEE_KNOWLEDGE,
@@ -325,7 +328,7 @@ const INITIAL_SAMPLE_STORE_ORDERS: StoreOrder[] = [
         productName: 'ESPONJAS FRUTALES',
         price: 8.0,
         quantity: 1,
-        image: '/assets/aistudio/PO_1_f5e6a392.JPG',
+        image: '/assets/aistudio/ESPONJAS.jpg',
       },
     ],
     totalSoles: 8.0,
@@ -985,11 +988,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const saved = localStorage.getItem(GABEE_STUDIO_INVENTORY_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) return normalizeInventoryList(parsed);
       }
     } catch {
     }
-    return INITIAL_INVENTORY_DATA;
+    return normalizeInventoryList(INITIAL_INVENTORY_DATA);
   });
 
   useEffect(() => {
@@ -1002,8 +1005,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     unsubs.push(
       subscribeToInventoryItems((items) => {
         if (items && items.length > 0) {
-          setInventoryList(items);
-          safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(items));
+          const normalized = normalizeInventoryList(items);
+          setInventoryList(normalized);
+          safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(normalized));
         }
       })
     );
@@ -1187,9 +1191,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const saveAndSetInventory = (updatedList: InventoryItem[]) => {
-    setInventoryList(updatedList);
-    safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(updatedList));
-    for (const item of updatedList) {
+    const normalized = normalizeInventoryList(updatedList);
+    setInventoryList(normalized);
+    safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(normalized));
+    for (const item of normalized) {
       saveInventoryItemToFirestore(item);
     }
   };
@@ -1198,10 +1203,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newItem: InventoryItem = {
       ...itemData,
       id: `inv-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      image: itemData.image && itemData.image.trim() !== '' ? itemData.image.trim() : '/assets/aistudio/PO_1_f5e6a392.JPG',
+      image: normalizeInventoryImage(itemData.image, itemData.name),
     };
     setInventoryList((prev) => {
-      const updated = [...prev, newItem];
+      const updated = normalizeInventoryList([...prev, newItem]);
       safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(updated));
       return updated;
     });
@@ -1222,11 +1227,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         return item;
       });
-      safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(updated));
-      return updated;
+      const normalized = normalizeInventoryList(updated);
+      safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(normalized));
+      return normalized;
     });
     if (updatedItem) {
-      saveInventoryItemToFirestore(updatedItem);
+      saveInventoryItemToFirestore({ ...updatedItem, image: normalizeInventoryImage(updatedItem.image, updatedItem.name) });
     }
   };
 
@@ -1240,7 +1246,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resetInventoryList = () => {
-    setInventoryList(INITIAL_INVENTORY_DATA);
+    setInventoryList(normalizeInventoryList(INITIAL_INVENTORY_DATA));
     safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(INITIAL_INVENTORY_DATA));
     batchSaveInitialInventory(INITIAL_INVENTORY_DATA);
   };
@@ -1629,6 +1635,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // --- Supabase site_state: carga prioritaria + persistencia perenne ---
   const supabaseHydratedRef = useRef(false);
   const supabaseSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [supabaseHydrationTick, setSupabaseHydrationTick] = useState(0);
   const SUPABASE_SITE_STATE_ID = 'gabee_main';
 
   const buildSupabaseSiteState = () => ({
@@ -1637,6 +1644,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     pressOnCatalog,
     servicesCatalog,
     additionalsList,
+    inventoryList,
     coursesList,
     catbeeConfig,
     catbeeKnowledge,
@@ -1676,6 +1684,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             setAdditionalsList(remote.additionalsList);
             safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(remote.additionalsList));
           }
+          if (Array.isArray(remote.inventoryList) && remote.inventoryList.length > 0) {
+            const normalizedInventory = normalizeInventoryList(remote.inventoryList);
+            setInventoryList(normalizedInventory);
+            safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(normalizedInventory));
+          }
           if (Array.isArray(remote.coursesList) && remote.coursesList.length > 0) {
             setCoursesList(remote.coursesList);
             safeSetLocalStorage(COURSES_STORAGE_KEY, JSON.stringify(remote.coursesList));
@@ -1695,7 +1708,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (err) {
         console.error('[supabaseState] hydrate error:', err);
       } finally {
-        if (!cancelled) supabaseHydratedRef.current = true;
+        if (!cancelled) {
+          supabaseHydratedRef.current = true;
+          // Fuerza un primer snapshot aunque el remoto estuviera vacío, para que
+          // el inventario de Cuidado & Bienestar quede disponible en Supabase.
+          setSupabaseHydrationTick((tick) => tick + 1);
+        }
       }
     })();
     return () => { cancelled = true; };
@@ -1715,7 +1733,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       if (supabaseSaveTimerRef.current) clearTimeout(supabaseSaveTimerRef.current);
     };
-  }, [settings, promoDesigns, pressOnCatalog, servicesCatalog, additionalsList, coursesList, catbeeConfig, catbeeKnowledge]);
+  }, [settings, promoDesigns, pressOnCatalog, servicesCatalog, additionalsList, inventoryList, coursesList, catbeeConfig, catbeeKnowledge, supabaseHydrationTick]);
 
   const openBooking = (serviceType: ServiceType, promoId?: string, preloadedSystem?: string) => {
     setBookingServiceType(serviceType);
