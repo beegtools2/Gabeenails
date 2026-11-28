@@ -46,7 +46,6 @@ for (const group of SITE_IMAGE_GROUPS) {
   for (const image of group.images) defaults.set(image.key, image.fallback);
 }
 
-export const SITE_IMAGES_ENDPOINT = '/api/site-images';
 export const SITE_IMAGE_MAX_BYTES = 4 * 1024 * 1024;
 export const SITE_IMAGE_TYPES: readonly string[] = ['image/png', 'image/jpeg', 'image/webp'];
 
