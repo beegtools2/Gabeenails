@@ -58,8 +58,7 @@ export function defaultSiteImage(key: SiteImageKey): string {
   return defaults.get(key)!;
 }
 
-export function siteImageEndpoint(key: SiteImageKey, version?: string): string {
-  const query = new URLSearchParams({ image: key });
-  if (version) query.set('v', version);
-  return `${SITE_IMAGES_ENDPOINT}?${query}`;
+export function siteImageEndpoint(key: SiteImageKey, _version?: string): string {
+  // Carga directa desde /assets/aistudio para evitar dependencia de /api/site-images o versiones rotas en producción.
+  return encodeURI(defaultSiteImage(key));
 }
