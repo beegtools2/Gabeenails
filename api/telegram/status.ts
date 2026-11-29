@@ -1,6 +1,6 @@
-import type { ApiRequest, ApiResponse } from '../../server/http';
-import { methodNotAllowed, sendHandlerError, sendJson } from '../../server/http';
-import { getTelegramService } from '../../server/telegram';
+import type { ApiRequest, ApiResponse } from '../../server/http.ts';
+import { methodNotAllowed, sendHandlerError, sendJson } from '../../server/http.ts';
+import { getTelegramService } from '../../server/telegram.ts';
 
 export default function handler(req: ApiRequest, res: ApiResponse): void {
   try {
