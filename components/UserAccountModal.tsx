@@ -43,7 +43,6 @@ import { validateOperationCode } from '../utils/validationUtils';
 import { compressImage } from '../utils/imageUtils';
 import confetti from 'canvas-confetti';
 import { sendVerificationEmail, SendVerificationResult } from '../services/emailService';
-import { sendPasswordResetEmail } from '../services/passwordResetEmailService';
 
 interface UserAccountModalProps {
   isOpen: boolean;
@@ -87,6 +86,8 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
     accountModalMode,
     allUsers,
     setCurrentView,
+    requestPasswordReset,
+    resetPasswordWithToken,
   } = useApp();
 
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -484,6 +485,9 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
   const [showForgotPasswordModal, setShowForgotPasswordModal] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotSentSuccess, setForgotSentSuccess] = useState(false);
+  const [isForgotSubmitting, setIsForgotSubmitting] = useState(false);
+  const [isResetSubmitting, setIsResetSubmitting] = useState(false);
+  const [isRegisterSubmitting, setIsRegisterSubmitting] = useState(false);
 
   const [showEmailVerificationModal, setShowEmailVerificationModal] = useState(false);
   const [emailVerificationSuccess, setEmailVerificationSuccess] = useState(false);
@@ -491,38 +495,61 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
   const [emailSendResult, setEmailSendResult] = useState<SendVerificationResult | null>(null);
   const [showCheckInboxToast, setShowCheckInboxToast] = useState(false);
 
-  const handleOpenEmailVerification = async () => {
-    if (!currentUser) return;
-    setShowEmailVerificationModal(true);
-    setIsSendingEmailVerification(true);
-    setEmailSendResult(null);
+  /**
+   * Genera y persiste el token SOLO para poder enviarlo; si Resend falla se
+   * retira inmediatamente. Los 10 BeeCoins se acreditan únicamente cuando
+   * AppContext.validEmailWithToken valida el clic del correo.
+   */
+  const sendVerificationForUser = async (
+    user: UserProfile,
+    openModal: boolean
+  ): Promise<SendVerificationResult> => {
+    if (openModal) {
+      setShowEmailVerificationModal(true);
+      setIsSendingEmailVerification(true);
+      setEmailSendResult(null);
+    }
 
     const token = 'vtok_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 9);
     const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
 
-    // Guardar token pendiente localmente y en el perfil (que se sincroniza con Supabase)
-    localStorage.setItem(
+    safeSetLocalStorage(
       'gabee_pending_verification',
       JSON.stringify({
         token,
-        userId: currentUser.id,
-        email: currentUser.email,
+        userId: user.id,
+        email: user.email,
         createdAt: Date.now(),
         expires: expiresAt,
       })
     );
 
-    const updated: UserProfile = {
-      ...currentUser,
+    updateUserProfile({
+      ...user,
       verificationToken: token,
       verificationTokenExpiresAt: expiresAt,
-    };
-    updateUserProfile(updated);
+    });
 
-    // Despachar correo real a través de la integración de Resend
-    const result = await sendVerificationEmail(currentUser.email, currentUser.firstName, token);
-    setIsSendingEmailVerification(false);
-    setEmailSendResult(result);
+    const result = await sendVerificationEmail(user.email, user.firstName, token);
+    if (!result.success) {
+      localStorage.removeItem('gabee_pending_verification');
+      updateUserProfile({
+        ...user,
+        verificationToken: undefined,
+        verificationTokenExpiresAt: undefined,
+      });
+    }
+
+    if (openModal) {
+      setIsSendingEmailVerification(false);
+      setEmailSendResult(result);
+    }
+    return result;
+  };
+
+  const handleOpenEmailVerification = async () => {
+    if (!currentUser) return;
+    await sendVerificationForUser(currentUser, true);
   };
 
   const handleGoToInbox = () => {
@@ -542,40 +569,22 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
       setForgotError('Por favor ingresa tu correo electrónico registrado.');
       return;
     }
-    const deletedIds = safeGetLocalStorage<string[]>('gabee_deleted_user_ids_v1', []);
-    const userFound = allUsers.find(
-      (u) => !deletedIds.includes(u.id) && u.email && u.email.trim().toLowerCase() === cleanForgot
-    );
-    if (!userFound) {
-      setForgotError('La cuenta no existe o ha sido eliminada. Por favor verifica tus datos o crea una cuenta nueva.');
-      return;
-    }
-    // Generar token seguro con expiración (15 min)
-    const token =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID().replace(/-/g, '')
-        : Math.random().toString(36).substring(2) + Date.now().toString(36);
-    const expires = Date.now() + 15 * 60 * 1000;
-    const resetTokens = safeGetLocalStorage<Record<string, { email: string; expires: number }>>('gabee_reset_tokens_v1', {});
-    resetTokens[token] = { email: cleanForgot, expires };
-    safeSetLocalStorage('gabee_reset_tokens_v1', JSON.stringify(resetTokens));
-
     setForgotError(null);
-    setForgotSentSuccess(true);
-
-    // Enviar correo real (o simulado si no hay API key)
-    const result = await sendPasswordResetEmail(
-      userFound.email || cleanForgot,
-      userFound.firstName || 'Clienta',
-      token
-    );
-    if (!result.success && !result.simulated) {
-      setForgotSentSuccess(false);
-      setForgotError(result.error || 'No se pudo enviar el correo de recuperación. Intenta nuevamente.');
+    setIsForgotSubmitting(true);
+    try {
+      const result = await requestPasswordReset(cleanForgot);
+      if (!result.ok) {
+        setForgotSentSuccess(false);
+        setForgotError(result.message);
+        return;
+      }
+      setForgotSentSuccess(true);
+    } finally {
+      setIsForgotSubmitting(false);
     }
   };
 
-  const handleResetPasswordSubmit = (e: React.FormEvent) => {
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const token = resetTokenInput.trim();
     const newPass = resetNewPassword.trim();
@@ -584,45 +593,27 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
       setResetError('Ingresa el token de recuperación.');
       return;
     }
-    if (newPass.length < 6) {
-      setResetError('La contraseña debe tener al menos 6 caracteres.');
+    if (newPass.length < 8) {
+      setResetError('La contraseña debe tener al menos 8 caracteres.');
       return;
     }
     if (newPass !== confirmPass) {
       setResetError('Las contraseñas no coinciden.');
       return;
     }
-    const resetTokens = safeGetLocalStorage<Record<string, { email: string; expires: number }>>('gabee_reset_tokens_v1', {});
-    const entry = resetTokens[token];
-    if (!entry) {
-      setResetError('Token inválido o ya utilizado.');
-      return;
-    }
-    if (Date.now() > entry.expires) {
-      delete resetTokens[token];
-      safeSetLocalStorage('gabee_reset_tokens_v1', JSON.stringify(resetTokens));
-      setResetError('El token ha expirado. Solicita uno nuevo.');
-      return;
-    }
-    const email = entry.email;
-    const deletedIds = safeGetLocalStorage<string[]>('gabee_deleted_user_ids_v1', []);
-    const userIndex = allUsers.findIndex(
-      (u) => !deletedIds.includes(u.id) && u.email && u.email.trim().toLowerCase() === email
-    );
-    if (userIndex === -1) {
-      setResetError('Usuario no encontrado.');
-      return;
-    }
-    // Update password
-    const updatedUser = { ...allUsers[userIndex], password: newPass };
-    updateUserProfile(updatedUser);
-    logoutUser();
-    // invalidate token
-    delete resetTokens[token];
-    safeSetLocalStorage('gabee_reset_tokens_v1', JSON.stringify(resetTokens));
-
     setResetError(null);
-    setResetSuccess(true);
+    setIsResetSubmitting(true);
+    try {
+      const result = await resetPasswordWithToken(token, newPass);
+      if (!result.ok) {
+        setResetError(result.message);
+        return;
+      }
+      logoutUser();
+      setResetSuccess(true);
+    } finally {
+      setIsResetSubmitting(false);
+    }
   };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -696,7 +687,7 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
     }
   };
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setRegErrorMessage(null);
     setRegSuccessMessage(null);
@@ -733,29 +724,46 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
       return;
     }
 
-    registerUser({
-      firstName: regFirstName.trim(),
-      lastName: regLastName.trim(),
-      phone: cleanPhone,
-      email: cleanEmail,
-      password: regPassword.trim(),
-      instagram: regInstagram.trim(),
-      birthDate: regBirthDate.trim(),
-    });
-
+    setIsRegisterSubmitting(true);
     try {
-      confetti({
-        particleCount: 80,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: ['#FAF7F2', '#C89D3C', '#D4AF37'],
+      const newUser = registerUser({
+        firstName: regFirstName.trim(),
+        lastName: regLastName.trim(),
+        phone: cleanPhone,
+        email: cleanEmail,
+        password: regPassword.trim(),
+        instagram: regInstagram.trim(),
+        birthDate: regBirthDate.trim(),
       });
-    } catch {
-      // Ignore
-    }
 
-    setRegSuccessMessage('¡Cuenta creada con éxito! Bienvenida a Gabee Studio 💕');
-    showWelcomeToast('¡Felicidades! Creaste tu cuenta en Gabee Studio. ¡Bienvenida!');
+      // Registro y envío real ocurren en el mismo flujo: la cuenta nace con 0
+      // BeeCoins y el token solo se guarda si el correo fue despachado.
+      const emailResult = await sendVerificationForUser(newUser, false);
+
+      try {
+        confetti({
+          particleCount: 80,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ['#FAF7F2', '#C89D3C', '#D4AF37'],
+        });
+      } catch {
+        // Ignore
+      }
+
+      if (emailResult.success) {
+        setRegSuccessMessage(
+          '¡Cuenta creada! Te enviamos un correo de verificación a tu Gmail. Haz clic en el botón del correo para activar tus 10 BeeCoins.'
+        );
+        showWelcomeToast('¡Felicidades! Creaste tu cuenta en Gabee Studio. Revisa tu correo para verificarla 💕');
+      } else {
+        setRegSuccessMessage(
+          `Tu cuenta fue creada, pero no pudimos enviar el correo de verificación: ${emailResult.error || 'servicio no disponible'}. Usa “Verificar Cuenta” en tu perfil para reenviarlo.`
+        );
+      }
+    } finally {
+      setIsRegisterSubmitting(false);
+    }
   };
 
   const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -2402,9 +2410,10 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
 
               <button
                 type="submit"
-                className="w-full py-3 px-6 rounded-xl bg-[#FDFBF7] border border-[#C5A059] hover:bg-[#F2E5D5] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs cursor-pointer transition-all flex items-center justify-center gap-2"
+                disabled={isRegisterSubmitting}
+                className="w-full py-3 px-6 rounded-xl bg-[#FDFBF7] border border-[#C5A059] hover:bg-[#F2E5D5] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs cursor-pointer transition-all flex items-center justify-center gap-2 disabled:opacity-60"
               >
-                <span>Crear Mi Cuenta Gratis</span>
+                <span>{isRegisterSubmitting ? 'Creando cuenta y enviando correo...' : 'Crear Mi Cuenta Gratis'}</span>
                 <BeeCoinIcon className="w-4 h-4 shrink-0" />
               </button>
 
@@ -2724,9 +2733,10 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
 
                 <button
                   type="submit"
-                  className="w-full py-3 px-6 rounded-xl bg-[#FDFBF7]/85 hover:bg-[#F2E5D5] border border-[#C5A059] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs hover:shadow-sm cursor-pointer transition-all"
+                  disabled={isForgotSubmitting}
+                  className="w-full py-3 px-6 rounded-xl bg-[#FDFBF7]/85 hover:bg-[#F2E5D5] border border-[#C5A059] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs hover:shadow-sm cursor-pointer transition-all disabled:opacity-60"
                 >
-                  Restablecer Contraseña
+                  {isForgotSubmitting ? 'Enviando correo...' : 'Restablecer Contraseña'}
                 </button>
               </form>
             )}
@@ -2811,9 +2821,10 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
                 )}
                 <button
                   type="submit"
-                  className="w-full py-3 px-6 rounded-xl bg-[#FDFBF7]/85 hover:bg-[#F2E5D5] border border-[#C5A059] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs hover:shadow-sm cursor-pointer transition-all"
+                  disabled={isResetSubmitting}
+                  className="w-full py-3 px-6 rounded-xl bg-[#FDFBF7]/85 hover:bg-[#F2E5D5] border border-[#C5A059] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs hover:shadow-sm cursor-pointer transition-all disabled:opacity-60"
                 >
-                  Guardar Nueva Contraseña
+                  {isResetSubmitting ? 'Guardando contraseña...' : 'Guardar Nueva Contraseña'}
                 </button>
               </form>
             )}
@@ -2843,7 +2854,9 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
                 Verificación de Cuenta · Gabee Studio
               </span>
               <h3 className="text-base sm:text-lg font-['Cinzel'] font-bold text-[#5D3704] uppercase tracking-wide">
-                ENLACE DE VERIFICACIÓN ENVIADO
+                {emailSendResult?.error
+                  ? 'NO SE PUDO ENVIAR EL CORREO'
+                  : 'ENLACE DE VERIFICACIÓN ENVIADO'}
               </h3>
             </div>
 
@@ -2863,34 +2876,15 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
                 <p className="leading-relaxed">
                   {emailSendResult.error}
                 </p>
-                {emailSendResult.verifyUrl && (
-                  <div className="pt-2 border-t border-amber-200">
-                    <p className="text-[11px] text-amber-800 mb-1">
-                      Para probar la verificación de inmediato, puedes abrir tu enlace directo:
-                    </p>
-                    <a
-                      href={emailSendResult.verifyUrl}
-                      className="font-bold underline text-[#5D3704] text-[11px] break-all block"
-                    >
-                      {emailSendResult.verifyUrl}
-                    </a>
-                  </div>
-                )}
+                <p className="text-[11px] text-amber-900/80">
+                  No se acreditaron BeeCoins. Intenta nuevamente más tarde o contacta a la administración.
+                </p>
               </div>
             ) : (
               <div className="space-y-2">
                 <p className="text-xs sm:text-sm font-['Marcellus'] text-[#5D3704]/90 leading-relaxed bg-[#FAF4EB] p-3.5 rounded-2xl border border-[#D4AF37]/40">
                   Te hemos enviado un correo de confirmación a <strong className="font-semibold text-[#5D3704] underline decoration-[#D4AF37]">{currentUser?.email}</strong>. Revisa tu bandeja de entrada en Gmail y haz clic en el botón del mensaje para activar tu cuenta y reclamar tus 10 BeeCoins de regalo.
                 </p>
-                {emailSendResult?.simulated && emailSendResult.verifyUrl && (
-                  <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-900 text-[11px] font-['Marcellus'] text-left">
-                    <span className="font-bold block">💡 Modo Local / Prueba:</span>
-                    <span>Puedes simular el clic de Gmail abriendo:{' '}</span>
-                    <a href={emailSendResult.verifyUrl} className="font-bold underline text-[#5D3704]">
-                      Enlace de confirmación generado
-                    </a>
-                  </div>
-                )}
               </div>
             )}
 
