@@ -14,6 +14,7 @@ import {
   StoreOrder,
   CourseItem,
   ReviewItem,
+  LibroReclamacion,
   CatbeeKnowledgeItem,
   CatbeeConfig,
 } from '../types';
@@ -147,6 +148,7 @@ type SupabaseSiteStateSnapshot = Record<string, any> & {
   consumedVerificationTokens?: Record<string, number>;
   telegramActions?: TelegramAction[];
   telegramAppliedActionIds?: string[];
+  libroReclamaciones?: LibroReclamacion[];
   deletedUserIds?: string[];
 };
 
@@ -230,6 +232,11 @@ interface AppContextType {
   resetReviewsList: () => void;
   reviewedTargetIds: string[];
   markTargetAsReviewed: (targetId: string) => void;
+
+  libroReclamaciones: LibroReclamacion[];
+  addLibroReclamacion: (
+    item: Omit<LibroReclamacion, 'id' | 'createdAt'>
+  ) => LibroReclamacion;
 
   isBookingOpen: boolean;
   openBooking: (serviceType: ServiceType, promoId?: string, preloadedSystem?: string) => void;
@@ -340,6 +347,7 @@ const GABEE_STUDIO_INVENTORY_KEY = 'gabee_studio_inventory';
 const COURSES_STORAGE_KEY = 'gabee_studio_courses_v1';
 const REVIEWS_STORAGE_KEY = 'gabee_reviews_catalog_v1';
 const REVIEWED_TARGETS_STORAGE_KEY = 'gabee_reviewed_target_ids_v1';
+const LIBRO_RECLAMACIONES_STORAGE_KEY = 'gabee_libro_reclamaciones_v1';
 const CATBEE_CONFIG_STORAGE_KEY = 'gabee_catbee_config_v1';
 const CATBEE_KNOWLEDGE_STORAGE_KEY = 'gabee_catbee_knowledge_v1';
 const STORE_ORDERS_STORAGE_KEY = 'gabee_nail_studio_store_orders_v1';
@@ -1702,6 +1710,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void clearAllReviewsFromFirestore(idsToClear);
   };
 
+  // Libro de Reclamaciones: se guarda solo después de que el endpoint confirmó
+  // el envío real de la constancia. Los adjuntos viajan al correo, pero en
+  // Supabase se conservan únicamente sus metadatos.
+  const [libroReclamaciones, setLibroReclamaciones] = useState<LibroReclamacion[]>(() =>
+    safeGetLocalStorage<LibroReclamacion[]>(LIBRO_RECLAMACIONES_STORAGE_KEY, []).filter(
+      (item) => item && typeof item.id === 'string'
+    )
+  );
+
+  const addLibroReclamacion = (
+    itemData: Omit<LibroReclamacion, 'id' | 'createdAt'>
+  ): LibroReclamacion => {
+    const newItem: LibroReclamacion = {
+      ...itemData,
+      id: `rec-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      createdAt: new Date().toISOString(),
+    };
+    setLibroReclamaciones((prev) => {
+      const updated = [newItem, ...prev];
+      safeSetLocalStorage(LIBRO_RECLAMACIONES_STORAGE_KEY, JSON.stringify(updated));
+      return updated;
+    });
+    return newItem;
+  };
+
   // -------------------------------------------------------------
   // Catbee Brain Knowledge & Configuration State (Q&A Dinámico)
   // -------------------------------------------------------------
@@ -1926,6 +1959,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     consumedVerificationTokens,
     telegramActions,
     telegramAppliedActionIds,
+    libroReclamaciones,
     deletedUserIds: safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []),
     coursesList,
     catbeeConfig,
@@ -2003,6 +2037,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const mergedAppliedIds = Array.from(
       new Set([...remoteAppliedIds, ...telegramAppliedActionIds])
     );
+    const remoteLibro: LibroReclamacion[] = Array.isArray(remoteRecord.libroReclamaciones)
+      ? (remoteRecord.libroReclamaciones as LibroReclamacion[])
+      : [];
+    const mergedLibro = mergeRecordsById<LibroReclamacion>(remoteLibro, libroReclamaciones);
 
     return {
       ...remoteRecord,
@@ -2015,6 +2053,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       consumedVerificationTokens: mergedConsumedVerificationTokens,
       telegramActions: mergedTelegramActions,
       telegramAppliedActionIds: mergedAppliedIds,
+      libroReclamaciones: mergedLibro,
       deletedUserIds: deletedIds,
     };
   };
@@ -2133,6 +2172,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             );
             safeSetLocalStorage(TELEGRAM_APPLIED_ACTIONS_KEY, JSON.stringify(mergedApplied));
             setTelegramAppliedActionIds(mergedApplied);
+          }
+          if (Array.isArray(remote.libroReclamaciones)) {
+            const localLibro = safeGetLocalStorage<LibroReclamacion[]>(
+              LIBRO_RECLAMACIONES_STORAGE_KEY,
+              []
+            );
+            const mergedLibro = mergeRecordsById<LibroReclamacion>(
+              remote.libroReclamaciones,
+              localLibro
+            );
+            safeSetLocalStorage(LIBRO_RECLAMACIONES_STORAGE_KEY, JSON.stringify(mergedLibro));
+            setLibroReclamaciones(mergedLibro);
           }
           if (Array.isArray(remote.coursesList) && remote.coursesList.length > 0) {
             setCoursesList(remote.coursesList);
@@ -2262,6 +2313,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return merged;
         });
       }
+      if (Array.isArray(remote.libroReclamaciones)) {
+        setLibroReclamaciones((prev) => {
+          const merged = mergeRecordsById<LibroReclamacion>(remote.libroReclamaciones, prev);
+          if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+          safeSetLocalStorage(LIBRO_RECLAMACIONES_STORAGE_KEY, JSON.stringify(merged));
+          return merged;
+        });
+      }
     } catch (err) {
       console.warn('[supabaseState] account refresh failed:', err);
     }
@@ -2320,6 +2379,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     consumedVerificationTokens,
     telegramActions,
     telegramAppliedActionIds,
+    libroReclamaciones,
     coursesList,
     catbeeConfig,
     catbeeKnowledge,
@@ -3074,6 +3134,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         resetReviewsList,
         reviewedTargetIds,
         markTargetAsReviewed,
+
+        libroReclamaciones,
+        addLibroReclamacion,
 
         isBookingOpen,
         openBooking,
