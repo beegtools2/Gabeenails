@@ -165,6 +165,8 @@ export interface Appointment {
   homeAddress?: string;
   homeReference?: string;
   status: AppointmentStatus;
+  /** ISO timestamp de la última decisión/cambio (Telegram, Admin, web). */
+  updatedAt?: string;
   totalPrice: number;
   depositRequired: number;
   depositPaid: boolean;
@@ -453,6 +455,8 @@ export interface StoreOrder {
   operationNumber?: string;
   voucherPhoto?: string;
   status: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'delivered' | 'despachado' | 'approved' | 'packing' | 'shipped';
+  /** ISO timestamp de la última decisión/cambio (Telegram, Admin, web). */
+  updatedAt?: string;
   deliveryType?: 'delivery' | 'pickup';
   reviewSubmitted?: boolean;
 }
