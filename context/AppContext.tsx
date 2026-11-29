@@ -74,6 +74,10 @@ import {
   saveSiteStateToSupabase,
 } from '../services/supabaseStateService';
 import {
+  resetPasswordOnServer,
+  verifyAccountOnServer,
+} from '../services/accountActionsService';
+import {
   testFirestoreConnection,
   subscribeToAppointments,
   saveAppointmentToFirestore,
@@ -235,7 +239,10 @@ interface AppContextType {
 
   libroReclamaciones: LibroReclamacion[];
   addLibroReclamacion: (
-    item: Omit<LibroReclamacion, 'id' | 'createdAt'>
+    item: Omit<LibroReclamacion, 'id' | 'createdAt'> & {
+      id?: string;
+      createdAt?: string;
+    }
   ) => LibroReclamacion;
 
   isBookingOpen: boolean;
@@ -516,7 +523,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
    * con un usuario persistido (local o Supabase), no estar expirado y no haberse
    * usado antes. Solo entonces se acreditan los 10 BeeCoins de regalo.
    */
-  const verifyEmailWithToken = async (
+  const verifyEmailWithTokenLocally = async (
     token: string
   ): Promise<{ ok: boolean; message: string }> => {
     const cleanToken = token.trim();
@@ -622,6 +629,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   /**
+   * Canjea el enlace en el servidor: los 10 BeeCoins se acreditan allí de forma
+   * idempotente y se guardan en Supabase. El fallback local solo se usa cuando
+   * el servidor indica explícitamente que Supabase no está configurado (dev).
+   */
+  const verifyEmailWithToken = async (
+    token: string
+  ): Promise<{ ok: boolean; message: string }> => {
+    const cleanToken = token.trim();
+    if (!cleanToken) return { ok: false, message: 'Enlace de verificación inválido.' };
+
+    try {
+      const result = await verifyAccountOnServer(cleanToken);
+      if (result.success && result.user) {
+        setConsumedVerificationTokens((prev) => {
+          const next = { ...prev, [cleanToken]: Date.now() };
+          safeSetLocalStorage(CONSUMED_VERIFICATION_TOKENS_STORAGE_KEY, JSON.stringify(next));
+          return next;
+        });
+        updateUserProfile(result.user as UserProfile);
+        localStorage.removeItem('gabee_pending_verification');
+        return {
+          ok: true,
+          message: result.message || '¡Cuenta verificada con éxito! Has ganado 10 BeeCoins',
+        };
+      }
+      if (result.localFallback) {
+        return verifyEmailWithTokenLocally(cleanToken);
+      }
+      return {
+        ok: false,
+        message: result.error || 'No se pudo verificar la cuenta con el servidor.',
+      };
+    } catch (err: any) {
+      console.error('[AppContext] Error verificando cuenta en el servidor:', err);
+      return {
+        ok: false,
+        message: err?.message || 'No se pudo conectar con el servidor de verificación.',
+      };
+    }
+  };
+
+  /**
    * Genera el token de recuperación en el estado central (Supabase site_state),
    * envía el correo real y deja el token solo si el despacho fue exitoso.
    */
@@ -684,7 +733,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   /** Valida el token central y cambia la contraseña de forma persistente. */
-  const resetPasswordWithToken = async (
+  const resetPasswordWithTokenLocally = async (
     token: string,
     newPassword: string
   ): Promise<{ ok: boolean; message: string }> => {
@@ -727,6 +776,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     updateUserProfile(touchUser<UserProfile>({ ...target, password: newPassword }));
     return { ok: true, message: 'Tu contraseña fue actualizada correctamente.' };
+  };
+
+  /** Cambia la contraseña en Supabase a través del endpoint del servidor. */
+  const resetPasswordWithToken = async (
+    token: string,
+    newPassword: string
+  ): Promise<{ ok: boolean; message: string }> => {
+    const cleanToken = token.trim();
+    if (!cleanToken) return { ok: false, message: 'Ingresa el token de recuperación.' };
+    if (!newPassword || newPassword.length < 8) {
+      return { ok: false, message: 'La contraseña debe tener al menos 8 caracteres.' };
+    }
+
+    try {
+      const result = await resetPasswordOnServer(cleanToken, newPassword);
+      if (result.success && result.user) {
+        // Tombstone local para que un merge no reviva el token ya usado.
+        setPasswordResetTokens((prev) => {
+          const next = { ...prev, [cleanToken]: { email: '', expires: 0 } };
+          safeSetLocalStorage(PASSWORD_RESET_TOKENS_STORAGE_KEY, JSON.stringify(next));
+          return next;
+        });
+        updateUserProfile(result.user as UserProfile);
+        return {
+          ok: true,
+          message: result.message || 'Tu contraseña fue actualizada correctamente.',
+        };
+      }
+      if (result.localFallback) {
+        return resetPasswordWithTokenLocally(cleanToken, newPassword);
+      }
+      return {
+        ok: false,
+        message: result.error || 'No se pudo actualizar la contraseña en el servidor.',
+      };
+    } catch (err: any) {
+      console.error('[AppContext] Error actualizando contraseña en el servidor:', err);
+      return {
+        ok: false,
+        message: err?.message || 'No se pudo conectar con el servidor de recuperación.',
+      };
+    }
   };
 
   const deleteUserAccount = (userId: string) => {
@@ -1720,12 +1811,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const addLibroReclamacion = (
-    itemData: Omit<LibroReclamacion, 'id' | 'createdAt'>
+    itemData: Omit<LibroReclamacion, 'id' | 'createdAt'> & {
+      id?: string;
+      createdAt?: string;
+    }
   ): LibroReclamacion => {
     const newItem: LibroReclamacion = {
       ...itemData,
-      id: `rec-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      createdAt: new Date().toISOString(),
+      id: itemData.id || `rec-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      createdAt: itemData.createdAt || new Date().toISOString(),
     };
     setLibroReclamaciones((prev) => {
       const updated = [newItem, ...prev];
