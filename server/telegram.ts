@@ -2,8 +2,9 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import type { ApiRequest, ApiResponse } from './http';
-import { readJsonBody, sendJson } from './http';
+import type { ApiRequest, ApiResponse } from './http.ts';
+import { readJsonBody, sendJson } from './http.ts';
+import { isSupabaseStateConfigured, mutateSiteState, readSiteState } from './supabaseState.ts';
 
 type TelegramDecision = 'accept' | 'reject';
 type TelegramTargetType = 'store' | 'recharge' | 'appointment';
@@ -96,37 +97,6 @@ const MAX_ACTIONS = 500;
 const MAX_STORED_MESSAGES = 300;
 const SITE_STATE_ID = 'gabee_main';
 
-type SupabaseConfig = { baseUrl: string; key: string };
-
-function getSupabaseConfig(): SupabaseConfig | null {
-  const baseUrl = (
-    process.env.SUPABASE_URL ||
-    process.env.VITE_SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    ''
-  ).replace(/\/+$/, '');
-  const key = (
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY ||
-    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    ''
-  ).trim();
-  return baseUrl && key ? { baseUrl, key } : null;
-}
-
-function supabaseHeaders(config: SupabaseConfig, preferUpsert = false): Record<string, string> {
-  const headers: Record<string, string> = {
-    apikey: config.key,
-    Authorization: `Bearer ${config.key}`,
-    'Content-Type': 'application/json',
-  };
-  if (preferUpsert) headers.Prefer = 'resolution=merge-duplicates,return=minimal';
-  return headers;
-}
-
 function normalizeActions(list: unknown): TelegramAction[] {
   if (!Array.isArray(list)) return [];
   const byId = new Map<string, TelegramAction>();
@@ -152,57 +122,85 @@ function normalizeActions(list: unknown): TelegramAction[] {
 
 /** Decisiones de Telegram compartidas entre instancias serverless. */
 async function loadRemoteActions(): Promise<TelegramAction[]> {
-  const config = getSupabaseConfig();
-  if (!config) return [];
-  try {
-    const response = await fetch(
-      `${config.baseUrl}/rest/v1/site_state?id=eq.${encodeURIComponent(SITE_STATE_ID)}&select=data`,
-      { method: 'GET', headers: supabaseHeaders(config) }
-    );
-    if (!response.ok) {
-      const detail = await response.text().catch(() => '');
-      console.warn('[Telegram] No se pudieron leer acciones desde Supabase:', response.status, detail);
-      return [];
-    }
-    const rows: any = await response.json().catch(() => null);
-    return normalizeActions(rows?.[0]?.data?.telegramActions);
-  } catch (err: any) {
-    console.warn('[Telegram] Error leyendo acciones desde Supabase:', err?.message || err);
+  if (!isSupabaseStateConfigured()) return [];
+  const state = await readSiteState();
+  if (!state.ok || !state.data) {
+    console.warn('[Telegram] No se pudieron leer acciones desde Supabase:', state.error);
     return [];
   }
+  return normalizeActions(state.data.telegramActions);
 }
 
 /** Escribe solo telegramActions conservando el resto del JSONB `gabee_main`. */
 async function persistRemoteActions(actions: TelegramAction[]): Promise<void> {
-  const config = getSupabaseConfig();
-  if (!config) return;
-  try {
-    const response = await fetch(
-      `${config.baseUrl}/rest/v1/site_state?id=eq.${encodeURIComponent(SITE_STATE_ID)}&select=data`,
-      { method: 'GET', headers: supabaseHeaders(config) }
-    );
-    if (!response.ok) return;
-    const rows: any = await response.json().catch(() => null);
-    const existingData = rows?.[0]?.data && typeof rows[0].data === 'object' ? rows[0].data : {};
-    const nextData = { ...existingData, telegramActions: normalizeActions(actions) };
-
-    const upsert = await fetch(
-      `${config.baseUrl}/rest/v1/site_state?on_conflict=id`,
-      {
-        method: 'POST',
-        headers: supabaseHeaders(config, true),
-        body: JSON.stringify([
-          { id: SITE_STATE_ID, data: nextData, updated_at: new Date().toISOString() },
-        ]),
-      }
-    );
-    if (!upsert.ok) {
-      const detail = await upsert.text().catch(() => '');
-      console.warn('[Telegram] No se pudieron guardar acciones en Supabase:', upsert.status, detail);
-    }
-  } catch (err: any) {
-    console.warn('[Telegram] Error guardando acciones en Supabase:', err?.message || err);
+  if (!isSupabaseStateConfigured()) return;
+  const result = await mutateSiteState((state) => {
+    state.telegramActions = normalizeActions(actions);
+    return state;
+  });
+  if (!result.ok) {
+    console.warn('[Telegram] No se pudieron guardar acciones en Supabase:', result.error);
   }
+}
+
+/**
+ * Aplica la decisión del botón directamente al registro en Supabase, para que
+ * el estado quede correcto aunque ninguna pestaña del admin esté abierta.
+ * El frontend además aplica la acción por idempotencia al hacer polling.
+ */
+async function applyDecisionToSiteState(
+  type: TelegramTargetType,
+  targetId: string,
+  decision: TelegramDecision
+): Promise<{ ok: boolean; error?: string }> {
+  if (!isSupabaseStateConfigured()) {
+    return { ok: false, error: 'Supabase no está configurado en el servidor.' };
+  }
+  const updatedAt = new Date().toISOString();
+  const result = await mutateSiteState((state) => {
+    const matches = (record: any): boolean =>
+      Boolean(record) &&
+      (String(record.id) === targetId ||
+        (record.code !== undefined && String(record.code) === targetId));
+
+    if (type === 'store') {
+      const list = Array.isArray(state.storeOrders) ? state.storeOrders : [];
+      state.storeOrders = list.map((order: any) =>
+        matches(order)
+          ? {
+              ...order,
+              status: decision === 'accept' ? 'confirmed' : 'cancelled',
+              updatedAt,
+            }
+          : order
+      );
+    } else if (type === 'appointment') {
+      const list = Array.isArray(state.appointments) ? state.appointments : [];
+      state.appointments = list.map((appointment: any) =>
+        matches(appointment)
+          ? {
+              ...appointment,
+              status: decision === 'accept' ? 'confirmed' : 'cancelled',
+              depositPaid: decision === 'accept' ? true : appointment.depositPaid,
+              updatedAt,
+            }
+          : appointment
+      );
+    } else {
+      const list = Array.isArray(state.rechargeRequests) ? state.rechargeRequests : [];
+      state.rechargeRequests = list.map((recharge: any) =>
+        matches(recharge)
+          ? {
+              ...recharge,
+              status: decision === 'accept' ? 'approved' : 'rejected',
+              updatedAt,
+            }
+          : recharge
+      );
+    }
+    return state;
+  });
+  return { ok: result.ok, error: result.error };
 }
 
 function loadState(file: string): TelegramState {
@@ -391,8 +389,12 @@ export interface TelegramService {
     lastPollAt: number | null;
     lastError: string | null;
     pendingActions: number;
+    webhookConfigured: boolean;
   };
   actions(): Promise<{ actions: TelegramAction[] }>;
+  /** Procesa un update recibido por webhook (o por getUpdates). */
+  handleUpdate(update: unknown): Promise<void>;
+  ensureWebhook(): Promise<void>;
   notifyStoreOrder(req: ApiRequest, res: ApiResponse): Promise<void>;
   notifyRecharge(req: ApiRequest, res: ApiResponse): Promise<void>;
   notifyAppointment(req: ApiRequest, res: ApiResponse): Promise<void>;
@@ -428,6 +430,34 @@ export function getTelegramService(): TelegramService {
     globalThis as any
   ).__gabeeTelegramHealth ||= { lastPollAt: null, lastError: null, pollerId: '' });
   const pollerId = `${process.pid}-${Date.now().toString(36)}`;
+
+  // En producción se registra un webhook para que los clics de ACEPTAR/RECHAZAR
+  // se procesen aunque no haya ninguna pestaña abierta haciendo polling.
+  let webhookReady = false;
+  let webhookActive = false;
+
+  const ensureWebhook = async (): Promise<void> => {
+    if (!token || webhookReady) return;
+    webhookReady = true;
+    const appUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+    if (!appUrl || /localhost|127\.0\.0\.1/i.test(appUrl)) return;
+    const expectedUrl = `${appUrl}/api/telegram/webhook`;
+    try {
+      const info: any = await callTelegram('getWebhookInfo');
+      webhookActive = Boolean(info?.url);
+      if (info?.url !== expectedUrl) {
+        await callTelegram('setWebhook', {
+          url: expectedUrl,
+          allowed_updates: ['message', 'callback_query'],
+        });
+        webhookActive = true;
+      }
+      console.log('[Telegram] Webhook activo:', expectedUrl);
+    } catch (err: any) {
+      webhookActive = false;
+      console.warn('[Telegram] No se pudo configurar el webhook:', err?.message || err);
+    }
+  };
 
   const saveState = () => {
     try {
@@ -616,6 +646,12 @@ export function getTelegramService(): TelegramService {
     ]);
     saveState();
     await persistRemoteActions(state.actions);
+    // El estado del registro se actualiza en Supabase desde el servidor; el
+    // frontend también lo aplicará por idempotencia al consultar /actions.
+    const applied = await applyDecisionToSiteState(targetType, targetId, targetDecision);
+    if (!applied.ok) {
+      console.warn('[Telegram] Decisión guardada, pero no se pudo actualizar el registro:', applied.error);
+    }
 
     // Respuesta inmediata a Telegram para que el botón deje de cargar,
     // con el texto exacto según sea cita o pedido.
@@ -669,6 +705,8 @@ export function getTelegramService(): TelegramService {
   };
 
   const pollOnce = async () => {
+    // Con webhook activo Telegram no entrega updates por getUpdates.
+    if (webhookActive) return;
     const updates: any[] = await callTelegram('getUpdates', {
       offset: state.offset,
       timeout: 0,
@@ -681,6 +719,12 @@ export function getTelegramService(): TelegramService {
     }
     saveState();
   };
+
+  const handleUpdate = async (update: unknown): Promise<void> => {
+    await processTelegramUpdate(update);
+    saveState();
+  };
+
     const runPoll = async () => {
       if (pollInFlight) return;
       pollInFlight = true;
@@ -708,6 +752,7 @@ export function getTelegramService(): TelegramService {
 
   const startPolling = () => {
     if (!token) return;
+    void ensureWebhook();
     const registry = globalThis as any;
 
     if (registry.__gabeeTelegramInterval) {
@@ -744,6 +789,8 @@ export function getTelegramService(): TelegramService {
   // /api/telegram/actions (que el frontend ya consulta cada segundo), con throttle.
   const pollOnceThrottled = async (): Promise<void> => {
     if (!token) return;
+    await ensureWebhook();
+    if (webhookActive) return;
     const now = Date.now();
     if (now - lastPollRequestAt < 2000) return;
     lastPollRequestAt = now;
@@ -757,9 +804,11 @@ export function getTelegramService(): TelegramService {
     lastPollAt: health.lastPollAt,
     lastError: health.lastError,
     pendingActions: state.actions.length,
+    webhookConfigured: webhookActive,
   });
 
   const actions = async () => {
+    await ensureWebhook();
     const remoteActions = await loadRemoteActions();
     state.actions = normalizeActions([...remoteActions, ...state.actions]);
     saveState();
@@ -887,6 +936,8 @@ export function getTelegramService(): TelegramService {
   singleton = {
     status,
     actions,
+    handleUpdate,
+    ensureWebhook,
     notifyStoreOrder,
     notifyRecharge,
     notifyAppointment,

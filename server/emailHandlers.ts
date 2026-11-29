@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import { Resend } from 'resend';
-import type { ApiRequest, ApiResponse } from './http';
-import { readJsonBody, sendJson } from './http';
+import type { ApiRequest, ApiResponse } from './http.ts';
+import { readJsonBody, sendJson } from './http.ts';
+import { isSupabaseStateConfigured, mutateSiteState } from './supabaseState.ts';
 
 const LIBRO_MAX_BODY_BYTES = 30 * 1024 * 1024;
 const LIBRO_FROM_EMAIL_FALLBACK = 'Gabee Studio <onboarding@resend.dev>';
@@ -110,6 +111,39 @@ function buildLibroConstanciaHtml(data: any): string {
   </table>
 </body>
 </html>`;
+}
+
+/** Registro persistente del Libro: nunca guarda el base64 de las evidencias. */
+function buildLibroRecord(data: any): Record<string, any> {
+  const attachments = Array.isArray(data.attachments) ? data.attachments : [];
+  const createdAt =
+    typeof data.createdAt === 'string' && data.createdAt
+      ? data.createdAt
+      : new Date().toISOString();
+  return {
+    id:
+      String(data.recordId || '') ||
+      `rec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    code: String(data.code || ''),
+    consumerName: String(data.consumerName || ''),
+    docType: String(data.docType || 'DNI'),
+    docNumber: String(data.docNumber || ''),
+    email: String(data.email || ''),
+    phone: String(data.phone || ''),
+    address: String(data.address || ''),
+    claimType: data.claimType === 'queja' ? 'queja' : 'reclamo',
+    serviceContracted: String(data.serviceContracted || ''),
+    serviceCode: String(data.serviceCode || ''),
+    amount: String(data.amount || ''),
+    detail: String(data.detail || ''),
+    order: String(data.order || ''),
+    attachments: attachments.map((attachment: any) => ({
+      filename: String(attachment?.filename || 'evidencia.jpg'),
+      contentType: String(attachment?.contentType || 'image/jpeg'),
+    })),
+    createdAt,
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 export async function handleSendVerification(req: ApiRequest, res: ApiResponse): Promise<void> {
@@ -389,6 +423,35 @@ export async function handleLibroReclamaciones(req: ApiRequest, res: ApiResponse
           return;
         }
 
+        // 0) Persistencia central ANTES del correo: si Resend falla, el reclamo
+        // ya quedó registrado. El id lo genera el cliente para no duplicarlo al
+        // fusionar el snapshot con localStorage.
+        if (isSupabaseStateConfigured()) {
+          const persisted = await mutateSiteState((state) => {
+            const existing = Array.isArray(state.libroReclamaciones)
+              ? state.libroReclamaciones
+              : [];
+            const record = buildLibroRecord(data);
+            const index = existing.findIndex(
+              (item: any) => item?.id === record.id || item?.code === record.code
+            );
+            const next = [...existing];
+            if (index >= 0) next[index] = { ...next[index], ...record };
+            else next.unshift(record);
+            state.libroReclamaciones = next;
+            return state;
+          });
+          if (!persisted.ok) {
+            respond(200, {
+              success: false,
+              error: persisted.error || 'No se pudo guardar la reclamación en Supabase.',
+              persisted: false,
+              code: data.code,
+            });
+            return;
+          }
+        }
+
         // API key exclusiva del Libro, con fallback a la key genérica de Resend.
         const libroApiKey = firstEnv('RESEND_LIBRO_API_KEY', 'RESEND_API_KEY');
         if (!libroApiKey) {
@@ -430,9 +493,11 @@ export async function handleLibroReclamaciones(req: ApiRequest, res: ApiResponse
 
         if (customerResult.error) {
           console.error('[Resend · Libro] Error al enviar constancia a la clienta:', customerResult.error);
-          respond(400, {
+          respond(200, {
             success: false,
             error: customerResult.error.message || 'No se pudo enviar la constancia por correo.',
+            persisted: isSupabaseStateConfigured(),
+            code: data.code,
           });
           return;
         }
@@ -455,7 +520,12 @@ export async function handleLibroReclamaciones(req: ApiRequest, res: ApiResponse
         }
 
         console.log('[Resend · Libro] Constancia enviada a:', data.email, '· Código:', data.code, '· ID:', customerResult.data?.id);
-        respond(200, { success: true, id: customerResult.data?.id, code: data.code });
+        respond(200, {
+          success: true,
+          id: customerResult.data?.id,
+          code: data.code,
+          persisted: isSupabaseStateConfigured(),
+        });
       } catch (err: any) {
         console.error('[Resend · Libro] Excepción al procesar el envío:', err);
         respond(200, {

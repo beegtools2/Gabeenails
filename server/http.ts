@@ -25,7 +25,11 @@ export function methodNotAllowed(res: ApiResponse, allowedMethod: string): void 
   res.end(JSON.stringify({ success: false, error: `Método no permitido. Usa ${allowedMethod}.` }));
 }
 
-/** Última línea de defensa: nunca respuesta vacía ni un 500 ciego desde una Function. */
+/**
+ * Última línea de defensa: nunca respuesta vacía ni un 500 opaco desde una
+ * Function. Se responde 200 con `{ success: false, error }` y el mensaje exacto
+ * para que el frontend pueda mostrarlo sin caer en un error HTTP genérico.
+ */
 export function sendHandlerError(res: ApiResponse, err: unknown, fallbackMessage: string): void {
   console.error('[API] Excepción no controlada:', err);
   const message = err instanceof Error && err.message ? err.message : fallbackMessage;
