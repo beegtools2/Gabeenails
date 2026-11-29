@@ -1,6 +1,6 @@
 import type { Plugin } from 'vite';
-import { sendJson, type ApiRequest, type ApiResponse } from './server/http';
-import { getTelegramService } from './server/telegram';
+import { readJsonBody, sendJson, type ApiRequest, type ApiResponse } from './server/http.ts';
+import { getTelegramService } from './server/telegram.ts';
 
 /**
  * Puente de ventas Gabee Studio <-> Telegram.
@@ -21,6 +21,22 @@ export function telegramSalesPlugin(): Plugin {
     if (url === '/api/telegram/actions' && req.method === 'GET') {
       void (async () => {
         sendJson(res, 200, await service.actions());
+      })();
+      return;
+    }
+
+    if (url === '/api/telegram/webhook' && req.method === 'POST') {
+      void (async () => {
+        try {
+          const { data } = await readJsonBody(req);
+          await service.handleUpdate(data);
+          sendJson(res, 200, { success: true });
+        } catch (err: any) {
+          sendJson(res, 200, {
+            success: false,
+            error: err?.message || 'No se pudo procesar el update de Telegram.',
+          });
+        }
       })();
       return;
     }

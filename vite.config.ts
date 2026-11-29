@@ -3,13 +3,14 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig, type Plugin } from 'vite';
 import dotenv from 'dotenv';
-import { telegramSalesPlugin } from './telegramPlugin';
+import { telegramSalesPlugin } from './telegramPlugin.ts';
 import {
   handleLibroReclamaciones,
   handleSendPasswordReset,
   handleSendVerification,
-} from './server/emailHandlers';
-import type { ApiRequest, ApiResponse } from './server/http';
+} from './server/emailHandlers.ts';
+import { handleResetPassword, handleVerifyAccount } from './server/accountActions.ts';
+import type { ApiRequest, ApiResponse } from './server/http.ts';
 
 // Cargar variables de entorno desde .env solo en desarrollo local.
 // En Vercel las variables se inyectan como process.env.
@@ -36,6 +37,16 @@ function emailApiPlugin(): Plugin {
 
     if (url === '/api/libro-reclamaciones/send' && req.method === 'POST') {
       void handleLibroReclamaciones(req, res);
+      return;
+    }
+
+    if (url === '/api/account/verify' && req.method === 'POST') {
+      void handleVerifyAccount(req, res);
+      return;
+    }
+
+    if (url === '/api/account/reset-password' && req.method === 'POST') {
+      void handleResetPassword(req, res);
       return;
     }
 
