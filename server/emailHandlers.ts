@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { Resend } from 'resend';
-import type { ApiRequest, ApiResponse } from './http.ts';
-import { readJsonBody, sendJson } from './http.ts';
+import type { ApiRequest, ApiResponse } from './http';
+import { readJsonBody, sendJson } from './http';
 
 const LIBRO_MAX_BODY_BYTES = 30 * 1024 * 1024;
 const LIBRO_FROM_EMAIL_FALLBACK = 'Gabee Studio <onboarding@resend.dev>';
@@ -104,29 +104,39 @@ function buildLibroConstanciaHtml(data: any): string {
 }
 
 export async function handleSendVerification(req: ApiRequest, res: ApiResponse): Promise<void> {
-  const { data: parsed } = await readJsonBody(req);
+  let parsed: any = {};
+  try {
+    parsed = (await readJsonBody(req)).data;
+  } catch (err: any) {
+    sendJson(res, 400, { success: false, error: err?.message || 'Cuerpo de petición inválido.' });
+    return;
+  }
   try {
           const { email, verifyUrl, name, html } = parsed;
 
           if (!email || !verifyUrl) {
-            res.statusCode = 400;
-            res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify({ error: 'Faltan parámetros obligatorios (email, verifyUrl)' }));
+            sendJson(res, 400, { success: false, error: 'Faltan parámetros obligatorios (email, verifyUrl)' });
             return;
           }
 
           // ── VERIFICACIÓN DE CUENTA ─────────────────────────────────────
           // Aislada: usa EXCLUSIVAMENTE su propia key y su propio cliente Resend.
-          const verificationApiKey = process.env.RESEND_VERIFICATION_API_KEY?.trim();
+          const verificationApiKey = process.env.RESEND_VERIFICATION_API_KEY;
 
-          if (!verificationApiKey) {
-            sendJson(res, 503, { success: false, error: 'El correo de verificación no está configurado en el servidor.' });
+          if (!verificationApiKey || verificationApiKey.trim() === '') {
+            console.error('[Resend · Verificación] RESEND_VERIFICATION_API_KEY no configurada en el servidor.');
+            sendJson(res, 200, {
+              success: false,
+              simulated: true,
+              error: 'El correo de verificación no está configurado en el servidor (RESEND_VERIFICATION_API_KEY). Contacta a la administración.',
+              verifyUrl: undefined,
+            });
             return;
           }
 
           const verificationResend = new Resend(verificationApiKey);
           const verificationFromEmail =
-            process.env.RESEND_VERIFICATION_FROM_EMAIL?.trim() || 'Gabee Studio <onboarding@resend.dev>';
+            process.env.RESEND_VERIFICATION_FROM_EMAIL || 'Gabee Studio <onboarding@resend.dev>';
           const appUrl = process.env.APP_URL || 'http://localhost:3000';
           const patternUrl = `${appUrl}/assets/aistudio/Inicio_5d3704_dd6e8988.png`;
 
@@ -257,46 +267,65 @@ export async function handleSendVerification(req: ApiRequest, res: ApiResponse):
           });
 
           if (emailResult.error) {
-            console.error('[Resend Error]', emailResult.error);
-            res.statusCode = 400;
-            res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify({ success: false, error: emailResult.error.message || 'Error al despachar correo vía Resend' }));
+            console.error('[Resend · Verificación] Error:', emailResult.error);
+            sendJson(res, 400, {
+              success: false,
+              error: emailResult.error.message || 'No se pudo entregar el correo de verificación.',
+            });
             return;
           }
 
-          console.log('[Resend Success] Correo de verificación enviado con éxito a:', email, 'ID:', emailResult.data?.id);
-          res.statusCode = 200;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify({ success: true, id: emailResult.data?.id }));
+          console.log('[Resend · Verificación] Enviado a:', email, 'ID:', emailResult.data?.id);
+          sendJson(res, 200, { success: true, id: emailResult.data?.id });
         } catch (err: any) {
-          console.error('[Resend Server Exception]', err);
-          res.statusCode = 500;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify({ success: false, error: err.message || 'Error interno del servidor al procesar envío' }));
+          console.error('[Resend · Verificación] Excepción:', err);
+          sendJson(res, 200, {
+            success: false,
+            error: err?.message || 'No se pudo procesar el envío del correo de verificación.',
+          });
         }
 }
 
 export async function handleSendPasswordReset(req: ApiRequest, res: ApiResponse): Promise<void> {
-  const { data: parsed } = await readJsonBody(req);
+  let parsed: any = {};
+  try {
+    parsed = (await readJsonBody(req)).data;
+  } catch (err: any) {
+    sendJson(res, 400, { success: false, error: err?.message || 'Cuerpo de petición inválido.' });
+    return;
+  }
   try {
           const { email, resetUrl, name, html } = parsed;
           if (!email || !resetUrl) {
-            res.statusCode = 400;
-            res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify({ error: 'Faltan parámetros obligatorios (email, resetUrl)' }));
+            sendJson(res, 400, {
+              success: false,
+              error: 'Faltan parámetros obligatorios (email, resetUrl)',
+            });
             return;
           }
           // ── RECUPERACIÓN DE CONTRASEÑA ─────────────────────────────────
           // Aislada: usa EXCLUSIVAMENTE su propia key y su propio cliente Resend.
           const resetApiKey = process.env.RESEND_RESET_API_KEY?.trim();
           if (!resetApiKey) {
-            sendJson(res, 503, { success: false, error: 'El correo de recuperación no está configurado en el servidor.' });
+            console.error('[Resend · Reset] RESEND_RESET_API_KEY no configurada en el servidor.');
+            sendJson(res, 200, {
+              success: false,
+              simulated: true,
+              error: 'El correo de recuperación no está configurado en el servidor (RESEND_RESET_API_KEY). Contacta a la administración.',
+              resetUrl: undefined,
+            });
             return;
           }
           const resetResend = new Resend(resetApiKey);
           // Remitente exclusivo del flujo de recuperación.
           const resetFromEmail =
             process.env.RESEND_RESET_FROM_EMAIL?.trim() || 'Gabee Studio <onboarding@resend.dev>';
+          if (!process.env.RESEND_RESET_FROM_EMAIL?.trim()) {
+            console.warn(
+              '[Resend · Reset] Usando remitente de pruebas onboarding@resend.dev. ' +
+                'Verifica un dominio en Resend y define RESEND_RESET_FROM_EMAIL para entregar a correos de clientas.'
+            );
+          }
           const emailResult = await resetResend.emails.send({
             from: resetFromEmail,
             to: [email],
@@ -304,18 +333,21 @@ export async function handleSendPasswordReset(req: ApiRequest, res: ApiResponse)
             html: html || `<p>Restablece tu contraseña: <a href="${resetUrl}">${resetUrl}</a></p>`,
           });
           if (emailResult.error) {
-            res.statusCode = 400;
-            res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify({ success: false, error: emailResult.error.message || 'Error al despachar correo' }));
+            console.error('[Resend · Reset] Error:', emailResult.error);
+            sendJson(res, 400, {
+              success: false,
+              error: emailResult.error.message || 'No se pudo entregar el correo de recuperación.',
+            });
             return;
           }
-          res.statusCode = 200;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify({ success: true, id: emailResult.data?.id }));
+          console.log('[Resend · Reset] Enviado a:', email, 'ID:', emailResult.data?.id);
+          sendJson(res, 200, { success: true, id: emailResult.data?.id });
         } catch (err: any) {
-          res.statusCode = 500;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify({ success: false, error: err.message || 'Error interno' }));
+          console.error('[Resend · Reset] Excepción:', err);
+          sendJson(res, 200, {
+            success: false,
+            error: err?.message || 'No se pudo procesar el envío del correo de recuperación.',
+          });
         }
 }
 
@@ -325,7 +357,16 @@ export async function handleLibroReclamaciones(req: ApiRequest, res: ApiResponse
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify(payload));
   };
-  const { data: bodyData, tooLarge } = await readJsonBody(req, LIBRO_MAX_BODY_BYTES);
+  let bodyData: any = {};
+  let tooLarge = false;
+  try {
+    const parsedBody = await readJsonBody(req, LIBRO_MAX_BODY_BYTES);
+    bodyData = parsedBody.data;
+    tooLarge = parsedBody.tooLarge;
+  } catch (err: any) {
+    respond(400, { success: false, error: err?.message || 'Cuerpo de petición inválido.' });
+    return;
+  }
   if (tooLarge) {
     respond(413, { success: false, error: 'Las imágenes adjuntas son demasiado grandes (máximo 30 MB en total).' });
     return;
@@ -342,7 +383,7 @@ export async function handleLibroReclamaciones(req: ApiRequest, res: ApiResponse
         // API key exclusiva del Libro de Reclamaciones: solo entorno.
         const libroApiKey = process.env.RESEND_LIBRO_API_KEY?.trim();
         if (!libroApiKey) {
-          respond(503, { success: false, error: 'El correo del Libro de Reclamaciones no está configurado en el servidor.' });
+          respond(500, { success: false, error: 'RESEND_LIBRO_API_KEY no configurada en el servidor.' });
           return;
         }
         const libroFromEmail =
