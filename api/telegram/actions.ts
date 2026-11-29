@@ -8,9 +8,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
   const service = getTelegramService();
-  const actions = await service.actions();
-  const refresh = service.pollOnceThrottled();
-  if (req.waitUntil) req.waitUntil(refresh);
-  else await refresh;
-  sendJson(res, 200, actions);
+  // Sustituye al intervalo del plugin de Vite: el frontend ya consulta este endpoint.
+  // El polling no bloquea; las decisiones se leen de Supabase para que funcione
+  // aunque otro invocation haya procesado el clic del botón.
+  void service.pollOnceThrottled();
+  sendJson(res, 200, await service.actions());
 }
