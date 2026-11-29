@@ -1,40 +1,63 @@
 import type { Plugin } from 'vite';
-import type { ApiRequest, ApiResponse } from './server/http';
-import actions from './api/telegram/actions';
-import appointment from './api/telegram/appointment';
-import recharge from './api/telegram/recharge';
-import status from './api/telegram/status';
-import storeOrder from './api/telegram/store-order';
+import { sendJson, type ApiRequest, type ApiResponse } from './server/http';
+import { getTelegramService } from './server/telegram';
 
-// Reuse the API handlers for local development and preview without starting
-// Telegram polling or making network requests while loading the build config.
+/**
+ * Puente de ventas Gabee Studio <-> Telegram.
+ * La lógica vive en `server/telegram.ts` y se reutiliza tanto aquí (dev/preview)
+ * como en las Vercel Functions de `/api/telegram/*`.
+ */
 export function telegramSalesPlugin(): Plugin {
-  const routes: Record<string, (req: ApiRequest, res: ApiResponse) => void | Promise<void>> = {
-    '/api/telegram/actions': actions,
-    '/api/telegram/appointment': appointment,
-    '/api/telegram/recharge': recharge,
-    '/api/telegram/status': status,
-    '/api/telegram/store-order': storeOrder,
-  };
+  const service = getTelegramService();
 
-  const middleware = (req: ApiRequest, res: ApiResponse, next: (error?: unknown) => void) => {
-    const handler = routes[req.url?.split('?')[0] || ''];
-    if (!handler) {
-      next();
+  const handler = (req: ApiRequest, res: ApiResponse, next: () => void) => {
+    const url = req.url ? req.url.split('?')[0] : '';
+
+    if (url === '/api/telegram/status' && req.method === 'GET') {
+      sendJson(res, 200, service.status());
       return;
     }
 
-    void Promise.resolve().then(() => handler(req, res)).catch(next);
+    if (url === '/api/telegram/actions' && req.method === 'GET') {
+      void (async () => {
+        sendJson(res, 200, await service.actions());
+      })();
+      return;
+    }
+
+    if (url === '/api/telegram/store-order' && req.method === 'POST') {
+      void service.notifyStoreOrder(req, res);
+      return;
+    }
+
+    if (url === '/api/telegram/recharge' && req.method === 'POST') {
+      void service.notifyRecharge(req, res);
+      return;
+    }
+
+    if (url === '/api/telegram/appointment' && req.method === 'POST') {
+      void service.notifyAppointment(req, res);
+      return;
+    }
+
+    next();
   };
 
   return {
-    name: 'telegram-sales',
-    apply: 'serve',
+    name: 'telegram-sales-api',
     configureServer(server) {
-      server.middlewares.use(middleware);
+      server.middlewares.use(handler);
+      service.startPolling();
+      if (!service.status().configured) {
+        console.warn('[Telegram] TELEGRAM_BOT_TOKEN no configurado: las notificaciones están desactivadas.');
+      }
     },
     configurePreviewServer(server) {
-      server.middlewares.use(middleware);
+      server.middlewares.use(handler);
+      service.startPolling();
+    },
+    buildEnd() {
+      service.stopPolling();
     },
   };
 }
