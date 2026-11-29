@@ -202,6 +202,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
 
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchClient, setSearchClient] = useState<string>('');
+  // Búsqueda propia para Cuentas/VIP: no se contamina con la búsqueda de citas.
+  const [userSearch, setUserSearch] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [editingStoreOrderId, setEditingStoreOrderId] = useState<string | null>(null);
   const [editClientName, setEditClientName] = useState<string>('');
@@ -910,8 +912,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
 
   // Filtered Users List for user_accounts and loyalty_vip tabs
   const filteredUsersList = allUsers.filter((u) => {
-    if (!searchClient.trim()) return true;
-    const q = searchClient.toLowerCase().trim();
+    if (!userSearch.trim()) return true;
+    const q = userSearch.toLowerCase().trim();
     const fullName = `${u.firstName || ''} ${u.lastName || ''}`.toLowerCase();
     const phone = (u.phone || '').toLowerCase();
     const email = (u.email || '').toLowerCase();
@@ -4886,11 +4888,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                   </h3>
                 </div>
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    title="Recargar cuentas desde Supabase"
+                    onClick={() => void refreshAccountsFromSupabase()}
+                    className="px-2.5 py-1.5 text-xs rounded-xl border border-[#DDD1BF] bg-white text-[#5D3704] hover:bg-[#FAF7F2] shrink-0"
+                  >
+                    ↻ Supabase
+                  </button>
                   <input
                     type="text"
                     placeholder="🔎 Buscar clienta por nombre o celular..."
-                    value={searchClient}
-                    onChange={(e) => setSearchClient(e.target.value)}
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
                     className="px-3 py-1.5 text-xs rounded-xl border border-[#DDD1BF] bg-[#FAF7F2] text-[#302117] focus:outline-none focus:ring-1 focus:ring-[#C29D38] w-full sm:w-64"
                   />
                   <span className="text-xs font-mono font-bold bg-[#FAF7F2] px-3 py-1 rounded-xl border border-[#E7DDCE] text-[#5D3704] shrink-0">
@@ -5413,11 +5423,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                   </h3>
                 </div>
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    title="Recargar cuentas desde Supabase"
+                    onClick={() => void refreshAccountsFromSupabase()}
+                    className="px-2.5 py-1.5 text-xs rounded-xl border border-[#DDD1BF] bg-white text-[#5D3704] hover:bg-[#FAF7F2] shrink-0"
+                  >
+                    ↻ Supabase
+                  </button>
                   <input
                     type="text"
                     placeholder="🔎 Buscar clienta por nombre o celular..."
-                    value={searchClient}
-                    onChange={(e) => setSearchClient(e.target.value)}
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
                     className="px-3 py-1.5 text-xs rounded-xl border border-[#DDD1BF] bg-[#FAF7F2] text-[#302117] focus:outline-none focus:ring-1 focus:ring-[#C29D38] w-full sm:w-64"
                   />
                   <span className="text-xs font-mono font-bold bg-[#FAF7F2] px-3 py-1 rounded-xl border border-[#E7DDCE] text-[#5D3704] shrink-0">
