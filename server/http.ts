@@ -1,20 +1,16 @@
 /// <reference types="node" />
-import type { IncomingMessage } from 'http';
-import type { Readable } from 'node:stream';
+import type { IncomingMessage, ServerResponse } from 'http';
 
 /** Tipos mínimos compatibles con el middleware de Vite y con Vercel Functions. */
-export type ApiRequest = Pick<IncomingMessage, 'method' | 'url'> & Pick<Readable, 'on'> & {
+export type ApiRequest = IncomingMessage & {
   body?: any;
-  waitUntil?: (work: Promise<unknown>) => void;
+  query?: any;
 };
 
-export type ApiResponse = {
-  statusCode: number;
-  setHeader(name: string, value: string): unknown;
-  end(body: string): unknown;
+export type ApiResponse = ServerResponse & {
+  status?: (statusCode: number) => ApiResponse;
+  json?: (payload: unknown) => ApiResponse;
 };
-
-export type ApiHandler = (req: ApiRequest, res: ApiResponse) => void | Promise<void>;
 
 export function sendJson(res: ApiResponse, statusCode: number, payload: unknown): void {
   res.statusCode = statusCode;
@@ -29,6 +25,13 @@ export function methodNotAllowed(res: ApiResponse, allowedMethod: string): void 
   res.end(JSON.stringify({ success: false, error: `Método no permitido. Usa ${allowedMethod}.` }));
 }
 
+/** Última línea de defensa: nunca respuesta vacía ni un 500 ciego desde una Function. */
+export function sendHandlerError(res: ApiResponse, err: unknown, fallbackMessage: string): void {
+  console.error('[API] Excepción no controlada:', err);
+  const message = err instanceof Error && err.message ? err.message : fallbackMessage;
+  sendJson(res, 200, { success: false, error: message });
+}
+
 /**
  * Vercel ya entrega `req.body` parseado; en Vite el body viene como stream.
  * `maxBytes` = 0 desactiva el límite (los endpoints de correo sin adjuntos).
@@ -37,39 +40,35 @@ export async function readJsonBody(
   req: ApiRequest,
   maxBytes = 0
 ): Promise<{ data: any; tooLarge: boolean }> {
-  const parse = (body: string) => {
-    try {
-      const data = JSON.parse(body);
-      return data && typeof data === 'object' ? data : {};
-    } catch {
-      return {};
-    }
-  };
-
   if (req.body !== undefined && req.body !== null) {
     if (typeof req.body === 'string') {
-      if (maxBytes > 0 && Buffer.byteLength(req.body) > maxBytes) return { data: {}, tooLarge: true };
-      return { data: parse(req.body), tooLarge: false };
+      try {
+        return { data: JSON.parse(req.body || '{}'), tooLarge: false };
+      } catch {
+        return { data: {}, tooLarge: false };
+      }
     }
     return { data: req.body, tooLarge: false };
   }
 
   return new Promise((resolve) => {
     let body = '';
-    let bytes = 0;
     let tooLarge = false;
-    req.on('data', (chunk: string | Buffer) => {
+    req.on('data', (chunk: any) => {
       if (tooLarge) return;
-      bytes += Buffer.byteLength(chunk);
-      tooLarge = maxBytes > 0 && bytes > maxBytes;
-      if (!tooLarge) body += chunk;
+      body += chunk;
+      if (maxBytes > 0 && Buffer.byteLength(body, 'utf8') > maxBytes) tooLarge = true;
     });
     req.on('end', () => {
       if (tooLarge) {
         resolve({ data: {}, tooLarge: true });
         return;
       }
-      resolve({ data: parse(body), tooLarge: false });
+      try {
+        resolve({ data: JSON.parse(body || '{}'), tooLarge: false });
+      } catch {
+        resolve({ data: {}, tooLarge: false });
+      }
     });
     req.on('error', () => resolve({ data: {}, tooLarge: false }));
   });

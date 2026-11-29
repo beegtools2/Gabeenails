@@ -7,6 +7,15 @@ const LIBRO_MAX_BODY_BYTES = 30 * 1024 * 1024;
 const LIBRO_FROM_EMAIL_FALLBACK = 'Gabee Studio <onboarding@resend.dev>';
 const LIBRO_COMPANY_EMAIL_FALLBACK = 'beeg.tools@gmail.com';
 
+/** Primera variable de entorno no vacía; permite keys específicas con fallback genérico. */
+function firstEnv(...names: string[]): string {
+  for (const name of names) {
+    const value = process.env[name]?.trim();
+    if (value) return value;
+  }
+  return '';
+}
+
 const escHtml = (value: unknown): string =>
   String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -120,15 +129,14 @@ export async function handleSendVerification(req: ApiRequest, res: ApiResponse):
           }
 
           // ── VERIFICACIÓN DE CUENTA ─────────────────────────────────────
-          // Aislada: usa EXCLUSIVAMENTE su propia key y su propio cliente Resend.
-          const verificationApiKey = process.env.RESEND_VERIFICATION_API_KEY;
+          // Usa su key dedicada y, si no existe, la key genérica RESEND_API_KEY.
+          const verificationApiKey = firstEnv('RESEND_VERIFICATION_API_KEY', 'RESEND_API_KEY');
 
-          if (!verificationApiKey || verificationApiKey.trim() === '') {
-            console.error('[Resend · Verificación] RESEND_VERIFICATION_API_KEY no configurada en el servidor.');
+          if (!verificationApiKey) {
+            console.error('[Resend · Verificación] No hay API key de Resend en el servidor.');
             sendJson(res, 200, {
               success: false,
-              simulated: true,
-              error: 'El correo de verificación no está configurado en el servidor (RESEND_VERIFICATION_API_KEY). Contacta a la administración.',
+              error: 'El correo de verificación no está configurado en el servidor (RESEND_VERIFICATION_API_KEY o RESEND_API_KEY). Contacta a la administración.',
               verifyUrl: undefined,
             });
             return;
@@ -136,7 +144,8 @@ export async function handleSendVerification(req: ApiRequest, res: ApiResponse):
 
           const verificationResend = new Resend(verificationApiKey);
           const verificationFromEmail =
-            process.env.RESEND_VERIFICATION_FROM_EMAIL || 'Gabee Studio <onboarding@resend.dev>';
+            firstEnv('RESEND_VERIFICATION_FROM_EMAIL', 'RESEND_FROM_EMAIL') ||
+            'Gabee Studio <onboarding@resend.dev>';
           const appUrl = process.env.APP_URL || 'http://localhost:3000';
           const patternUrl = `${appUrl}/assets/aistudio/Inicio_5d3704_dd6e8988.png`;
 
@@ -304,26 +313,26 @@ export async function handleSendPasswordReset(req: ApiRequest, res: ApiResponse)
             return;
           }
           // ── RECUPERACIÓN DE CONTRASEÑA ─────────────────────────────────
-          // Aislada: usa EXCLUSIVAMENTE su propia key y su propio cliente Resend.
-          const resetApiKey = process.env.RESEND_RESET_API_KEY?.trim();
+          // Usa su key dedicada y, si no existe, la key genérica RESEND_API_KEY.
+          const resetApiKey = firstEnv('RESEND_RESET_API_KEY', 'RESEND_API_KEY');
           if (!resetApiKey) {
-            console.error('[Resend · Reset] RESEND_RESET_API_KEY no configurada en el servidor.');
+            console.error('[Resend · Reset] No hay API key de Resend en el servidor.');
             sendJson(res, 200, {
               success: false,
-              simulated: true,
-              error: 'El correo de recuperación no está configurado en el servidor (RESEND_RESET_API_KEY). Contacta a la administración.',
+              error: 'El correo de recuperación no está configurado en el servidor (RESEND_RESET_API_KEY o RESEND_API_KEY). Contacta a la administración.',
               resetUrl: undefined,
             });
             return;
           }
           const resetResend = new Resend(resetApiKey);
-          // Remitente exclusivo del flujo de recuperación.
+          // Remitente exclusivo del flujo de recuperación, con fallback genérico.
           const resetFromEmail =
-            process.env.RESEND_RESET_FROM_EMAIL?.trim() || 'Gabee Studio <onboarding@resend.dev>';
-          if (!process.env.RESEND_RESET_FROM_EMAIL?.trim()) {
+            firstEnv('RESEND_RESET_FROM_EMAIL', 'RESEND_FROM_EMAIL') ||
+            'Gabee Studio <onboarding@resend.dev>';
+          if (!firstEnv('RESEND_RESET_FROM_EMAIL', 'RESEND_FROM_EMAIL')) {
             console.warn(
               '[Resend · Reset] Usando remitente de pruebas onboarding@resend.dev. ' +
-                'Verifica un dominio en Resend y define RESEND_RESET_FROM_EMAIL para entregar a correos de clientas.'
+                'Define RESEND_RESET_FROM_EMAIL para entregar a correos de clientas.'
             );
           }
           const emailResult = await resetResend.emails.send({
@@ -380,19 +389,21 @@ export async function handleLibroReclamaciones(req: ApiRequest, res: ApiResponse
           return;
         }
 
-        // API key exclusiva del Libro de Reclamaciones: solo entorno.
-        const libroApiKey = process.env.RESEND_LIBRO_API_KEY?.trim();
+        // API key exclusiva del Libro, con fallback a la key genérica de Resend.
+        const libroApiKey = firstEnv('RESEND_LIBRO_API_KEY', 'RESEND_API_KEY');
         if (!libroApiKey) {
-          respond(500, { success: false, error: 'RESEND_LIBRO_API_KEY no configurada en el servidor.' });
+          respond(200, {
+            success: false,
+            error: 'El Libro de Reclamaciones no está configurado en el servidor (RESEND_LIBRO_API_KEY o RESEND_API_KEY). Contacta a la administración.',
+          });
           return;
         }
         const libroFromEmail =
-          process.env.RESEND_LIBRO_FROM_EMAIL?.trim() || LIBRO_FROM_EMAIL_FALLBACK;
-        if (!process.env.RESEND_LIBRO_FROM_EMAIL?.trim()) {
+          firstEnv('RESEND_LIBRO_FROM_EMAIL', 'RESEND_FROM_EMAIL') || LIBRO_FROM_EMAIL_FALLBACK;
+        if (!firstEnv('RESEND_LIBRO_FROM_EMAIL', 'RESEND_FROM_EMAIL')) {
           console.warn(
             '[Resend · Libro] Usando remitente de pruebas onboarding@resend.dev. ' +
-              'Para entregar constancias a correos de clientas, verifica un dominio en Resend y ' +
-              'define RESEND_LIBRO_FROM_EMAIL en .env (ej: "Gabee Studio <contacto@tudominio.com>").'
+              'Define RESEND_LIBRO_FROM_EMAIL para entregar constancias a correos de clientas.'
           );
         }
         const libroResend = new Resend(libroApiKey);
@@ -426,24 +437,30 @@ export async function handleLibroReclamaciones(req: ApiRequest, res: ApiResponse
           return;
         }
 
-        // 2) Copia opcional a la empresa: si falla, NO afecta el envío a la clienta.
+        // 2) Copia a la empresa: si falla, NO afecta el envío a la clienta.
         try {
-          const companyTo = process.env.RESEND_LIBRO_COMPANY_EMAIL?.trim() || LIBRO_COMPANY_EMAIL_FALLBACK;
-          await libroResend.emails.send({
+          const companyTo = firstEnv('RESEND_LIBRO_COMPANY_EMAIL') || LIBRO_COMPANY_EMAIL_FALLBACK;
+          const companyResult = await libroResend.emails.send({
             from: libroFromEmail,
             to: [companyTo],
             subject: `Nueva ${data.claimType === 'queja' ? 'queja' : 'reclamo'} ${data.code} · ${data.consumerName}`,
             html,
             ...(attachments.length ? { attachments } : {}),
           });
+          if (companyResult.error) {
+            console.warn('[Resend · Libro] Copia a empresa con error:', companyResult.error);
+          }
         } catch (companyErr: any) {
-          console.warn('[Resend · Libro] Copy a empresa omitida (no bloquea el envío a la clienta):', companyErr?.message || companyErr);
+          console.warn('[Resend · Libro] Copia a empresa omitida (no bloquea el envío a la clienta):', companyErr?.message || companyErr);
         }
 
         console.log('[Resend · Libro] Constancia enviada a:', data.email, '· Código:', data.code, '· ID:', customerResult.data?.id);
         respond(200, { success: true, id: customerResult.data?.id, code: data.code });
       } catch (err: any) {
         console.error('[Resend · Libro] Excepción al procesar el envío:', err);
-        respond(500, { success: false, error: err?.message || 'Error interno al registrar la reclamación.' });
+        respond(200, {
+          success: false,
+          error: err?.message || 'No se pudo registrar la reclamación. Intenta nuevamente.',
+        });
       }
 }

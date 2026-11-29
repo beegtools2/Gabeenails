@@ -790,7 +790,10 @@ export function getTelegramService(): TelegramService {
           sendJson(res, 200, { success: true });
         } catch (err: any) {
           console.error('[Telegram · Tienda]', err?.message || err);
-          sendJson(res, 500, { success: false, error: err?.message || 'Error al notificar la compra.' });
+          sendJson(res, 200, {
+            success: false,
+            error: err?.message || 'No se pudo notificar la compra en Telegram.',
+          });
         }
   };
 
@@ -818,7 +821,10 @@ export function getTelegramService(): TelegramService {
           sendJson(res, 200, { success: true });
         } catch (err: any) {
           console.error('[Telegram · Recarga]', err?.message || err);
-          sendJson(res, 500, { success: false, error: err?.message || 'Error al notificar la recarga.' });
+          sendJson(res, 200, {
+            success: false,
+            error: err?.message || 'No se pudo notificar la recarga en Telegram.',
+          });
         }
   };
 
@@ -832,12 +838,37 @@ export function getTelegramService(): TelegramService {
           }
           const text = buildAppointmentMessage(appointment);
           const targetId = appointment.code || appointment.id;
-          const result = await sendMessage(text, [
-            [
-              { text: '✅ Confirmar', callback_data: `confirm_appointment_${targetId}` },
-              { text: '❌ Rechazar', callback_data: `cancel_appointment_${targetId}` },
-            ],
-          ]);
+          const alreadyDecided = state.actions.some((action) => action.targetId === targetId);
+          const keyboard = alreadyDecided
+            ? []
+            : [[
+                { text: '✅ Confirmar', callback_data: `confirm_appointment_${targetId}` },
+                { text: '❌ Rechazar', callback_data: `cancel_appointment_${targetId}` },
+              ]];
+          const stored = state.messages[`appointment:${targetId}`];
+
+          // Si la reserva provisional ya se envió, se edita ese mismo mensaje
+          // cuando llega el número de operación: evita duplicar notificaciones.
+          if (stored) {
+            try {
+              await callTelegram('editMessageText', {
+                chat_id: stored.chatId,
+                message_id: stored.messageId,
+                text,
+                parse_mode: 'HTML',
+                disable_web_page_preview: true,
+                reply_markup: { inline_keyboard: keyboard },
+              });
+              stored.text = text;
+              saveState();
+              sendJson(res, 200, { success: true, updated: true });
+              return;
+            } catch (err: any) {
+              console.warn('[Telegram · Cita/Pedido] No se pudo editar el mensaje:', err?.message || err);
+            }
+          }
+
+          const result = await sendMessage(text, keyboard.length ? keyboard : undefined);
           if (!result.ok) {
             sendJson(res, 200, { success: false, linked: result.linked === true, warning: result.message });
             return;
@@ -846,7 +877,10 @@ export function getTelegramService(): TelegramService {
           sendJson(res, 200, { success: true });
         } catch (err: any) {
           console.error('[Telegram · Cita/Pedido]', err?.message || err);
-          sendJson(res, 500, { success: false, error: err?.message || 'Error al notificar la cita/pedido.' });
+          sendJson(res, 200, {
+            success: false,
+            error: err?.message || 'No se pudo notificar la cita/pedido en Telegram.',
+          });
         }
   };
 

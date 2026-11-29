@@ -1,11 +1,15 @@
 import type { ApiRequest, ApiResponse } from '../../server/http';
-import { methodNotAllowed } from '../../server/http';
+import { methodNotAllowed, sendHandlerError } from '../../server/http';
 import { getTelegramService } from '../../server/telegram';
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
-  if (req.method !== 'POST') {
-    methodNotAllowed(res, 'POST');
-    return;
+  try {
+    if (req.method !== 'POST') {
+      methodNotAllowed(res, 'POST');
+      return;
+    }
+    await getTelegramService().notifyRecharge(req, res);
+  } catch (err) {
+    sendHandlerError(res, err, 'No se pudo notificar la recarga en Telegram.');
   }
-  await getTelegramService().notifyRecharge(req, res);
 }
