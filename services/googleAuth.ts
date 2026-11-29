@@ -7,7 +7,7 @@ import {
   User,
   signOut,
 } from 'firebase/auth';
-import firebaseConfig from './firebaseConfig';
+import firebaseConfig from '../../firebase-applet-config.json';
 
 // Initialize Firebase App
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();

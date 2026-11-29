@@ -13,7 +13,7 @@ import {
   getDocFromServer,
   Unsubscribe,
 } from 'firebase/firestore';
-import firebaseConfig from './firebaseConfig';
+import firebaseConfig from '../../firebase-applet-config.json';
 import {
   Appointment,
   PromoDesign,

@@ -3,7 +3,7 @@ export interface SendPasswordResetResult {
   message?: string;
   error?: string;
   simulated?: boolean;
-  resetUrl: string;
+  resetUrl?: string;
 }
 
 export async function sendPasswordResetEmail(
@@ -93,11 +93,14 @@ export async function sendPasswordResetEmail(
       body: JSON.stringify({ email, name, token, resetUrl, html }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      return { success: false, error: data.error || `Error (${res.status})`, resetUrl };
-    }
-    if (data.simulated) {
-      return { success: true, simulated: true, message: data.warning || 'Simulado: RESEND_RESET_API_KEY no configurada.', resetUrl };
+    // El servidor responde 200 con success:false cuando falta la API key o Resend
+    // rechaza el envío. Esos casos NO son un correo entregado.
+    if (!res.ok || data?.success !== true) {
+      return {
+        success: false,
+        error: data?.error || data?.warning || `Error en el servicio de correo (${res.status})`,
+        resetUrl: undefined,
+      };
     }
     return { success: true, message: 'Correo enviado exitosamente.', resetUrl };
   } catch (err: any) {

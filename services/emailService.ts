@@ -3,7 +3,7 @@ export interface SendVerificationResult {
   message?: string;
   error?: string;
   simulated?: boolean;
-  verifyUrl: string;
+  verifyUrl?: string;
 }
 
 /**
@@ -332,20 +332,15 @@ export async function sendVerificationEmail(
 
     const data = await res.json().catch(() => ({}));
 
-    if (!res.ok) {
+    // El servidor puede responder HTTP 200 con success:false (por ejemplo, si
+    // falta la API key). Nunca debe contarse como envío real.
+    if (!res.ok || data?.success !== true) {
       return {
         success: false,
-        error: data.error || `Error en el servicio de correo (${res.status})`,
-        verifyUrl,
-      };
-    }
-
-    if (data.simulated) {
-      return {
-        success: true,
-        simulated: true,
-        message: data.warning || 'Simulado: RESEND_VERIFICATION_API_KEY no configurada en .env.',
-        verifyUrl,
+        error: data?.error || data?.warning || `Error en el servicio de correo (${res.status})`,
+        // No se devuelve el enlace: evitar atajos que acrediten los 10 BeeCoins
+        // sin que el correo haya llegado realmente a la bandeja de la clienta.
+        verifyUrl: undefined,
       };
     }
 
