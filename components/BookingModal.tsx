@@ -2295,7 +2295,8 @@ export const BookingModal: React.FC = () => {
                     }
 
                     // Bloqueo Inmediato al Continuar: registrar de inmediato en estado 'En espera de confirmación' (pending_deposit)
-                    // Reserva temporal de horario (sin notificar a Telegram hasta confirmar pago).
+                    // y notificar a Telegram desde la reserva. Si después llega el número de
+                    // operación, el servidor edita el mismo mensaje (no envía otro).
                     if (!pendingAptId) {
                       const newApt = createAppointment({
                         clientName: clientName.trim() || (currentUser ? `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() : 'Clienta en reserva'),
@@ -2326,7 +2327,7 @@ export const BookingModal: React.FC = () => {
                         paymentOperationNumber: '',
                         additionals: selectedAdditionals,
                         notes: notes.trim() || undefined,
-                      }, { notifyTelegram: false });
+                      });
                       setPendingAptId(newApt.id);
                     } else {
                       updateAppointment(pendingAptId, {

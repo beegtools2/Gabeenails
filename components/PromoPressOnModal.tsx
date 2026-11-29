@@ -619,7 +619,7 @@ export const PromoPressOnModal: React.FC = () => {
         className="relative border border-[#D4AF37]/50 rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
         style={{
           backgroundColor: '#FAF7F2',
-          backgroundImage: 'var(--site-window-pattern)',
+          backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
           backgroundSize: '240px auto',
           backgroundRepeat: 'repeat',
         }}
@@ -657,7 +657,7 @@ export const PromoPressOnModal: React.FC = () => {
           className="relative z-10 px-4 py-3 sm:px-6 sm:py-3.5 border-b border-[#5D3704]/20 flex items-center justify-between gap-3 shrink-0"
           style={{
             backgroundColor: '#FAF7F2',
-            backgroundImage: 'var(--site-window-pattern)',
+            backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
             backgroundSize: '200px auto',
             backgroundPosition: 'center',
             backgroundRepeat: 'repeat',
@@ -779,7 +779,8 @@ export const PromoPressOnModal: React.FC = () => {
                   onClick={() => {
                     const waPhone = settings.whatsappNumber.replace(/[^0-9]/g, '');
                     const clientBirthday = currentUser?.birthDate || 'N/A';
-                    const isPickupResend = deliveryType === 'studio';
+                    const deliveryLabel = deliveryType === 'studio' ? 'Recojo en Studio' : 'Envío a Domicilio';
+                    const isPickupResend = /studio|recojo/i.test(deliveryLabel);
                     const addressStr = isPickupResend ? 'Av. Arnaldo Márquez 1165 N° 168' : `${address.trim()}${district.trim() ? ` (${district.trim()})` : ''}`.trim() || 'N/A';
                     const referenceStr = isPickupResend ? 'Plaza Márquez' : (reference.trim() || 'N/A');
                     const instagramStr = instagram.trim() ? `@${instagram.trim().replace('@', '')}` : 'N/A';
@@ -1627,7 +1628,7 @@ export const PromoPressOnModal: React.FC = () => {
             className="relative z-10 px-4 sm:px-6 py-3.5 border-t border-[#E8DEC9] flex items-center justify-between gap-3 shrink-0"
             style={{
               backgroundColor: '#FAF7F2',
-              backgroundImage: 'var(--site-window-pattern)',
+              backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
               backgroundSize: '200px auto',
               backgroundPosition: 'center',
               backgroundRepeat: 'repeat',
@@ -1716,7 +1717,7 @@ export const PromoPressOnModal: React.FC = () => {
             <div
               className="px-5 py-3.5 border-b border-[#E8DEC9] flex items-center justify-between shrink-0"
               style={{
-                backgroundImage: 'var(--site-window-pattern)',
+                backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
                 backgroundSize: '200px auto',
                 backgroundPosition: 'center',
                 backgroundRepeat: 'repeat',

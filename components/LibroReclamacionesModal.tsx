@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, BookOpen, Send, CheckCircle2, AlertCircle, Paperclip, Loader2 } from 'lucide-react';
 import { GabeeBeeMark } from './GabeeBeeMark';
 import { compressImage } from '../utils/imageUtils';
+import { useApp } from '../context/AppContext';
 
 interface LibroReclamacionesModalProps {
   isOpen: boolean;
@@ -35,6 +36,7 @@ export const LibroReclamacionesModal: React.FC<LibroReclamacionesModalProps> = (
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedCode, setSubmittedCode] = useState<string | null>(null);
+  const { addLibroReclamacion } = useApp();
 
   if (!isOpen) return null;
 
@@ -87,7 +89,26 @@ export const LibroReclamacionesModal: React.FC<LibroReclamacionesModalProps> = (
       if (!response.ok || !result.success) {
         throw new Error(result.error || 'No se pudo enviar la constancia. Inténtalo nuevamente.');
       }
-      setSubmittedCode(code);
+      const savedCode = typeof result.code === 'string' && result.code ? result.code : code;
+      // Persistir solo después de la confirmación real del correo: si Resend
+      // falla, el reclamo no queda registrado como enviado.
+      addLibroReclamacion({
+        code: savedCode,
+        consumerName: consumerName.trim(),
+        docType,
+        docNumber: docNumber.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        address: address.trim(),
+        claimType,
+        serviceContracted,
+        serviceCode: serviceCode.trim(),
+        amount: amount.trim(),
+        detail: detail.trim(),
+        order: order.trim(),
+        attachments: evidence.map(({ filename, contentType }) => ({ filename, contentType })),
+      });
+      setSubmittedCode(savedCode);
     } catch (err: any) {
       setSubmitError(err?.message || 'No se pudo enviar la constancia. Inténtalo nuevamente.');
     } finally {
