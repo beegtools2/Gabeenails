@@ -57,6 +57,8 @@ export const LibroReclamacionesModal: React.FC<LibroReclamacionesModalProps> = (
 
     const year = new Date().getFullYear().toString().slice(-2);
     const code = `REC${year}_${Math.floor(1000 + Math.random() * 9000)}`;
+    const recordId = `rec-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    const createdAt = new Date().toISOString();
     setIsSubmitting(true);
 
     try {
@@ -65,6 +67,8 @@ export const LibroReclamacionesModal: React.FC<LibroReclamacionesModalProps> = (
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code,
+          recordId,
+          createdAt,
           consumerName,
           docType,
           docNumber,
@@ -87,12 +91,36 @@ export const LibroReclamacionesModal: React.FC<LibroReclamacionesModalProps> = (
 
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success) {
+        // El servidor ya persistió el registro en Supabase antes de enviar el
+        // correo: aunque Resend falle, la reclamación no se pierde.
+        if (result?.persisted === true) {
+          addLibroReclamacion({
+            id: recordId,
+            createdAt,
+            code: result.code || code,
+            consumerName: consumerName.trim(),
+            docType,
+            docNumber: docNumber.trim(),
+            email: email.trim(),
+            phone: phone.trim(),
+            address: address.trim(),
+            claimType,
+            serviceContracted,
+            serviceCode: serviceCode.trim(),
+            amount: amount.trim(),
+            detail: detail.trim(),
+            order: order.trim(),
+            attachments: evidence.map(({ filename, contentType }) => ({ filename, contentType })),
+          });
+        }
         throw new Error(result.error || 'No se pudo enviar la constancia. Inténtalo nuevamente.');
       }
       const savedCode = typeof result.code === 'string' && result.code ? result.code : code;
-      // Persistir solo después de la confirmación real del correo: si Resend
-      // falla, el reclamo no queda registrado como enviado.
+      // El mismo id se usa en localStorage y en Supabase para no duplicar el
+      // registro al fusionar snapshots entre dispositivos.
       addLibroReclamacion({
+        id: recordId,
+        createdAt,
         code: savedCode,
         consumerName: consumerName.trim(),
         docType,
