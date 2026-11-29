@@ -353,8 +353,9 @@ export async function sendVerificationEmail(
     console.error('[EmailService] Error al enviar correo de verificación:', err);
     return {
       success: false,
-      error: err.message || 'No se pudo conectar con el servidor local para despachar el correo.',
-      verifyUrl,
+      error: err.message || 'No se pudo conectar con el servidor para despachar el correo.',
+      // Nunca se devuelve el enlace: solo el backend puede acreditar BeeCoins.
+      verifyUrl: undefined,
     };
   }
 }
