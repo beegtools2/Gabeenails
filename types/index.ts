@@ -480,6 +480,26 @@ export interface ReviewItem {
   orderId?: string;
 }
 
+export interface LibroReclamacion {
+  id: string;
+  code: string;
+  createdAt: string;
+  claimType: 'queja' | 'reclamo';
+  consumerName: string;
+  docType: string;
+  docNumber: string;
+  email: string;
+  phone?: string;
+  address?: string;
+  serviceContracted?: string;
+  serviceCode: string;
+  amount?: string;
+  detail: string;
+  order?: string;
+  /** Solo metadatos: el contenido base64 no se guarda en Supabase. */
+  attachments?: { filename: string; contentType: string }[];
+}
+
 export interface CatbeeKnowledgeItem {
   id: string;
   question: string;
