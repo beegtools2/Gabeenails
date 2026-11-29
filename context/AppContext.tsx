@@ -69,6 +69,7 @@ import {
 import {
   isSupabaseStateConfigured,
   loadSiteStateFromSupabase,
+  loadSiteStateResult,
   saveSiteStateToSupabase,
 } from '../services/supabaseStateService';
 import {
@@ -118,13 +119,36 @@ import {
   deleteSeedReviewsFromFirestore,
 } from '../services/firebase';
 import { renderWhatsAppTemplate, getWhatsAppTemplate } from '../utils/whatsappTemplateUtils';
-import { mergeRechargeLists, mergeUserLists, touchUser } from '../utils/userSyncUtils';
+import {
+  mergeRechargeLists,
+  mergeRecordsById,
+  mergeTimedRecordsById,
+  mergeUserLists,
+  touchUser,
+} from '../utils/userSyncUtils';
 import {
   fetchTelegramActions,
   notifyTelegramAppointment,
   notifyTelegramRecharge,
   notifyTelegramStoreOrder,
+  type TelegramAction,
+  type TelegramDecision,
+  type TelegramTargetType,
 } from '../services/telegramService';
+import { sendPasswordResetEmail } from '../services/passwordResetEmailService';
+
+type PasswordResetTokenEntry = { email: string; expires: number };
+type SupabaseSiteStateSnapshot = Record<string, any> & {
+  allUsers?: UserProfile[];
+  rechargeRequests?: BeeCoinRechargeRequest[];
+  appointments?: Appointment[];
+  storeOrders?: StoreOrder[];
+  passwordResetTokens?: Record<string, PasswordResetTokenEntry>;
+  consumedVerificationTokens?: Record<string, number>;
+  telegramActions?: TelegramAction[];
+  telegramAppliedActionIds?: string[];
+  deletedUserIds?: string[];
+};
 
 interface AppContextType {
   currentView: 'home' | 'promotions' | 'custom' | 'admin';
@@ -269,6 +293,8 @@ interface AppContextType {
   logoutUser: () => void;
   updateUserProfile: (updatedUser: UserProfile) => void;
   verifyEmailWithToken: (token: string) => Promise<{ ok: boolean; message: string }>;
+  requestPasswordReset: (email: string) => Promise<{ ok: boolean; message: string }>;
+  resetPasswordWithToken: (token: string, newPassword: string) => Promise<{ ok: boolean; message: string }>;
   deleteUserAccount: (userId: string) => void;
   updateUserCoinsAndVisits: (userId: string, newCoins: number, newVisits: number) => void;
   purchaseBeeCoins: (coinsAmount: number, priceSoles: number) => void;
@@ -319,6 +345,9 @@ const CATBEE_KNOWLEDGE_STORAGE_KEY = 'gabee_catbee_knowledge_v1';
 const STORE_ORDERS_STORAGE_KEY = 'gabee_nail_studio_store_orders_v1';
 const SUPABASE_SITE_STATE_ID = 'gabee_main';
 const TELEGRAM_APPLIED_ACTIONS_KEY = 'gabee_telegram_applied_actions_v1';
+const TELEGRAM_ACTIONS_STORAGE_KEY = 'gabee_telegram_actions_v1';
+const PASSWORD_RESET_TOKENS_STORAGE_KEY = 'gabee_reset_tokens_v1';
+const CONSUMED_VERIFICATION_TOKENS_STORAGE_KEY = 'gabee_consumed_verification_tokens_v1';
 const INITIAL_SAMPLE_STORE_ORDERS: StoreOrder[] = [
   {
     id: 'ord-sample-5245',
@@ -366,6 +395,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     return active;
   });
+  const [consumedVerificationTokens, setConsumedVerificationTokens] = useState<Record<string, number>>(
+    () => safeGetLocalStorage<Record<string, number>>(CONSUMED_VERIFICATION_TOKENS_STORAGE_KEY, {})
+  );
+  const [passwordResetTokens, setPasswordResetTokens] = useState<Record<string, PasswordResetTokenEntry>>(
+    () =>
+      safeGetLocalStorage<Record<string, PasswordResetTokenEntry>>(
+        PASSWORD_RESET_TOKENS_STORAGE_KEY,
+        {}
+      )
+  );
+  const [telegramActions, setTelegramActions] = useState<TelegramAction[]>(() =>
+    safeGetLocalStorage<TelegramAction[]>(TELEGRAM_ACTIONS_STORAGE_KEY, [])
+  );
+  const [telegramAppliedActionIds, setTelegramAppliedActionIds] = useState<string[]>(() =>
+    safeGetLocalStorage<string[]>(TELEGRAM_APPLIED_ACTIONS_KEY, [])
+  );
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [accountModalTab, setAccountModalTab] = useState<'profile' | 'history' | 'wallet'>('profile');
   const [accountModalMode, setAccountModalMode] = useState<'login' | 'register'>('login');
@@ -469,6 +514,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const cleanToken = token.trim();
     if (!cleanToken) return { ok: false, message: 'Enlace de verificación inválido.' };
 
+    // Un token ya consumido no puede volver a acreditar BeeCoins, aunque el
+    // enlace se abra dos veces o en dos dispositivos distintos.
+    if (consumedVerificationTokens[cleanToken]) {
+      return { ok: false, message: 'Este enlace de verificación ya fue utilizado.' };
+    }
+
+    const markConsumed = () => {
+      setConsumedVerificationTokens((prev) => {
+        const next = { ...prev, [cleanToken]: Date.now() };
+        safeSetLocalStorage(CONSUMED_VERIFICATION_TOKENS_STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+    };
+
+    let remote: SupabaseSiteStateSnapshot | null = null;
+    if (isSupabaseStateConfigured()) {
+      remote = await loadSiteStateFromSupabase<SupabaseSiteStateSnapshot>(SUPABASE_SITE_STATE_ID);
+    }
+    if (remote?.consumedVerificationTokens?.[cleanToken]) {
+      markConsumed();
+      return { ok: false, message: 'Este enlace de verificación ya fue utilizado.' };
+    }
+
     const deletedIds = safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []);
     const activeUsers = allUsers.filter((u) => !deletedIds.includes(u.id));
     const pending = safeGetLocalStorage<{
@@ -489,10 +557,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // Si el enlace se abre en otro dispositivo, el usuario puede no estar en
     // localStorage: lo buscamos en el snapshot central de Supabase.
-    if ((!target || target.verificationToken !== cleanToken) && isSupabaseStateConfigured()) {
-      const remote = await loadSiteStateFromSupabase<any>(SUPABASE_SITE_STATE_ID);
-      const remoteUsers: UserProfile[] = Array.isArray(remote?.allUsers) ? remote.allUsers : [];
-      const remoteDeletedIds: string[] = Array.isArray(remote?.deletedUserIds)
+    if ((!target || target.verificationToken !== cleanToken) && remote) {
+      const remoteUsers: UserProfile[] = Array.isArray(remote.allUsers) ? remote.allUsers : [];
+      const remoteDeletedIds: string[] = Array.isArray(remote.deletedUserIds)
         ? remote.deletedUserIds
         : [];
       const candidates = remoteUsers.filter((u) => !remoteDeletedIds.includes(u.id));
@@ -527,6 +594,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     if (target.isEmailVerified) {
+      markConsumed();
       return { ok: false, message: 'Tu cuenta ya se encuentra verificada previamente ✔' };
     }
 
@@ -538,10 +606,119 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       verificationTokenExpiresAt: undefined,
     });
 
+    markConsumed();
     updateUserProfile(verifiedUser);
     localStorage.removeItem('gabee_pending_verification');
 
     return { ok: true, message: '¡Cuenta verificada con éxito! Has ganado 10 BeeCoins' };
+  };
+
+  /**
+   * Genera el token de recuperación en el estado central (Supabase site_state),
+   * envía el correo real y deja el token solo si el despacho fue exitoso.
+   */
+  const requestPasswordReset = async (email: string): Promise<{ ok: boolean; message: string }> => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) return { ok: false, message: 'Por favor ingresa tu correo electrónico registrado.' };
+
+    const deletedIds = safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []);
+    let target = allUsers.find(
+      (u) => !deletedIds.includes(u.id) && u.email?.trim().toLowerCase() === cleanEmail
+    );
+
+    let remote: SupabaseSiteStateSnapshot | null = null;
+    if (!target && isSupabaseStateConfigured()) {
+      remote = await loadSiteStateFromSupabase<SupabaseSiteStateSnapshot>(SUPABASE_SITE_STATE_ID);
+      const remoteDeleted = Array.isArray(remote?.deletedUserIds) ? remote!.deletedUserIds! : [];
+      target = (remote?.allUsers || []).find(
+        (u) => !remoteDeleted.includes(u.id) && u.email?.trim().toLowerCase() === cleanEmail
+      );
+      if (target) setAllUsers((prev) => mergeUserLists(prev, [target as UserProfile]));
+    }
+
+    if (!target) {
+      return { ok: false, message: 'No encontramos una cuenta activa con ese correo. Verifica la dirección o crea una cuenta.' };
+    }
+
+    const token =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().replace(/-/g, '')
+        : Math.random().toString(36).substring(2) + Date.now().toString(36);
+    const expires = Date.now() + 15 * 60 * 1000;
+
+    setPasswordResetTokens((prev) => {
+      const next = { ...prev, [token]: { email: cleanEmail, expires } };
+      safeSetLocalStorage(PASSWORD_RESET_TOKENS_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+
+    const result = await sendPasswordResetEmail(
+      target.email || cleanEmail,
+      target.firstName || 'Clienta',
+      token
+    );
+
+    if (!result.success) {
+      // Nunca se muestra éxito si el correo no salió; además se retira el token.
+      setPasswordResetTokens((prev) => {
+        const next = { ...prev };
+        delete next[token];
+        safeSetLocalStorage(PASSWORD_RESET_TOKENS_STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+      return {
+        ok: false,
+        message: result.error || 'No se pudo enviar el correo de recuperación. Intenta nuevamente.',
+      };
+    }
+
+    return { ok: true, message: 'Te enviamos un correo con el enlace para crear tu nueva contraseña.' };
+  };
+
+  /** Valida el token central y cambia la contraseña de forma persistente. */
+  const resetPasswordWithToken = async (
+    token: string,
+    newPassword: string
+  ): Promise<{ ok: boolean; message: string }> => {
+    const cleanToken = token.trim();
+    if (!cleanToken) return { ok: false, message: 'Ingresa el token de recuperación.' };
+    if (!newPassword || newPassword.length < 8) {
+      return { ok: false, message: 'La contraseña debe tener al menos 8 caracteres.' };
+    }
+
+    let entry: PasswordResetTokenEntry | undefined = passwordResetTokens[cleanToken];
+    let remote: SupabaseSiteStateSnapshot | null = null;
+    if (!entry && isSupabaseStateConfigured()) {
+      remote = await loadSiteStateFromSupabase<SupabaseSiteStateSnapshot>(SUPABASE_SITE_STATE_ID);
+      entry = remote?.passwordResetTokens?.[cleanToken];
+    }
+    if (!entry || entry.expires <= Date.now()) {
+      return { ok: false, message: 'El enlace de recuperación no es válido o ya expiró. Solicita uno nuevo.' };
+    }
+
+    const email = entry.email.trim().toLowerCase();
+    const deletedIds = safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []);
+    let target = allUsers.find(
+      (u) => !deletedIds.includes(u.id) && u.email?.trim().toLowerCase() === email
+    );
+    if (!target && remote) {
+      const remoteDeleted = Array.isArray(remote.deletedUserIds) ? remote.deletedUserIds! : [];
+      target = (remote.allUsers || []).find(
+        (u) => !remoteDeleted.includes(u.id) && u.email?.trim().toLowerCase() === email
+      );
+      if (target) setAllUsers((prev) => mergeUserLists(prev, [target as UserProfile]));
+    }
+    if (!target) return { ok: false, message: 'No encontramos la cuenta asociada a este enlace.' };
+
+    // Tombstone: expires = 0 evita que un merge con el remoto reviva el token.
+    setPasswordResetTokens((prev) => {
+      const next = { ...prev, [cleanToken]: { email, expires: 0 } };
+      safeSetLocalStorage(PASSWORD_RESET_TOKENS_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+
+    updateUserProfile(touchUser<UserProfile>({ ...target, password: newPassword }));
+    return { ok: true, message: 'Tu contraseña fue actualizada correctamente.' };
   };
 
   const deleteUserAccount = (userId: string) => {
@@ -840,7 +1017,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStoreOrders((prev) => {
       const updated = prev.map((ord) => {
         if (ord.id === orderId) {
-          updatedOrder = { ...ord, status };
+          updatedOrder = { ...ord, status, updatedAt: new Date().toISOString() };
           return updatedOrder;
         }
         return ord;
@@ -858,7 +1035,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStoreOrders((prev) => {
       const updated = prev.map((ord) => {
         if (ord.id === orderId) {
-          updatedOrder = { ...ord, ...updates };
+          updatedOrder = { ...ord, ...updates, updatedAt: new Date().toISOString() };
           return updatedOrder;
         }
         return ord;
@@ -1141,8 +1318,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     unsubs.push(
       subscribeToAppointments((apts) => {
         if (apts && apts.length > 0) {
-          setAppointments(apts);
-          safeSetLocalStorage(APPOINTMENTS_STORAGE_KEY, JSON.stringify(apts));
+          setAppointments((prev) => {
+            // Firestore no debe revertir una decisión de Telegram ya aplicada.
+            const merged = mergeTimedRecordsById<Appointment>(prev, apts);
+            safeSetLocalStorage(APPOINTMENTS_STORAGE_KEY, JSON.stringify(merged));
+            return merged;
+          });
         }
       })
     );
@@ -1165,14 +1346,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       subscribeToStoreOrders((orders) => {
         if (orders && orders.length > 0) {
           setStoreOrders((prevLocal) => {
-            const map = new Map<string, StoreOrder>();
-            orders.forEach((o) => map.set(o.id, o));
-            prevLocal.forEach((o) => {
-              if (!map.has(o.id)) {
-                map.set(o.id, o);
-              }
-            });
-            const merged = Array.from(map.values());
+            const merged = mergeTimedRecordsById<StoreOrder>(prevLocal, orders);
             merged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
             safeSetLocalStorage(STORE_ORDERS_STORAGE_KEY, JSON.stringify(merged));
             return merged;
@@ -1730,6 +1904,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- Supabase site_state: carga prioritaria + persistencia perenne ---
   const supabaseHydratedRef = useRef(false);
+  /** true solo cuando la última lectura a Supabase respondió correctamente. */
+  const supabaseRemoteOkRef = useRef(false);
   const supabaseSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [supabaseHydrationTick, setSupabaseHydrationTick] = useState(0);
 
@@ -1742,11 +1918,106 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     inventoryList,
     allUsers,
     rechargeRequests,
+    appointments,
+    storeOrders,
+    passwordResetTokens: Object.fromEntries(
+      Object.entries(passwordResetTokens).filter(([, entry]) => entry?.expires > Date.now())
+    ),
+    consumedVerificationTokens,
+    telegramActions,
+    telegramAppliedActionIds,
     deletedUserIds: safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []),
     coursesList,
     catbeeConfig,
     catbeeKnowledge,
   });
+
+  /**
+   * Construye el snapshot final haciendo merge con lo que hay en Supabase en el
+   * momento de escribir. Sin este paso, una computadora con localStorage viejo
+   * podía sobrescribir `gabee_main.allUsers` y borrar cuentas creadas en otro dispositivo.
+   */
+  const buildMergedSupabaseSnapshot = (remote: unknown) => {
+    const localSnapshot = buildSupabaseSiteState();
+    const remoteRecord =
+      remote && typeof remote === 'object' ? (remote as Record<string, unknown>) : {};
+
+    const localDeleted = safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []);
+    const remoteDeleted = Array.isArray(remoteRecord.deletedUserIds)
+      ? remoteRecord.deletedUserIds.filter((id): id is string => typeof id === 'string')
+      : [];
+    const deletedIds = Array.from(new Set([...localDeleted, ...remoteDeleted]));
+
+    const remoteUsers: UserProfile[] = Array.isArray(remoteRecord.allUsers)
+      ? (remoteRecord.allUsers as UserProfile[])
+      : [];
+    const activeId = safeGetLocalStorage<UserProfile | null>(
+      USER_ACCOUNT_STORAGE_KEY,
+      null
+    )?.id;
+    const mergedUsers = mergeUserLists(allUsers, remoteUsers, activeId).filter(
+      (u) => !deletedIds.includes(u.id)
+    );
+
+    const remoteRecharges: BeeCoinRechargeRequest[] = Array.isArray(
+      remoteRecord.rechargeRequests
+    )
+      ? (remoteRecord.rechargeRequests as BeeCoinRechargeRequest[])
+      : [];
+    const mergedRecharges = mergeRechargeLists(rechargeRequests, remoteRecharges);
+
+    // Citas/pedidos: gana el estado local (que ya incluye decisiones de Telegram
+    // aplicadas y guardadas en este dispositivo) sobre un remoto desactualizado.
+    const remoteAppointments: Appointment[] = Array.isArray(remoteRecord.appointments)
+      ? (remoteRecord.appointments as Appointment[])
+      : [];
+    const remoteStoreOrders: StoreOrder[] = Array.isArray(remoteRecord.storeOrders)
+      ? (remoteRecord.storeOrders as StoreOrder[])
+      : [];
+    const mergedAppointments = mergeTimedRecordsById<Appointment>(remoteAppointments, appointments);
+    const mergedStoreOrders = mergeTimedRecordsById<StoreOrder>(remoteStoreOrders, storeOrders);
+
+    const remoteResetTokens =
+      remoteRecord.passwordResetTokens && typeof remoteRecord.passwordResetTokens === 'object'
+        ? (remoteRecord.passwordResetTokens as Record<string, PasswordResetTokenEntry>)
+        : {};
+    const mergedResetTokens = Object.fromEntries(
+      Object.entries({ ...remoteResetTokens, ...passwordResetTokens }).filter(
+        ([, entry]) => entry?.expires > Date.now()
+      )
+    );
+    const mergedConsumedVerificationTokens = {
+      ...(remoteRecord.consumedVerificationTokens || {}),
+      ...consumedVerificationTokens,
+    };
+    const remoteTelegramActions: TelegramAction[] = Array.isArray(remoteRecord.telegramActions)
+      ? (remoteRecord.telegramActions as TelegramAction[])
+      : [];
+    const mergedTelegramActions = mergeRecordsById<TelegramAction>(
+      remoteTelegramActions,
+      telegramActions
+    );
+    const remoteAppliedIds = Array.isArray(remoteRecord.telegramAppliedActionIds)
+      ? (remoteRecord.telegramAppliedActionIds as string[])
+      : [];
+    const mergedAppliedIds = Array.from(
+      new Set([...remoteAppliedIds, ...telegramAppliedActionIds])
+    );
+
+    return {
+      ...remoteRecord,
+      ...localSnapshot,
+      allUsers: mergedUsers,
+      rechargeRequests: mergedRecharges,
+      appointments: mergedAppointments,
+      storeOrders: mergedStoreOrders,
+      passwordResetTokens: mergedResetTokens,
+      consumedVerificationTokens: mergedConsumedVerificationTokens,
+      telegramActions: mergedTelegramActions,
+      telegramAppliedActionIds: mergedAppliedIds,
+      deletedUserIds: deletedIds,
+    };
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -1756,8 +2027,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return;
       }
       try {
-        const remote = await loadSiteStateFromSupabase<any>(SUPABASE_SITE_STATE_ID);
+        const result = await loadSiteStateResult<any>(SUPABASE_SITE_STATE_ID);
         if (cancelled) return;
+        supabaseRemoteOkRef.current = result.ok;
+        const remote = result.data;
         if (remote && typeof remote === 'object') {
           if (remote.settings && typeof remote.settings === 'object') {
             setSettings((prev) => {
@@ -1812,6 +2085,55 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             safeSetLocalStorage(RECHARGES_STORAGE_KEY, JSON.stringify(mergedRecharges));
             setRechargeRequests(mergedRecharges);
           }
+          if (Array.isArray(remote.appointments)) {
+            const localApts = safeGetLocalStorage<Appointment[]>(APPOINTMENTS_STORAGE_KEY, []);
+            const mergedApts = mergeTimedRecordsById<Appointment>(remote.appointments, localApts);
+            safeSetLocalStorage(APPOINTMENTS_STORAGE_KEY, JSON.stringify(mergedApts));
+            setAppointments(mergedApts);
+          }
+          if (Array.isArray(remote.storeOrders)) {
+            const localOrders = safeGetLocalStorage<StoreOrder[]>(STORE_ORDERS_STORAGE_KEY, []);
+            const mergedOrders = mergeTimedRecordsById<StoreOrder>(remote.storeOrders, localOrders);
+            safeSetLocalStorage(STORE_ORDERS_STORAGE_KEY, JSON.stringify(mergedOrders));
+            setStoreOrders(mergedOrders);
+          }
+          if (remote.passwordResetTokens && typeof remote.passwordResetTokens === 'object') {
+            const localTokens = safeGetLocalStorage<Record<string, PasswordResetTokenEntry>>(
+              PASSWORD_RESET_TOKENS_STORAGE_KEY,
+              {}
+            );
+            const remoteTokens = remote.passwordResetTokens as Record<string, PasswordResetTokenEntry>;
+            const mergedTokens = Object.fromEntries(
+              Object.entries({ ...remoteTokens, ...localTokens }).filter(
+                ([, entry]) => entry?.expires > Date.now()
+              )
+            ) as Record<string, PasswordResetTokenEntry>;
+            safeSetLocalStorage(PASSWORD_RESET_TOKENS_STORAGE_KEY, JSON.stringify(mergedTokens));
+            setPasswordResetTokens(mergedTokens);
+          }
+          if (remote.consumedVerificationTokens && typeof remote.consumedVerificationTokens === 'object') {
+            const localConsumed = safeGetLocalStorage<Record<string, number>>(
+              CONSUMED_VERIFICATION_TOKENS_STORAGE_KEY,
+              {}
+            );
+            const mergedConsumed = { ...remote.consumedVerificationTokens, ...localConsumed };
+            safeSetLocalStorage(CONSUMED_VERIFICATION_TOKENS_STORAGE_KEY, JSON.stringify(mergedConsumed));
+            setConsumedVerificationTokens(mergedConsumed);
+          }
+          if (Array.isArray(remote.telegramActions)) {
+            const localActions = safeGetLocalStorage<TelegramAction[]>(TELEGRAM_ACTIONS_STORAGE_KEY, []);
+            const mergedActions = mergeRecordsById<TelegramAction>(remote.telegramActions, localActions);
+            safeSetLocalStorage(TELEGRAM_ACTIONS_STORAGE_KEY, JSON.stringify(mergedActions));
+            setTelegramActions(mergedActions);
+          }
+          if (Array.isArray(remote.telegramAppliedActionIds)) {
+            const localApplied = safeGetLocalStorage<string[]>(TELEGRAM_APPLIED_ACTIONS_KEY, []);
+            const mergedApplied = Array.from(
+              new Set([...remote.telegramAppliedActionIds, ...localApplied])
+            );
+            safeSetLocalStorage(TELEGRAM_APPLIED_ACTIONS_KEY, JSON.stringify(mergedApplied));
+            setTelegramAppliedActionIds(mergedApplied);
+          }
           if (Array.isArray(remote.coursesList) && remote.coursesList.length > 0) {
             setCoursesList(remote.coursesList);
             safeSetLocalStorage(COURSES_STORAGE_KEY, JSON.stringify(remote.coursesList));
@@ -1849,8 +2171,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const refreshAccountsFromSupabase = useCallback(async () => {
     if (!isSupabaseStateConfigured() || !supabaseHydratedRef.current) return;
     try {
-      const remote = await loadSiteStateFromSupabase<any>(SUPABASE_SITE_STATE_ID);
-      if (!remote || typeof remote !== 'object') return;
+      const result = await loadSiteStateResult<any>(SUPABASE_SITE_STATE_ID);
+      supabaseRemoteOkRef.current = result.ok;
+      const remote = result.data;
+      if (!result.ok || !remote || typeof remote !== 'object') return;
 
       if (Array.isArray(remote.deletedUserIds)) {
         const mergedDeleted = Array.from(
@@ -1882,6 +2206,62 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return merged;
         });
       }
+
+      // Citas/pedidos/decisiones de Telegram: reflejan el estado aprobado o
+      // rechazado en Admin y en la web sin depender del localStorage local.
+      if (Array.isArray(remote.appointments)) {
+        setAppointments((prev) => {
+          const merged = mergeTimedRecordsById<Appointment>(remote.appointments, prev);
+          if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+          safeSetLocalStorage(APPOINTMENTS_STORAGE_KEY, JSON.stringify(merged));
+          return merged;
+        });
+      }
+      if (Array.isArray(remote.storeOrders)) {
+        setStoreOrders((prev) => {
+          const merged = mergeTimedRecordsById<StoreOrder>(remote.storeOrders, prev);
+          if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+          safeSetLocalStorage(STORE_ORDERS_STORAGE_KEY, JSON.stringify(merged));
+          return merged;
+        });
+      }
+      if (Array.isArray(remote.telegramActions)) {
+        setTelegramActions((prev) => {
+          const merged = mergeRecordsById<TelegramAction>(remote.telegramActions, prev);
+          if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+          safeSetLocalStorage(TELEGRAM_ACTIONS_STORAGE_KEY, JSON.stringify(merged));
+          return merged;
+        });
+      }
+      if (Array.isArray(remote.telegramAppliedActionIds)) {
+        setTelegramAppliedActionIds((prev) => {
+          const merged = Array.from(new Set([...remote.telegramAppliedActionIds, ...prev]));
+          if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+          safeSetLocalStorage(TELEGRAM_APPLIED_ACTIONS_KEY, JSON.stringify(merged));
+          return merged;
+        });
+      }
+      if (remote.passwordResetTokens && typeof remote.passwordResetTokens === 'object') {
+        const remoteTokens = remote.passwordResetTokens as Record<string, PasswordResetTokenEntry>;
+        setPasswordResetTokens((prev) => {
+          const merged = Object.fromEntries(
+            Object.entries({ ...remoteTokens, ...prev }).filter(
+              ([, entry]) => entry?.expires > Date.now()
+            )
+          ) as Record<string, PasswordResetTokenEntry>;
+          if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+          safeSetLocalStorage(PASSWORD_RESET_TOKENS_STORAGE_KEY, JSON.stringify(merged));
+          return merged;
+        });
+      }
+      if (remote.consumedVerificationTokens && typeof remote.consumedVerificationTokens === 'object') {
+        setConsumedVerificationTokens((prev) => {
+          const merged = { ...remote.consumedVerificationTokens, ...prev };
+          if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+          safeSetLocalStorage(CONSUMED_VERIFICATION_TOKENS_STORAGE_KEY, JSON.stringify(merged));
+          return merged;
+        });
+      }
     } catch (err) {
       console.warn('[supabaseState] account refresh failed:', err);
     }
@@ -1901,17 +2281,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (!supabaseHydratedRef.current) return;
     if (!isSupabaseStateConfigured()) return;
+    if (!supabaseRemoteOkRef.current) {
+      console.warn('[supabaseState] save omitido: no se pudo leer el remoto. Evitando sobrescribir cuentas con localStorage local.');
+      return;
+    }
     if (supabaseSaveTimerRef.current) clearTimeout(supabaseSaveTimerRef.current);
-    supabaseSaveTimerRef.current = setTimeout(() => {
-      const snapshot = buildSupabaseSiteState();
-      saveSiteStateToSupabase(SUPABASE_SITE_STATE_ID, snapshot).then((ok) => {
+    supabaseSaveTimerRef.current = setTimeout(async () => {
+      try {
+        // Vuelve a leer justo antes de escribir: otro dispositivo pudo crear una
+        // cuenta mientras esta pestaña estaba abierta.
+        const latest = await loadSiteStateResult<any>(SUPABASE_SITE_STATE_ID);
+        if (!latest.ok) {
+          console.warn('[supabaseState] save omitido: la relectura previa falló.');
+          return;
+        }
+        const snapshot = buildMergedSupabaseSnapshot(latest.data || {});
+        const ok = await saveSiteStateToSupabase(SUPABASE_SITE_STATE_ID, snapshot);
         if (!ok) console.error('[supabaseState] snapshot save failed');
-      });
+      } catch (err) {
+        console.error('[supabaseState] snapshot save error:', err);
+      }
     }, 800);
     return () => {
       if (supabaseSaveTimerRef.current) clearTimeout(supabaseSaveTimerRef.current);
     };
-  }, [settings, promoDesigns, pressOnCatalog, servicesCatalog, additionalsList, inventoryList, allUsers, rechargeRequests, coursesList, catbeeConfig, catbeeKnowledge, supabaseHydrationTick]);
+  }, [
+    settings,
+    promoDesigns,
+    pressOnCatalog,
+    servicesCatalog,
+    additionalsList,
+    inventoryList,
+    allUsers,
+    rechargeRequests,
+    appointments,
+    storeOrders,
+    passwordResetTokens,
+    consumedVerificationTokens,
+    telegramActions,
+    telegramAppliedActionIds,
+    coursesList,
+    catbeeConfig,
+    catbeeKnowledge,
+    supabaseHydrationTick,
+  ]);
 
   const openBooking = (serviceType: ServiceType, promoId?: string, preloadedSystem?: string) => {
     setBookingServiceType(serviceType);
@@ -2055,7 +2468,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       previousAppointment = prev.find((a) => a.id === id);
       const updated = prev.map((a) => {
         if (a.id === id) {
-          updatedAppointment = { ...a, ...updates };
+          updatedAppointment = { ...a, ...updates, updatedAt: new Date().toISOString() };
           return updatedAppointment;
         }
         return a;
@@ -2085,7 +2498,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAppointments((prev) => {
       const updated = prev.map((a) => {
         if (a.id === id) {
-          updatedAppointment = { ...a, status, depositPaid: depositPaid ?? a.depositPaid };
+          updatedAppointment = {
+            ...a,
+            status,
+            depositPaid: depositPaid ?? a.depositPaid,
+            updatedAt: new Date().toISOString(),
+          };
           return updatedAppointment;
         }
         return a;
@@ -2121,13 +2539,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // El backend recibe los clics de los botones y expone las decisiones.
   // Aquí se aplican al monedero virtual y al estado de los pedidos/citas.
   const telegramSalesRef = useRef({ rechargeRequests, storeOrders, appointments });
-  const telegramAppliedActionsRef = useRef<string[]>(
-    safeGetLocalStorage<string[]>(TELEGRAM_APPLIED_ACTIONS_KEY, [])
-  );
+  const telegramActionsRef = useRef<TelegramAction[]>(telegramActions);
+  const telegramAppliedActionsRef = useRef<string[]>(telegramAppliedActionIds);
   const telegramSyncBusyRef = useRef(false);
   useEffect(() => {
     telegramSalesRef.current = { rechargeRequests, storeOrders, appointments };
   }, [rechargeRequests, storeOrders, appointments]);
+  useEffect(() => {
+    telegramActionsRef.current = telegramActions;
+  }, [telegramActions]);
+  useEffect(() => {
+    telegramAppliedActionsRef.current = telegramAppliedActionIds;
+  }, [telegramAppliedActionIds]);
 
   const telegramHandlersRef = useRef({
     approveBeeCoinRecharge,
@@ -2152,13 +2575,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const next = [...telegramAppliedActionsRef.current, actionId].slice(-1000);
       telegramAppliedActionsRef.current = next;
       safeSetLocalStorage(TELEGRAM_APPLIED_ACTIONS_KEY, JSON.stringify(next));
+      setTelegramAppliedActionIds(next);
     };
 
     const syncTelegramActions = async () => {
       if (telegramSyncBusyRef.current || cancelled) return;
       telegramSyncBusyRef.current = true;
       try {
-        const actions = await fetchTelegramActions();
+        const apiActions = await fetchTelegramActions();
+        // El backend ya publica las decisiones en Supabase; además se unen las
+        // que este dispositivo tiene en el snapshot por si el endpoint está
+        // detrás de otra instancia serverless.
+        const actions = mergeRecordsById<TelegramAction>(telegramActionsRef.current, apiActions);
+        if (JSON.stringify(actions) !== JSON.stringify(telegramActionsRef.current)) {
+          telegramActionsRef.current = actions;
+          setTelegramActions(actions);
+          safeSetLocalStorage(TELEGRAM_ACTIONS_STORAGE_KEY, JSON.stringify(actions));
+        }
         if (cancelled) return;
 
         for (const action of actions) {
@@ -2200,7 +2633,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             const appointment = apts.find((a) => a.id === action.targetId || a.code === action.targetId);
             if (!appointment) continue;
             // Aplicar solo si aún está pendiente de confirmación/depósito
-            if (appointment.status !== 'pending_deposit' && appointment.status !== 'pending') {
+            const currentStatus = String(appointment.status || '');
+            if (currentStatus !== 'pending_deposit' && currentStatus !== 'pending') {
               markApplied(action.id);
               continue;
             }
@@ -2700,6 +3134,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         logoutUser,
         updateUserProfile,
         verifyEmailWithToken,
+        requestPasswordReset,
+        resetPasswordWithToken,
         deleteUserAccount,
         updateUserCoinsAndVisits,
         purchaseBeeCoins,
