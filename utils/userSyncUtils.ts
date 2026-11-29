@@ -70,3 +70,49 @@ export function mergeRechargeLists(
   }
   return Array.from(byId.values());
 }
+
+/**
+ * Une listas genéricas con `id` (citas, pedidos, acciones de Telegram).
+ * La versión entrante/remota gana para el mismo id, de modo que una decisión
+ * tomada en Telegram se refleje por encima del estado local desactualizado.
+ */
+export function mergeRecordsById<T extends { id: string }>(
+  local: T[],
+  remote: T[]
+): T[] {
+  const byId = new Map<string, T>();
+  for (const record of [...(local || []), ...(remote || [])]) {
+    if (!record?.id) continue;
+    byId.set(record.id, { ...byId.get(record.id), ...record });
+  }
+  return Array.from(byId.values());
+}
+
+/**
+ * Igual que mergeRecordsById pero respeta `updatedAt`, necesario para citas y
+ * pedidos: una decisión de Telegram en otro dispositivo debe ganar sobre un
+ * estado local antiguo que todavía diga "pendiente".
+ */
+export function mergeTimedRecordsById<
+  T extends { id: string; createdAt?: string; updatedAt?: string }
+>(local: T[], remote: T[]): T[] {
+  const byId = new Map<string, T>();
+  const timeOf = (record: T): number => {
+    const value = record.updatedAt || record.createdAt;
+    const parsed = value ? Date.parse(value) : 0;
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  for (const record of [...(local || []), ...(remote || [])]) {
+    if (!record?.id) continue;
+    const current = byId.get(record.id);
+    if (!current) {
+      byId.set(record.id, record);
+      continue;
+    }
+    byId.set(
+      record.id,
+      timeOf(record) >= timeOf(current) ? { ...current, ...record } : { ...record, ...current }
+    );
+  }
+  return Array.from(byId.values());
+}
