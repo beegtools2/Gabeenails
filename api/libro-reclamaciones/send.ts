@@ -1,6 +1,6 @@
-import type { ApiRequest, ApiResponse } from '../../server/http';
-import { methodNotAllowed, sendHandlerError } from '../../server/http';
-import { handleLibroReclamaciones } from '../../server/emailHandlers';
+import type { ApiRequest, ApiResponse } from '../../server/http.ts';
+import { methodNotAllowed, sendHandlerError } from '../../server/http.ts';
+import { handleLibroReclamaciones } from '../../server/emailHandlers.ts';
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   try {
