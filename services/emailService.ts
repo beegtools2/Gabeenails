@@ -56,12 +56,12 @@ export function generateVerificationEmailHtml(name: string, verifyUrl: string): 
       border-bottom: 2px solid #D4AF37;
     }
     .header-box {
-      background-color: rgba(43, 24, 2, 0.72);
+      background-color: #FDFAF3;
       display: inline-block;
       padding: 18px 30px;
       border-radius: 14px;
-      border: 1px solid rgba(212, 175, 55, 0.55);
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      border: 1px solid #C9A86A;
+      box-shadow: 0 4px 14px rgba(201, 168, 106, 0.2);
     }
     .header-title {
       margin: 0;
@@ -69,7 +69,7 @@ export function generateVerificationEmailHtml(name: string, verifyUrl: string): 
       font-size: 24px;
       font-weight: 700;
       letter-spacing: 3px;
-      color: #FFFFFF;
+      color: #6B4324;
       text-transform: uppercase;
     }
     .header-subtitle {
@@ -77,7 +77,7 @@ export function generateVerificationEmailHtml(name: string, verifyUrl: string): 
       font-family: 'Cinzel', 'Times New Roman', Georgia, serif;
       font-size: 11px;
       letter-spacing: 2px;
-      color: #E5C27A;
+      color: #6B4324;
       text-transform: uppercase;
     }
     .body-cell {
@@ -200,11 +200,11 @@ export function generateVerificationEmailHtml(name: string, verifyUrl: string): 
           <!-- Cabecera con Patrón de Abejitas Corporativo -->
           <tr>
             <td class="header-cell" style="background-color: #5D3704; background-image: url('${patternUrl}'); background-repeat: repeat; background-position: center; background-size: 180px auto; padding: 44px 24px; text-align: center; border-bottom: 2px solid #D4AF37;">
-              <div class="header-box" style="background-color: rgba(43, 24, 2, 0.72); display: inline-block; padding: 18px 30px; border-radius: 14px; border: 1px solid rgba(212, 175, 55, 0.55); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);">
-                <h1 class="header-title" style="margin: 0; font-family: 'Cinzel', 'Times New Roman', Georgia, serif; font-size: 24px; font-weight: 700; letter-spacing: 3px; color: #FFFFFF; text-transform: uppercase;">
+              <div class="header-box" style="background-color: #FDFAF3; display: inline-block; padding: 18px 30px; border-radius: 14px; border: 1px solid #C9A86A; box-shadow: 0 4px 14px rgba(201, 168, 106, 0.2);">
+                <h1 class="header-title" style="margin: 0; font-family: 'Cinzel', 'Times New Roman', Georgia, serif; font-size: 24px; font-weight: 700; letter-spacing: 3px; color: #6B4324; text-transform: uppercase;">
                   GABEE STUDIO
                 </h1>
-                <p class="header-subtitle" style="margin: 6px 0 0 0; font-family: 'Cinzel', 'Times New Roman', Georgia, serif; font-size: 11px; letter-spacing: 2px; color: #E5C27A; text-transform: none;">
+                <p class="header-subtitle" style="margin: 6px 0 0 0; font-family: 'Cinzel', 'Times New Roman', Georgia, serif; font-size: 11px; letter-spacing: 2px; color: #6B4324; text-transform: none;">
                   ✦ VERIFICACIÓN DE CUENTA ✦
                 </p>
               </div>
