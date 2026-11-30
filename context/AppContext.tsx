@@ -22,7 +22,6 @@ import {
 import {
   INITIAL_SETTINGS,
   PROMO_CATALOG_DESIGNS,
-  INITIAL_SAMPLE_APPOINTMENTS,
   getSystemPrices,
   getServicePrices,
   NAIL_SHAPES,
@@ -154,6 +153,8 @@ type SupabaseSiteStateSnapshot = Record<string, any> & {
   telegramAppliedActionIds?: string[];
   libroReclamaciones?: LibroReclamacion[];
   deletedUserIds?: string[];
+  deletedAppointmentIds?: string[];
+  deletedStoreOrderIds?: string[];
 };
 
 interface AppContextType {
@@ -363,32 +364,28 @@ const TELEGRAM_APPLIED_ACTIONS_KEY = 'gabee_telegram_applied_actions_v1';
 const TELEGRAM_ACTIONS_STORAGE_KEY = 'gabee_telegram_actions_v1';
 const PASSWORD_RESET_TOKENS_STORAGE_KEY = 'gabee_reset_tokens_v1';
 const CONSUMED_VERIFICATION_TOKENS_STORAGE_KEY = 'gabee_consumed_verification_tokens_v1';
-const INITIAL_SAMPLE_STORE_ORDERS: StoreOrder[] = [
-  {
-    id: 'ord-sample-5245',
-    code: 'TG26_5245',
-    clientName: 'ROSA POLO',
-    clientPhone: '923547594',
-    clientEmail: 'rosa.polo@gmail.com',
-    items: [
-      {
-        productId: 'inv-1',
-        productName: 'ESPONJAS FRUTALES',
-        price: 8.0,
-        quantity: 1,
-        image: '/assets/aistudio/ESPONJAS.jpg',
-      },
-    ],
-    totalSoles: 8.0,
-    totalAmount: 8.0,
-    beeCoinsUsed: 0,
-    paymentMethod: 'yape',
-    operationNumber: '3223455',
-    status: 'pending',
-    createdAt: new Date().toISOString(),
-    userId: 'usr-sample-1',
-  },
-];
+const DELETED_APPOINTMENT_IDS_STORAGE_KEY = 'gabee_deleted_appointment_ids_v1';
+const DELETED_STORE_ORDER_IDS_STORAGE_KEY = 'gabee_deleted_store_order_ids_v1';
+
+/** IDs/códigos de las antiguas citas y pedidos de ejemplo. Nunca deben reaparecer. */
+const LEGACY_SAMPLE_SALES_IDS = ['apt-101', 'apt-102', 'ord-sample-5245'];
+const LEGACY_SAMPLE_SALES_CODES = ['GNB-2026-881', 'GNB-2026-882', 'TG26_5245'];
+
+type SalesRecord = { id: string; code?: string };
+
+const isLegacySampleSalesRecord = (record?: SalesRecord | null): boolean =>
+  !!record &&
+  (LEGACY_SAMPLE_SALES_IDS.includes(record.id) ||
+    (!!record.code && LEGACY_SAMPLE_SALES_CODES.includes(record.code)));
+
+/** Quita registros borrados y semillas antes de fusionar local con remoto. */
+const filterActiveSalesRecords = <T extends SalesRecord>(
+  records: T[] | null | undefined,
+  deletedIds: string[]
+): T[] =>
+  (records || []).filter(
+    (record) => !!record?.id && !deletedIds.includes(record.id) && !isLegacySampleSalesRecord(record)
+  );
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentView, setCurrentView] = useState<'home' | 'promotions' | 'custom' | 'admin'>('home');
@@ -1000,26 +997,75 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  // Marcadores de borrado: evitan que Supabase/Firestore devuelvan citas o
+  // pedidos que ya se eliminaron desde el panel.
+  const [deletedAppointmentIds, setDeletedAppointmentIds] = useState<string[]>(() =>
+    safeGetLocalStorage<string[]>(DELETED_APPOINTMENT_IDS_STORAGE_KEY, [])
+  );
+  const [deletedStoreOrderIds, setDeletedStoreOrderIds] = useState<string[]>(() =>
+    safeGetLocalStorage<string[]>(DELETED_STORE_ORDER_IDS_STORAGE_KEY, [])
+  );
+  const deletedAppointmentIdsRef = useRef(deletedAppointmentIds);
+  const deletedStoreOrderIdsRef = useRef(deletedStoreOrderIds);
+
+  useEffect(() => {
+    deletedAppointmentIdsRef.current = deletedAppointmentIds;
+  }, [deletedAppointmentIds]);
+  useEffect(() => {
+    deletedStoreOrderIdsRef.current = deletedStoreOrderIds;
+  }, [deletedStoreOrderIds]);
+
+  const appendDeletedIds = (
+    ref: React.MutableRefObject<string[]>,
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    storageKey: string,
+    ids: string[]
+  ) => {
+    const merged = Array.from(new Set([...ref.current, ...ids.filter((id) => !!id)]));
+    ref.current = merged;
+    safeSetLocalStorage(storageKey, JSON.stringify(merged));
+    setter(merged);
+  };
+
+  const mergeRemoteDeletedIds = (
+    ref: React.MutableRefObject<string[]>,
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    storageKey: string,
+    remoteIds: unknown
+  ) => {
+    if (!Array.isArray(remoteIds)) return;
+    appendDeletedIds(
+      ref,
+      setter,
+      storageKey,
+      remoteIds.filter((id): id is string => typeof id === 'string' && !!id)
+    );
+  };
+
   const [isStoreModalOpen, setIsStoreModalOpen] = useState(false);
   const [storeOrders, setStoreOrders] = useState<StoreOrder[]>(() => {
     try {
       const saved = localStorage.getItem(STORE_ORDERS_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) {
+          return filterActiveSalesRecords(parsed as StoreOrder[], deletedStoreOrderIdsRef.current);
+        }
       }
       const oldMaster = localStorage.getItem('gabee_master_pedidos');
       if (oldMaster) {
         const parsedOld = JSON.parse(oldMaster);
-        if (Array.isArray(parsedOld) && parsedOld.length > 0) {
-          safeSetLocalStorage(STORE_ORDERS_STORAGE_KEY, JSON.stringify(parsedOld));
-          return parsedOld;
+        if (Array.isArray(parsedOld)) {
+          const clean = filterActiveSalesRecords(parsedOld as StoreOrder[], deletedStoreOrderIdsRef.current);
+          safeSetLocalStorage(STORE_ORDERS_STORAGE_KEY, JSON.stringify(clean));
+          return clean;
         }
       }
     } catch {
       // fallback
     }
-    return INITIAL_SAMPLE_STORE_ORDERS;
+    safeSetLocalStorage(STORE_ORDERS_STORAGE_KEY, JSON.stringify([]));
+    return [];
   });
 
   // Clean up legacy bloated storage keys to keep localStorage clean
@@ -1148,6 +1194,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteStoreOrder = (orderId: string) => {
+    appendDeletedIds(
+      deletedStoreOrderIdsRef,
+      setDeletedStoreOrderIds,
+      DELETED_STORE_ORDER_IDS_STORAGE_KEY,
+      [orderId]
+    );
     setStoreOrders((prev) => {
       const updated = prev.filter((ord) => ord.id !== orderId);
       safeSetLocalStorage(STORE_ORDERS_STORAGE_KEY, JSON.stringify(updated));
@@ -1251,10 +1303,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [appointments, setAppointments] = useState<Appointment[]>(() => {
     try {
       const saved = localStorage.getItem(APPOINTMENTS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : INITIAL_SAMPLE_APPOINTMENTS;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return filterActiveSalesRecords(parsed as Appointment[], deletedAppointmentIdsRef.current);
+        }
+      }
     } catch {
-      return INITIAL_SAMPLE_APPOINTMENTS;
+      // fallback
     }
+    safeSetLocalStorage(APPOINTMENTS_STORAGE_KEY, JSON.stringify([]));
+    return [];
   });
 
   const [isBookingOpen, setIsBookingOpen] = useState(false);
@@ -1418,8 +1477,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       subscribeToAppointments((apts) => {
         if (apts && apts.length > 0) {
           setAppointments((prev) => {
-            // Firestore no debe revertir una decisión de Telegram ya aplicada.
-            const merged = mergeTimedRecordsById<Appointment>(prev, apts);
+            // Firestore no debe revertir decisiones de Telegram ni traer borrados.
+            const merged = filterActiveSalesRecords(
+              mergeTimedRecordsById<Appointment>(prev, apts),
+              deletedAppointmentIdsRef.current
+            );
             safeSetLocalStorage(APPOINTMENTS_STORAGE_KEY, JSON.stringify(merged));
             return merged;
           });
@@ -1445,7 +1507,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       subscribeToStoreOrders((orders) => {
         if (orders && orders.length > 0) {
           setStoreOrders((prevLocal) => {
-            const merged = mergeTimedRecordsById<StoreOrder>(prevLocal, orders);
+            const merged = filterActiveSalesRecords(
+              mergeTimedRecordsById<StoreOrder>(prevLocal, orders),
+              deletedStoreOrderIdsRef.current
+            );
             merged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
             safeSetLocalStorage(STORE_ORDERS_STORAGE_KEY, JSON.stringify(merged));
             return merged;
@@ -2055,6 +2120,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     telegramAppliedActionIds,
     libroReclamaciones,
     deletedUserIds: safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []),
+    deletedAppointmentIds: deletedAppointmentIdsRef.current,
+    deletedStoreOrderIds: deletedStoreOrderIdsRef.current,
     coursesList,
     catbeeConfig,
     catbeeKnowledge,
@@ -2075,6 +2142,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ? remoteRecord.deletedUserIds.filter((id): id is string => typeof id === 'string')
       : [];
     const deletedIds = Array.from(new Set([...localDeleted, ...remoteDeleted]));
+
+    const mergedDeletedAppointmentIds = Array.from(
+      new Set([
+        ...deletedAppointmentIdsRef.current,
+        ...(Array.isArray(remoteRecord.deletedAppointmentIds)
+          ? remoteRecord.deletedAppointmentIds.filter((id): id is string => typeof id === 'string' && !!id)
+          : []),
+      ])
+    );
+    const mergedDeletedStoreOrderIds = Array.from(
+      new Set([
+        ...deletedStoreOrderIdsRef.current,
+        ...(Array.isArray(remoteRecord.deletedStoreOrderIds)
+          ? remoteRecord.deletedStoreOrderIds.filter((id): id is string => typeof id === 'string' && !!id)
+          : []),
+      ])
+    );
 
     const remoteUsers: UserProfile[] = Array.isArray(remoteRecord.allUsers)
       ? (remoteRecord.allUsers as UserProfile[])
@@ -2102,8 +2186,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const remoteStoreOrders: StoreOrder[] = Array.isArray(remoteRecord.storeOrders)
       ? (remoteRecord.storeOrders as StoreOrder[])
       : [];
-    const mergedAppointments = mergeTimedRecordsById<Appointment>(remoteAppointments, appointments);
-    const mergedStoreOrders = mergeTimedRecordsById<StoreOrder>(remoteStoreOrders, storeOrders);
+    const mergedAppointments = filterActiveSalesRecords(
+      mergeTimedRecordsById<Appointment>(remoteAppointments, appointments),
+      deletedAppointmentIdsRef.current
+    );
+    const mergedStoreOrders = filterActiveSalesRecords(
+      mergeTimedRecordsById<StoreOrder>(remoteStoreOrders, storeOrders),
+      deletedStoreOrderIdsRef.current
+    );
 
     const remoteResetTokens =
       remoteRecord.passwordResetTokens && typeof remoteRecord.passwordResetTokens === 'object'
@@ -2149,6 +2239,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       telegramAppliedActionIds: mergedAppliedIds,
       libroReclamaciones: mergedLibro,
       deletedUserIds: deletedIds,
+      deletedAppointmentIds: mergedDeletedAppointmentIds,
+      deletedStoreOrderIds: mergedDeletedStoreOrderIds,
     };
   };
 
@@ -2202,6 +2294,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             );
             safeSetLocalStorage(DELETED_USER_IDS_STORAGE_KEY, JSON.stringify(mergedDeleted));
           }
+          mergeRemoteDeletedIds(
+            deletedAppointmentIdsRef,
+            setDeletedAppointmentIds,
+            DELETED_APPOINTMENT_IDS_STORAGE_KEY,
+            remote.deletedAppointmentIds
+          );
+          mergeRemoteDeletedIds(
+            deletedStoreOrderIdsRef,
+            setDeletedStoreOrderIds,
+            DELETED_STORE_ORDER_IDS_STORAGE_KEY,
+            remote.deletedStoreOrderIds
+          );
           if (Array.isArray(remote.allUsers) && remote.allUsers.length > 0) {
             const deleted = safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []);
             const remoteUsers = remote.allUsers.filter((u: UserProfile) => u?.id && !deleted.includes(u.id));
@@ -2219,14 +2323,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             setRechargeRequests(mergedRecharges);
           }
           if (Array.isArray(remote.appointments)) {
-            const localApts = safeGetLocalStorage<Appointment[]>(APPOINTMENTS_STORAGE_KEY, []);
-            const mergedApts = mergeTimedRecordsById<Appointment>(remote.appointments, localApts);
+            const localApts = filterActiveSalesRecords(
+              safeGetLocalStorage<Appointment[]>(APPOINTMENTS_STORAGE_KEY, []),
+              deletedAppointmentIdsRef.current
+            );
+            const remoteApts = filterActiveSalesRecords<Appointment>(
+              remote.appointments,
+              deletedAppointmentIdsRef.current
+            );
+            const mergedApts = mergeTimedRecordsById<Appointment>(remoteApts, localApts);
             safeSetLocalStorage(APPOINTMENTS_STORAGE_KEY, JSON.stringify(mergedApts));
             setAppointments(mergedApts);
           }
           if (Array.isArray(remote.storeOrders)) {
-            const localOrders = safeGetLocalStorage<StoreOrder[]>(STORE_ORDERS_STORAGE_KEY, []);
-            const mergedOrders = mergeTimedRecordsById<StoreOrder>(remote.storeOrders, localOrders);
+            const localOrders = filterActiveSalesRecords(
+              safeGetLocalStorage<StoreOrder[]>(STORE_ORDERS_STORAGE_KEY, []),
+              deletedStoreOrderIdsRef.current
+            );
+            const remoteOrders = filterActiveSalesRecords<StoreOrder>(
+              remote.storeOrders,
+              deletedStoreOrderIdsRef.current
+            );
+            const mergedOrders = mergeTimedRecordsById<StoreOrder>(remoteOrders, localOrders);
             safeSetLocalStorage(STORE_ORDERS_STORAGE_KEY, JSON.stringify(mergedOrders));
             setStoreOrders(mergedOrders);
           }
@@ -2331,6 +2449,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         safeSetLocalStorage(DELETED_USER_IDS_STORAGE_KEY, JSON.stringify(mergedDeleted));
       }
 
+      mergeRemoteDeletedIds(
+        deletedAppointmentIdsRef,
+        setDeletedAppointmentIds,
+        DELETED_APPOINTMENT_IDS_STORAGE_KEY,
+        remote.deletedAppointmentIds
+      );
+      mergeRemoteDeletedIds(
+        deletedStoreOrderIdsRef,
+        setDeletedStoreOrderIds,
+        DELETED_STORE_ORDER_IDS_STORAGE_KEY,
+        remote.deletedStoreOrderIds
+      );
+
       if (Array.isArray(remote.allUsers)) {
         const deleted = safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []);
         const remoteUsers = remote.allUsers.filter((u: UserProfile) => u?.id && !deleted.includes(u.id));
@@ -2355,16 +2486,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // Citas/pedidos/decisiones de Telegram: reflejan el estado aprobado o
       // rechazado en Admin y en la web sin depender del localStorage local.
       if (Array.isArray(remote.appointments)) {
+        const remoteApts = filterActiveSalesRecords<Appointment>(
+          remote.appointments,
+          deletedAppointmentIdsRef.current
+        );
         setAppointments((prev) => {
-          const merged = mergeTimedRecordsById<Appointment>(remote.appointments, prev);
+          const merged = filterActiveSalesRecords(
+            mergeTimedRecordsById<Appointment>(remoteApts, prev),
+            deletedAppointmentIdsRef.current
+          );
           if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
           safeSetLocalStorage(APPOINTMENTS_STORAGE_KEY, JSON.stringify(merged));
           return merged;
         });
       }
       if (Array.isArray(remote.storeOrders)) {
+        const remoteOrders = filterActiveSalesRecords<StoreOrder>(
+          remote.storeOrders,
+          deletedStoreOrderIdsRef.current
+        );
         setStoreOrders((prev) => {
-          const merged = mergeTimedRecordsById<StoreOrder>(remote.storeOrders, prev);
+          const merged = filterActiveSalesRecords(
+            mergeTimedRecordsById<StoreOrder>(remoteOrders, prev),
+            deletedStoreOrderIdsRef.current
+          );
           if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
           safeSetLocalStorage(STORE_ORDERS_STORAGE_KEY, JSON.stringify(merged));
           return merged;
@@ -2469,6 +2614,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     rechargeRequests,
     appointments,
     storeOrders,
+    deletedAppointmentIds,
+    deletedStoreOrderIds,
     passwordResetTokens,
     consumedVerificationTokens,
     telegramActions,
@@ -2671,6 +2818,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteAppointment = (id: string) => {
+    appendDeletedIds(
+      deletedAppointmentIdsRef,
+      setDeletedAppointmentIds,
+      DELETED_APPOINTMENT_IDS_STORAGE_KEY,
+      [id]
+    );
     setAppointments((prev) => {
       const updated = prev.filter((a) => a.id !== id);
       safeSetLocalStorage(APPOINTMENTS_STORAGE_KEY, JSON.stringify(updated));
@@ -2682,6 +2835,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const clearCancelledAppointments = () => {
     setAppointments((prev) => {
       const cancelled = prev.filter((a) => a.status === 'cancelled');
+      appendDeletedIds(
+        deletedAppointmentIdsRef,
+        setDeletedAppointmentIds,
+        DELETED_APPOINTMENT_IDS_STORAGE_KEY,
+        cancelled.map((a) => a.id)
+      );
       cancelled.forEach((a) => deleteAppointmentFromFirestore(a.id));
       const updated = prev.filter((a) => a.status !== 'cancelled');
       safeSetLocalStorage(APPOINTMENTS_STORAGE_KEY, JSON.stringify(updated));
