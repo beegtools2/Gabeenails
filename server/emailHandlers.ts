@@ -58,9 +58,9 @@ function buildLibroConstanciaHtml(data: any): string {
 
           <tr>
             <td style="background-color:#5D3704; background-image:url('${patternUrl}'); background-repeat:repeat; background-position:center; background-size:180px auto; padding:36px 24px; text-align:center; border-bottom:2px solid #D4AF37;">
-              <div style="background-color:rgba(43,24,2,0.72); display:inline-block; padding:16px 28px; border-radius:14px; border:1px solid rgba(212,175,55,0.55);">
-                <h1 style="margin:0; font-family:'Cinzel',Georgia,serif; font-size:22px; font-weight:700; letter-spacing:3px; color:#FFFFFF; text-transform:uppercase;">GABEE STUDIO</h1>
-                <p style="margin:6px 0 0; font-family:'Cinzel',Georgia,serif; font-size:11px; letter-spacing:2px; color:#E5C27A;">✦ LIBRO DE RECLAMACIONES VIRTUAL ✦</p>
+              <div style="background-color:#FDFAF3; display:inline-block; padding:16px 28px; border-radius:14px; border:1px solid #C9A86A; box-shadow:0 4px 12px rgba(201,168,106,0.18);">
+                <h1 style="margin:0; font-family:'Cinzel',Georgia,serif; font-size:22px; font-weight:700; letter-spacing:3px; color:#6B4324; text-transform:uppercase;">GABEE STUDIO</h1>
+                <p style="margin:6px 0 0; font-family:'Cinzel',Georgia,serif; font-size:11px; letter-spacing:2px; color:#6B4324;">✦ LIBRO DE RECLAMACIONES VIRTUAL ✦</p>
               </div>
             </td>
           </tr>
@@ -206,11 +206,11 @@ export async function handleSendVerification(req: ApiRequest, res: ApiResponse):
                         <!-- Cabecera con Patrón de Abejitas Corporativo -->
                         <tr>
                           <td style="background-color: #5D3704; background-image: url('${patternUrl}'); background-repeat: repeat; background-position: center; background-size: 180px auto; padding: 44px 24px; text-align: center; border-bottom: 2px solid #D4AF37;">
-                            <div style="background-color: rgba(43, 24, 2, 0.72); display: inline-block; padding: 18px 30px; border-radius: 14px; border: 1px solid rgba(212, 175, 55, 0.55); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);">
-                              <h1 style="margin: 0; font-family: 'Cinzel', 'Times New Roman', Georgia, serif; font-size: 24px; font-weight: 700; letter-spacing: 3px; color: #FFFFFF; text-transform: uppercase;">
+                            <div style="background-color: #FDFAF3; display: inline-block; padding: 18px 30px; border-radius: 14px; border: 1px solid #C9A86A; box-shadow: 0 4px 14px rgba(201, 168, 106, 0.2);">
+                              <h1 style="margin: 0; font-family: 'Cinzel', 'Times New Roman', Georgia, serif; font-size: 24px; font-weight: 700; letter-spacing: 3px; color: #6B4324; text-transform: uppercase;">
                                 GABEE STUDIO
                               </h1>
-                              <p style="margin: 6px 0 0 0; font-family: 'Cinzel', 'Times New Roman', Georgia, serif; font-size: 11px; letter-spacing: 2px; color: #E5C27A; text-transform: none;">
+                              <p style="margin: 6px 0 0 0; font-family: 'Cinzel', 'Times New Roman', Georgia, serif; font-size: 11px; letter-spacing: 2px; color: #6B4324; text-transform: none;">
                                 ✦ VERIFICACIÓN DE CUENTA ✦
                               </p>
                             </div>
