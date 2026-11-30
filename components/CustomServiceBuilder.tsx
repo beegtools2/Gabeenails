@@ -169,7 +169,7 @@ export const CustomServiceBuilder: React.FC = () => {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h3 className="text-base font-display font-bold text-[#2E2017]">
-                    1. Nivel de Complejidad del Diseño
+                    1. Nivel de Complejidad del Diseño:
                   </h3>
                   <p className="text-xs text-[#7B6756] mt-0.5">
                     Clasificación oficial según el tiempo y técnica requerida.
@@ -239,7 +239,7 @@ export const CustomServiceBuilder: React.FC = () => {
             {/* Step 2: System Selection */}
             <div className="p-6 rounded-3xl bg-white border border-[#E7DDCE] shadow-2xs">
               <h3 className="text-base font-display font-bold text-[#2E2017] mb-1">
-                2. Sistema de Aplicación
+                2. Sistema de Aplicación:
               </h3>
               <p className="text-xs text-[#7B6756] mb-4">
                 La profesional evaluará la salud de tu uña natural para confirmar el sistema óptimo.
@@ -277,7 +277,7 @@ export const CustomServiceBuilder: React.FC = () => {
             <div className="p-6 rounded-3xl bg-white border border-[#E7DDCE] shadow-2xs space-y-6">
               <div>
                 <h3 className="text-base font-display font-bold text-[#2E2017] mb-1">
-                  3. Forma de la Uña
+                  3. Forma de la Uña:
                 </h3>
                 <p className="text-xs text-[#7B6756] mb-3.5">
                   Visualízala en tiempo real en el visor 3D de la derecha.
@@ -310,7 +310,7 @@ export const CustomServiceBuilder: React.FC = () => {
                 <div className="pt-4 border-t border-[#EFE7DC]">
                   <div className="flex items-center justify-between mb-2">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-[#35251B]">
-                      Largo de la Uña ({selectedLength.label})
+                      Largo de la Uña ({selectedLength.label}):
                     </h4>
                     <span className="text-xs font-semibold text-[#8B6E57]">
                       Rango: {selectedLength.range}
@@ -346,7 +346,7 @@ export const CustomServiceBuilder: React.FC = () => {
             {/* Step 4: Adicionales y Cuidados */}
             <div className="p-6 rounded-3xl bg-white border border-[#E7DDCE] shadow-2xs">
               <h3 className="text-base font-display font-bold text-[#2E2017] mb-1">
-                4. Servicios Adicionales
+                4. Servicios Adicionales:
               </h3>
               <p className="text-xs text-[#7B6756] mb-4">
                 Selecciona complementos según las necesidades de tus uñas.
@@ -424,7 +424,7 @@ export const CustomServiceBuilder: React.FC = () => {
             {/* Step 5: Reference Image Upload or Notes */}
             <div className="p-6 rounded-3xl bg-white border border-[#E7DDCE] shadow-2xs">
               <h3 className="text-base font-display font-bold text-[#2E2017] mb-1">
-                5. ADJUNTAR FOTOS DE REFERENCIA
+                5. ADJUNTAR FOTOS DE REFERENCIA:
               </h3>
               <p className="text-xs text-[#7B6756] mb-4">
                 Si viste un diseño en Pinterest o Instagram, adjúntalo (puedes subir hasta 3 imágenes).
@@ -522,7 +522,7 @@ export const CustomServiceBuilder: React.FC = () => {
                     Cotización en Vivo
                   </span>
                   <h4 className="text-xl font-display font-bold text-[#302117]">
-                    Resumen del Set
+                    Resumen del Set:
                   </h4>
                 </div>
                 <div className="text-right">

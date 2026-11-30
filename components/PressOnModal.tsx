@@ -1552,7 +1552,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                       </div>
                     </div>
 
-                    {/* COLLAPSIBLE ACCORDION: SERVICIOS ADICIONALES & COMPLEMENTOS */}
+                    {/* COLLAPSIBLE ACCORDION: SERVICIOS ADICIONALES: */}
                     <div className="border border-[#DFD1BD] rounded-2xl overflow-hidden bg-white">
                       <button
                         type="button"
@@ -1562,7 +1562,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                         <div className="flex items-center gap-2">
                           <Sparkles className="w-4 h-4 text-[#C89D3C]" />
                           <span className="text-xs font-['Cinzel'] font-bold uppercase text-[#5D3704]">
-                            SERVICIOS ADICIONALES & COMPLEMENTOS
+                            SERVICIOS ADICIONALES:
                           </span>
                         </div>
                         <div className="flex items-center gap-2 text-[#5D3704]">
@@ -2080,7 +2080,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                       </div>
                     </div>
 
-                    {/* 8. Acordeón desplegable "SERVICIOS ADICIONALES & COMPLEMENTOS" */}
+                    {/* 8. Acordeón desplegable "SERVICIOS ADICIONALES:" */}
                     <div className="border border-[#DFD1BD] rounded-2xl overflow-hidden bg-white">
                       <button
                         type="button"
@@ -2090,7 +2090,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                         <div className="flex items-center gap-2">
                           <Sparkles className="w-4 h-4 text-[#C89D3C]" />
                           <span className="text-xs font-['Cinzel'] font-bold uppercase text-[#5D3704]">
-                            SERVICIOS ADICIONALES & COMPLEMENTOS
+                            SERVICIOS ADICIONALES:
                           </span>
                         </div>
                         <div className="flex items-center gap-2 text-[#5D3704]">
@@ -2925,7 +2925,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
             >
               <div className="px-3.5 py-1.5 rounded-xl bg-[#FAF7F2] border border-[#D4AF37]/50 shadow-xs">
                 <h4 className="font-['Cinzel'] font-bold text-xs sm:text-sm text-[#5D3704] tracking-wider uppercase">
-                  TABLAS PARA MEDIR TU TALLA
+                  TABLAS PARA MEDIR TU TALLA:
                 </h4>
               </div>
               <button

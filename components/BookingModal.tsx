@@ -1035,7 +1035,7 @@ export const BookingModal: React.FC = () => {
                   </div>
                 </div>
 
-              {/* Acordeón Estándar de Servicios Adicionales & Complementos */}
+              {/* Acordeón de Servicios Adicionales */}
               <div className="rounded-2xl border border-[#5D3704]/25 bg-[#F5EBE1]/70 backdrop-blur-xs overflow-hidden">
                 <button
                   type="button"
@@ -1045,7 +1045,7 @@ export const BookingModal: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#5D3704]" />
                     <span className="font-['Cinzel'] font-bold text-xs text-[#5D3704]">
-                      Servicios Adicionales & Complementos {selectedAdditionals.length > 0 && `(${selectedAdditionals.length} seleccionados)`}
+                      Servicios Adicionales: {selectedAdditionals.length > 0 && `(${selectedAdditionals.length} seleccionados)`}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1179,7 +1179,7 @@ export const BookingModal: React.FC = () => {
                       <div className="flex items-center justify-between">
                         <div>
                           <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-widest text-[#5D3704]/80 block">
-                            Sistema Seleccionado
+                            Sistema Seleccionado:
                           </span>
                           <span className="text-sm sm:text-base font-['Cinzel'] font-bold text-[#5D3704] block">
                             {srv ? srv.title : 'Softgel'}
@@ -1235,7 +1235,7 @@ export const BookingModal: React.FC = () => {
                     return (
                       <div>
                         <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block mb-2">
-                          Nivel de Complejidad Incluido en tu Promoción
+                          Nivel de Complejidad Incluido en tu Promoción:
                         </label>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                           {levelOptions.map((lvl) =>
@@ -1287,7 +1287,7 @@ export const BookingModal: React.FC = () => {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]">
-                      Nivel de Complejidad del Diseño
+                      Nivel de Complejidad del Diseño:
                     </label>
                     <span className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704]/70">
                       Tarifa según servicio
@@ -1401,7 +1401,7 @@ export const BookingModal: React.FC = () => {
                         <span>Las promociones no acumulan BeeCoins ni beneficios VIP.</span>
                       </div>
 
-                      <div className="space-y-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {clients.map((client) => {
                           const systems = SYSTEM_OPTIONS.filter(
                             (sys) => client.flags[sys.allowedKey] !== false
@@ -1425,7 +1425,7 @@ export const BookingModal: React.FC = () => {
 
                               <div>
                                 <span className="block text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#8C6B1C] mb-1.5">
-                                  Sistema
+                                  Sistema:
                                 </span>
                                 <div className="flex flex-wrap gap-1.5">
                                   {systems.map((sys) => {
@@ -1453,7 +1453,7 @@ export const BookingModal: React.FC = () => {
 
                               <div>
                                 <span className="block text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#8C6B1C] mb-1.5">
-                                  Nivel de complejidad
+                                  Nivel de complejidad:
                                 </span>
                                 <div className="flex flex-wrap gap-1.5">
                                   {levels.map((lvl) => {
@@ -1494,7 +1494,7 @@ export const BookingModal: React.FC = () => {
               {!hideNailGeometry && (
                 <div>
                   <label className="block text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-2">
-                    Forma de la Uña
+                    Forma de la Uña:
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
                     {NAIL_SHAPES.map((shape) => (
@@ -1551,7 +1551,7 @@ export const BookingModal: React.FC = () => {
               {!hideNailGeometry && (
                 <div>
                   <label className="block text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-2">
-                    Largo de la Uña
+                    Largo de la Uña:
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
                     {NAIL_LENGTHS.map((len) => (
@@ -1596,7 +1596,7 @@ export const BookingModal: React.FC = () => {
                 {/* 4. Subir foto de referencia */}
               <div>
                 <label className="block text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-1">
-                  ADJUNTAR FOTOS DE REFERENCIA
+                  ADJUNTAR FOTOS DE REFERENCIA:
                 </label>
                 <div className="p-4 bg-[#FAF7F2] rounded-2xl border border-dashed border-[#5D3704]/30 text-center space-y-2">
                   <div className="flex justify-center gap-2 flex-wrap">
@@ -1642,7 +1642,7 @@ export const BookingModal: React.FC = () => {
               {/* Cuadro de texto justo debajo de la foto */}
               <div>
                 <label className="block text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-1">
-                  Detalles del Diseño
+                  Detalles del Diseño:
                 </label>
                 <textarea
                   rows={2}
@@ -1663,7 +1663,7 @@ export const BookingModal: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#5D3704]" />
                     <span className="font-['Cinzel'] font-bold text-xs text-[#5D3704]">
-                      Servicios Adicionales & Complementos {selectedAdditionals.length > 0 && `(${selectedAdditionals.length} seleccionados)`}
+                      Servicios Adicionales: {selectedAdditionals.length > 0 && `(${selectedAdditionals.length} seleccionados)`}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">

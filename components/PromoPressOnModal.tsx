@@ -1042,7 +1042,7 @@ export const PromoPressOnModal: React.FC = () => {
 
                   <div className="p-3.5 rounded-2xl bg-[#F5EBE1] border border-[#5D3704]/25 flex items-center justify-between gap-3 shadow-2xs">
                     <span className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]">
-                      TOTAL CERRADO DEL PACK DUO
+                      TOTAL CERRADO DEL PACK DUO:
                     </span>
                     <span className="text-lg font-['Cinzel'] font-bold text-[#C89D3C]">
                       S/. {basePromoPrice.toFixed(2)}
@@ -1143,7 +1143,7 @@ export const PromoPressOnModal: React.FC = () => {
                 </div>
               </div>
 
-              {/* SERVICIOS ADICIONALES & COMPLEMENTOS */}
+              {/* SERVICIOS ADICIONALES: */}
               <div className="border border-[#DFD1BD] rounded-2xl overflow-hidden bg-white">
                 <button
                   type="button"
@@ -1153,7 +1153,7 @@ export const PromoPressOnModal: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#C89D3C]" />
                     <span className="text-xs font-['Cinzel'] font-bold uppercase text-[#5D3704]">
-                      SERVICIOS ADICIONALES & COMPLEMENTOS
+                      SERVICIOS ADICIONALES:
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-[#5D3704]">
@@ -1779,7 +1779,7 @@ export const PromoPressOnModal: React.FC = () => {
             >
               <div className="px-3.5 py-1.5 rounded-xl bg-[#FAF7F2] border border-[#D4AF37]/50 shadow-xs">
                 <h4 className="font-['Cinzel'] font-bold text-xs sm:text-sm text-[#5D3704] tracking-wider uppercase">
-                  TABLAS PARA MEDIR TU TALLA
+                  TABLAS PARA MEDIR TU TALLA:
                 </h4>
               </div>
               <button
