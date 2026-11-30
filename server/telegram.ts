@@ -66,6 +66,16 @@ interface AppointmentPayload {
   serviceType?: string;
   serviceName?: string;
   system?: string | null;
+  level?: string | null;
+  promoDesignId?: string;
+  promoType?: string;
+  promoCompanion?: {
+    name?: string;
+    phone?: string;
+    system?: string;
+    level?: string;
+    price?: number;
+  } | null;
   promoDesignTitle?: string;
   date?: string;
   timeSlot?: string;
@@ -263,6 +273,13 @@ function formatSystem(system: unknown): string {
   return String(system);
 }
 
+function formatLevel(level: unknown): string {
+  const value = String(level || '').trim().toLowerCase();
+  if (value === 'sencillo' || value === 'basico' || value === 'básico') return 'Sutil (S)';
+  if (value === 'complejo') return 'Complejo (C)';
+  return 'Moderado (M)';
+}
+
 function formatStoreProducts(items: OrderPayload['items']): string[] {
   const list = Array.isArray(items) ? items : [];
   if (list.length === 0) return ['• Sin detalle'];
@@ -356,7 +373,7 @@ function buildAppointmentMessage(apt: AppointmentPayload): string {
   const systemLabel = apt.serviceType === 'removal' ? 'Retiro de Sistema' : formatSystem(apt.system);
   const location = apt.locationType === 'home' ? 'Domicilio' : 'Studio';
 
-  return [
+  const lines = [
     title,
     '',
     `👤 Cliente: ${escapeHtml(client)}`,
@@ -371,7 +388,21 @@ function buildAppointmentMessage(apt: AppointmentPayload): string {
     `💳 Método de pago: ${escapeHtml(formatPaymentMethod(apt.paymentMethod))}`,
     `🔢 N° de operación: ${apt.operationNumber ? `<code>${escapeHtml(apt.operationNumber)}</code>` : 'No registrado'}`,
     `📌 Estado: ${escapeHtml(formatAppointmentStatus(apt.status))}`,
-  ].join('\n');
+  ];
+
+  // Promoción 2x1: se informa la elección de ambas clientas en el mismo mensaje.
+  if (apt.promoType === '2x1' && apt.promoCompanion) {
+    lines.push(
+      `👩 Clienta 1: ${escapeHtml(systemLabel)} · ${formatLevel(apt.level)}`
+    );
+    lines.push(
+      `👩 Clienta 2 (2x1): ${escapeHtml(apt.promoCompanion.name || 'Sin nombre')} · ` +
+        `${escapeHtml(apt.promoCompanion.phone || 'Sin WhatsApp')} · ` +
+        `${escapeHtml(formatSystem(apt.promoCompanion.system))} · ${formatLevel(apt.promoCompanion.level)}`
+    );
+  }
+
+  return lines.join('\n');
 }
 
 function buildDecisionLine(kind: 'cita' | 'pedido', decision: TelegramDecision): string {
