@@ -85,6 +85,9 @@ export interface PromoDesign {
   promoDetailsBlocks?: PromoDetailBlock[];
   pressOnStructure?: PressOnStructure;
   duoDesignIds?: string[];
+  /** Disponibilidad de tallas por set en promociones Duo 2x1 (Press On). */
+  duoSet1SizeStock?: { XS: boolean; S: boolean; M: boolean; L: boolean };
+  duoSet2SizeStock?: { XS: boolean; S: boolean; M: boolean; L: boolean };
   /** Marca de tiempo de la última edición de esta promoción (persistencia por ID). */
   updatedAt?: string;
 }
@@ -261,14 +264,16 @@ export interface StudioSettings {
   bcpQrCode?: string;
   aboutBio?: string;
   aboutPhoto?: string;
-  // Plantillas de WhatsApp (7 flujos independientes)
+  // Plantillas de WhatsApp (9 flujos independientes; los promocionales 2x1 son propios)
   waTemplateNuestrosServicios?: string;
   waTemplateRetiro?: string;
   waTemplateEsmaltado?: string;
   waTemplateCatalogoPressOn?: string;
   waTemplatePedidoPersonalizado?: string;
   waTemplatePromoSistemas?: string;
+  waTemplatePromoSistemas2x1?: string;
   waTemplatePromoPressOn?: string;
+  waTemplatePromoPressOn2x1?: string;
 }
 
 export type TipType = 'almendra' | 'stiletto' | 'coffin' | 'square';
