@@ -5,10 +5,21 @@
  */
 export function renderWhatsAppTemplate(
   template: string | undefined | null,
-  vars: Record<string, string>
+  vars: Record<string, string>,
+  omitEmptyLinesFor: string[] = []
 ): string | null {
   if (!template || !template.trim()) return null;
-  let out = template;
+  // Si una línea solo aplica cuando su variable tiene valor (p. ej.datos de la 2.ª clienta),
+  // se elimina completa en lugar de dejar "Etiqueta:" en blanco.
+  let renderedLines = template.split('\n');
+  if (omitEmptyLinesFor.length > 0) {
+    renderedLines = renderedLines.filter((line) => {
+      const relevant = omitEmptyLinesFor.filter((key) => line.includes(`{${key}}`));
+      if (relevant.length === 0) return true;
+      return relevant.some((key) => String(vars[key] ?? '').trim() !== '');
+    });
+  }
+  let out = renderedLines.join('\n');
   for (const key of Object.keys(vars)) {
     const val = vars[key] ?? '';
     out = out.split(`{${key}}`).join(val);
@@ -33,9 +44,21 @@ export function getWhatsAppTemplate(settings: any, flow: string): string | undef
       return settings?.waTemplatePedidoPersonalizado;
     case 'promo_sistemas':
       return settings?.waTemplatePromoSistemas;
+    case 'promo_sistemas_2x1':
+      return settings?.waTemplatePromoSistemas2x1;
     case 'promo_presson':
       return settings?.waTemplatePromoPressOn;
+    case 'promo_presson_2x1':
+      return settings?.waTemplatePromoPressOn2x1;
     default:
       return undefined;
   }
+}
+
+/** Variables exclusivas de la segunda clienta en plantillas 2x1. */
+export const TWO_FOR_ONE_WHATSAPP_VARIABLES = ['cliente_2', 'whatsapp_2', 'nivel_2'];
+
+/** Indica si el flujo corresponde a una promoción 2x1 (sistemas o Press On). */
+export function isTwoForOneWhatsAppFlow(flow: string): boolean {
+  return flow === 'promo_sistemas_2x1' || flow === 'promo_presson_2x1';
 }
