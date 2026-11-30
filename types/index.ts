@@ -369,6 +369,8 @@ export interface UserProfile {
   birthDate: string;
   avatarUrl?: string;
   beeCoins: number;
+  /** Descuento porcentual permanente asignado desde la ficha admin (0-100). */
+  discountPercent?: number;
   isVip: boolean;
   visitsCount: number;
   stampsCount: number;

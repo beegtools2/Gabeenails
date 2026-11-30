@@ -234,7 +234,7 @@ export const NAIL_SHAPES: NailShape[] = [
     id: "coffin",
     name: "Coffin | Ballerina",
     description: "Cónica con punta recta horizontal. La forma favorita de las tendencias 2026.",
-    extraCost: 10,
+    extraCost: 0,
   },
   {
     id: "stiletto",
