@@ -174,7 +174,10 @@ export const INITIAL_SETTINGS: StudioSettings = {
 ──────────────────────────
 *✧ Cliente:* {cliente}
 *✧ WhatsApp:* {whatsapp}
-*✧ Nivel del Diseño:* Moderado (M) - Incluido en Promoción
+*✧ Cliente 2:* {cliente_2}
+*✧ WhatsApp 2:* {whatsapp_2}
+*✧ Nivel del Diseño:* {nivel}
+*✧ Nivel del Diseño 2:* {nivel_2}
 *✧ Forma de la punta:* {forma}
 *✧ Largo de la Uña:* {largo}
 *✧ Detalles del Diseño:* {detalles}
