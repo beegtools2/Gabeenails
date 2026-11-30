@@ -1125,53 +1125,30 @@ export const BookingModal: React.FC = () => {
                     </span>
                   </div>
 
-                  {/* Recuadros Interactivos de Selección Dinámicos */}
+                  {/* Solo los sistemas incluidos en esta promoción */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
-                    {(() => {
-                      const allowedObj = effectiveAllowedSystems;
-                      const sortedSystems = [...SYSTEM_OPTIONS].sort((a, b) => {
-                        const ea = allowedObj[a.allowedKey] !== false;
-                        const eb = allowedObj[b.allowedKey] !== false;
-                        return ea === eb ? 0 : ea ? -1 : 1;
-                      });
-                      return sortedSystems.map((sys) => {
-                        const isAllowed = allowedObj[sys.allowedKey] !== false;
-                        const isSelected = (customConfig.system || 'polygel') === sys.id;
-
-                        if (!isAllowed) {
-                          return (
-                            <div
-                              key={sys.id}
-                              className="py-3 px-2 rounded-xl border border-gray-200 bg-gray-100/80 text-gray-400 text-center flex flex-col items-center justify-center cursor-not-allowed opacity-50 select-none"
-                              title="Sistema no disponible en esta promoción"
-                            >
-                              <span className="text-xs font-['Cinzel'] font-bold uppercase line-through">{sys.name}</span>
-                              <span className="text-[9px] font-['Cinzel'] font-bold text-gray-400 mt-0.5">
-                                No disponible
-                              </span>
-                            </div>
-                          );
-                        }
-
-                        return (
-                          <button
-                            key={sys.id}
-                            type="button"
-                            onClick={() => setCustomConfig((prev) => ({ ...prev, system: sys.id }))}
-                            className={`py-3 px-2 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
-                              isSelected
-                                ? 'border-[#5D3704] bg-[#F5EBE1] ring-2 ring-[#5D3704]/40 font-bold text-[#5D3704] shadow-xs'
-                                : 'border-[#5D3704]/20 bg-white/80 text-[#5D3704] hover:bg-[#F5EBE1]/60'
-                            }`}
-                          >
-                            <span className="text-xs font-['Cinzel'] font-bold uppercase">{sys.name}</span>
-                            <span className="text-[9px] font-['Cinzel'] font-bold text-[#5D3704]/80 mt-0.5">
-                              Incluido
-                            </span>
-                          </button>
-                        );
-                      });
-                    })()}
+                    {SYSTEM_OPTIONS.filter(
+                      (sys) => effectiveAllowedSystems[sys.allowedKey] !== false
+                    ).map((sys) => {
+                      const isSelected = (customConfig.system || 'polygel') === sys.id;
+                      return (
+                        <button
+                          key={sys.id}
+                          type="button"
+                          onClick={() => setCustomConfig((prev) => ({ ...prev, system: sys.id }))}
+                          className={`py-3 px-2 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
+                            isSelected
+                              ? 'border-[#5D3704] bg-[#F5EBE1] ring-2 ring-[#5D3704]/40 font-bold text-[#5D3704] shadow-xs'
+                              : 'border-[#5D3704]/20 bg-white/80 text-[#5D3704] hover:bg-[#F5EBE1]/60'
+                          }`}
+                        >
+                          <span className="text-xs font-['Cinzel'] font-bold uppercase">{sys.name}</span>
+                          <span className="text-[9px] font-['Cinzel'] font-bold text-[#5D3704]/80 mt-0.5">
+                            Incluido
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
 
                   {/* Descripciones Dinámicas del Sistema Elegido */}
@@ -1253,8 +1230,8 @@ export const BookingModal: React.FC = () => {
                       },
                     ] as const);
 
-                    // Los 3 niveles siempre visibles: los no permitidos se muestran
-                    // deshabilitados con el mismo estilo del botón "Acrílicas (No disponible)"
+                    // Los 3 niveles siguen visibles: los no incluidos se mantienen
+                    // deshabilitados con la etiqueta "No incluido" (no se tocan).
                     return (
                       <div>
                         <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block mb-2">
@@ -1419,7 +1396,12 @@ export const BookingModal: React.FC = () => {
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="p-2.5 rounded-xl border border-[#D4AF37]/50 bg-[#FDF9F2]/80 text-[11px] font-['Marcellus'] text-[#5D3704] flex items-center gap-2">
+                        <BeeCoinIcon className="w-4 h-4 shrink-0 text-[#8C6B1C]" />
+                        <span>Las promociones no acumulan BeeCoins ni beneficios VIP.</span>
+                      </div>
+
+                      <div className="space-y-2.5">
                         {clients.map((client) => {
                           const systems = SYSTEM_OPTIONS.filter(
                             (sys) => client.flags[sys.allowedKey] !== false
@@ -1465,9 +1447,6 @@ export const BookingModal: React.FC = () => {
                                   })}
                                 </div>
                                 <p className="mt-1.5 text-[10px] font-['Marcellus'] leading-relaxed text-[#5D3704]/75">
-                                  <span className="font-['Cinzel'] font-bold">
-                                    Detalles de {getSystemNameFromId(client.system)}:
-                                  </span>{' '}
                                   {getSystemDescription(client.system, settings)}
                                 </p>
                               </div>
@@ -1509,29 +1488,6 @@ export const BookingModal: React.FC = () => {
                     </section>
                   );
                 })()
-              )}
-
-              {/* RESUMEN COMPACTO 2x1: solo la elección de servicios, sin datos personales */}
-              {isTwoForOne && (
-                <div className="rounded-xl border-t border-[#D4AF37]/50 pt-2 space-y-1">
-                  <span className="text-[9px] font-['Cinzel'] font-bold uppercase tracking-widest text-[#8C6B1C] block">
-                    Resumen de tu set
-                  </span>
-                  <p className="text-[11px] font-['Marcellus'] text-[#5D3704]/90">
-                    <strong className="font-['Cinzel']">Clienta 1:</strong>{' '}
-                    {getSystemNameFromId(customConfig.system)} ·{' '}
-                    {customConfig.level === 'sencillo' ? 'Sutil (S)' : customConfig.level === 'complejo' ? 'Complejo (C)' : 'Moderado (M)'}
-                  </p>
-                  <p className="text-[11px] font-['Marcellus'] text-[#5D3704]/90">
-                    <strong className="font-['Cinzel']">Clienta 2:</strong>{' '}
-                    {getSystemNameFromId(companionSystem)} ·{' '}
-                    {companionLevel === 'sencillo' ? 'Sutil (S)' : companionLevel === 'complejo' ? 'Complejo (C)' : 'Moderado (M)'}
-                  </p>
-                  <p className="text-[11px] font-['Marcellus'] text-[#5D3704] flex justify-between">
-                    <span>Precio 2x1 (ambas):</span>
-                    <span className="font-mono font-bold">S/. {(activePromo?.price ?? 60).toFixed(2)}</span>
-                  </p>
-                </div>
               )}
 
               {/* 2. Forma de la Uña + Visor 3D directamente debajo (Omitido en Esmaltado Permanente) */}
@@ -1630,22 +1586,12 @@ export const BookingModal: React.FC = () => {
 
               {/* Bloque único y compacto: fotos, detalles y complementos */}
               <div className="space-y-3 border-t border-[#D4AF37]/40 pt-3">
-                {isTwoForOne ? (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-['Marcellus'] text-[#5D3704]/70">
-                    <span className="flex items-center gap-1 text-[#8C6B1C]">
-                      <BeeCoinIcon className="w-3.5 h-3.5" />
-                      Las promociones no acumulan BeeCoins ni beneficios VIP.
-                    </span>
-                    <span>La referencia debe coincidir con el nivel elegido.</span>
-                  </div>
-                ) : (
-                  <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-300/80 flex items-start gap-2 shadow-2xs">
-                    <span className="text-amber-800 text-xs shrink-0 mt-0.5">⚠️</span>
-                    <p className="text-[11px] font-['Marcellus'] text-amber-950 leading-relaxed">
-                      <strong>Importante:</strong> La foto o referencia adjunta debe coincidir con la complejidad seleccionada. Si el diseño enviado corresponde a un nivel superior, la diferencia se reajustará al confirmar tu agendamiento o el día de tu cita.
-                    </p>
-                  </div>
-                )}
+                <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-300/80 flex items-start gap-2 shadow-2xs">
+                  <span className="text-amber-800 text-xs shrink-0 mt-0.5">⚠️</span>
+                  <p className="text-[11px] font-['Marcellus'] text-amber-950 leading-relaxed">
+                    <strong>Importante:</strong> La foto o referencia adjunta debe coincidir con la complejidad seleccionada. Si el diseño enviado corresponde a un nivel superior, la diferencia se reajustará al confirmar tu agendamiento o el día de tu cita.
+                  </p>
+                </div>
 
                 {/* 4. Subir foto de referencia */}
               <div>
