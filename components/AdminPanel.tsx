@@ -496,6 +496,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     nailShapeId: string;
     companionName: string;
     companionPhone: string;
+    companionSystem: string;
+    companionLevel: DesignLevel;
     paymentOperationNumber: string;
     referencePhoto: string;
     date: string;
@@ -521,6 +523,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     nailShapeId: MANUAL_APPOINTMENT_SHAPES[0].id,
     companionName: '',
     companionPhone: '',
+    companionSystem: 'polygel',
+    companionLevel: 'moderado',
     paymentOperationNumber: '',
     referencePhoto: '',
     date: new Date().toISOString().split('T')[0],
@@ -893,10 +897,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
             <>
               <p>• <strong>Estructura:</strong> Promo 2x1 (2 personas · 1 reserva)</p>
               <p>• <strong>Persona 1 (Titular):</strong> {apt.clientName}</p>
-              <p>• <strong>Acompañante 2x1 · Nombre completo:</strong> {apt.promoCompanion.name || 'Sin nombre'}</p>
-              <p>• <strong>Acompañante 2x1 · Número:</strong> {apt.promoCompanion.phone || 'Sin teléfono'}</p>
+              <p>• <strong>Clienta 2 (2x1) · Nombre:</strong> {apt.promoCompanion.name || 'Sin nombre'}</p>
+              <p>• <strong>Clienta 2 (2x1) · WhatsApp:</strong> {apt.promoCompanion.phone || 'Sin WhatsApp'}</p>
               <p>
-                • <strong>Acompañante 2x1 · Elección:</strong>{' '}
+                • <strong>Clienta 2 (2x1) · Elección:</strong>{' '}
                 {SERVICE_SYSTEM_LABELS[apt.promoCompanion.system] || apt.promoCompanion.system}{' '}
                 · {apt.promoCompanion.level === 'sencillo' ? 'Sutil (S)' : apt.promoCompanion.level === 'complejo' ? 'Complejo (C)' : 'Moderado (M)'}
               </p>
@@ -1030,6 +1034,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       nailShapeId: MANUAL_APPOINTMENT_SHAPES[0].id,
       companionName: '',
       companionPhone: '',
+      companionSystem: 'polygel',
+      companionLevel: 'moderado',
       paymentOperationNumber: '',
       referencePhoto: '',
       date: new Date().toISOString().split('T')[0],
@@ -1079,6 +1085,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       nailShapeId: apt.customDetails?.shape || MANUAL_APPOINTMENT_SHAPES[0].id,
       companionName: apt.promoCompanion?.name || '',
       companionPhone: apt.promoCompanion?.phone || '',
+      companionSystem: apt.promoCompanion?.system || 'polygel',
+      companionLevel: apt.promoCompanion?.level || 'moderado',
       paymentOperationNumber: apt.paymentOperationNumber || '',
       referencePhoto: apt.customDetails?.referenceImage || '',
       date: apt.date,
@@ -1119,6 +1127,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       promoDesignTitle: isPromo ? selectedPromo?.title || '' : '',
       companionName: '',
       companionPhone: '',
+      companionSystem: 'polygel',
+      companionLevel: 'moderado',
     }));
   };
 
@@ -1193,9 +1203,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         ? {
             name: appointmentForm.companionName.trim(),
             phone: appointmentForm.companionPhone.trim() || undefined,
-            system: selectedPromo?.recommendedSystem || 'Sistema',
-            level: appointmentForm.designLevel,
-            price: selectedPromo?.price,
+            system:
+              appointmentForm.companionSystem ||
+              existingAppointment?.promoCompanion?.system ||
+              selectedPromo?.recommendedSystem ||
+              'Sistema',
+            level: appointmentForm.companionLevel || existingAppointment?.promoCompanion?.level || 'moderado',
+            price: selectedPromo?.price ?? existingAppointment?.promoCompanion?.price,
           }
         : undefined,
       serviceName: isPromo ? undefined : selectedService?.title || appointmentForm.serviceChoiceLabel,
@@ -6088,12 +6102,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                 <div className="p-4 rounded-2xl border border-[#D4AF37] bg-gradient-to-br from-[#FFFDF9] to-[#F5EBE1] space-y-3 shadow-2xs">
                   <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#8C6B1C] flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
-                    <span>Persona 2 · Acompañante (misma reserva)</span>
+                    <span>Clienta 2 (misma reserva 2x1)</span>
                   </span>
 
                   <div className="p-3.5 rounded-xl border border-[#DFD1BD] bg-white/80 space-y-1">
                     <label className="block font-['Cinzel'] font-bold text-[#5D3704]">
-                      Sistemas permitidos para la acompañante
+                      Sistemas permitidos para la Clienta 2
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {(() => {
@@ -6141,7 +6155,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
 
                   <div className="p-3.5 rounded-xl border border-[#DFD1BD] bg-white/80 space-y-1">
                     <label className="block font-['Cinzel'] font-bold text-[#5D3704]">
-                      Niveles de complejidad permitidos para la acompañante
+                      Niveles de complejidad permitidos para la Clienta 2
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       {[
@@ -6961,7 +6975,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                 <div className="p-3 rounded-xl bg-[#F5EBE1] border border-[#D5C6B1] grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold text-[#48372A] mb-1">
-                      Nombre de la Acompañante
+                      Nombre de la Clienta 2
                     </label>
                     <input
                       type="text"
@@ -6975,7 +6989,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                   </div>
                   <div>
                     <label className="block font-semibold text-[#48372A] mb-1">
-                      Teléfono WhatsApp de la Acompañante
+                      WhatsApp de la Clienta 2
                     </label>
                     <input
                       type="text"
@@ -6986,6 +7000,45 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                       }
                       className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono"
                     />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-[#48372A] mb-1">
+                      Sistema de la Clienta 2
+                    </label>
+                    <select
+                      value={appointmentForm.companionSystem}
+                      onChange={(e) =>
+                        setAppointmentForm((p) => ({ ...p, companionSystem: e.target.value }))
+                      }
+                      className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
+                    >
+                      {['polygel', 'softgel', 'builder_gel', 'acrilicas', 'esmaltado_gel', 'rubber'].map(
+                        (id) => (
+                          <option key={id} value={id}>
+                            {SERVICE_SYSTEM_LABELS[id] || id}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-[#48372A] mb-1">
+                      Nivel de la Clienta 2
+                    </label>
+                    <select
+                      value={appointmentForm.companionLevel}
+                      onChange={(e) =>
+                        setAppointmentForm((p) => ({
+                          ...p,
+                          companionLevel: e.target.value as DesignLevel,
+                        }))
+                      }
+                      className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
+                    >
+                      <option value="sencillo">Sutil</option>
+                      <option value="moderado">Moderado</option>
+                      <option value="complejo">Complejo</option>
+                    </select>
                   </div>
                 </div>
               )}

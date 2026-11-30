@@ -68,6 +68,40 @@ const getSystemNameFromId = (id?: string): string => {
   return SYSTEM_OPTIONS.find((sys) => sys.id === id)?.label || 'Polygel';
 };
 
+/** Sistemas que no usan forma ni largo de uña (ni simulador 3D). */
+const NO_GEOMETRY_SYSTEM_IDS = ['rubber', 'esmaltado_gel'];
+
+const getDefaultSystemId = (flags: PromoSystemFlags): string => {
+  return SYSTEM_OPTIONS.find((sys) => flags[sys.allowedKey] !== false)?.id || 'polygel';
+};
+
+/** Descripción correcta para cada sistema, sin caer nunca en Acrílicas. */
+const getSystemDescription = (
+  id: string | undefined,
+  systemSettings: {
+    systemDescSoftgel?: string;
+    systemDescBuilderGel?: string;
+    systemDescAcrilicas?: string;
+    systemDescEsmaltadoGel?: string;
+    systemDescPolygel?: string;
+  }
+): string => {
+  switch (id) {
+    case 'softgel':
+      return systemSettings.systemDescSoftgel || 'Tips 100% de gel flexible prensado y adheridos con base coat foto-curado en cabina UV.';
+    case 'builder_gel':
+      return systemSettings.systemDescBuilderGel || 'Nivelación y refuerzo con gel de construcción autonivelante.';
+    case 'acrilicas':
+      return systemSettings.systemDescAcrilicas || 'Extensión esculpida con acrílico de alta resistencia.';
+    case 'esmaltado_gel':
+      return systemSettings.systemDescEsmaltadoGel || 'Manicura combinada rusa profunda y esmaltado semipermanente de brillo efecto espejo.';
+    case 'rubber':
+      return 'Base rubber de alta flexibilidad que refuerza la uña natural con un acabado resistente, ligero y de aspecto natural.';
+    default:
+      return systemSettings.systemDescPolygel || 'Esculpido o nivelación con hibridación de gel de alta densidad.';
+  }
+};
+
 export const BookingModal: React.FC = () => {
   const {
     isBookingOpen,
@@ -120,7 +154,7 @@ export const BookingModal: React.FC = () => {
   const [clientInstagram, setClientInstagram] = useState<string>('');
   const [clientBirthDate, setClientBirthDate] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
-  // Promo 2x1: datos de la 2.ª persona (acompañante) en la misma reserva
+  // Promo 2x1: datos de la Clienta 2 en la misma reserva
   const [companionName, setCompanionName] = useState<string>('');
   const [companionPhone, setCompanionPhone] = useState<string>('');
   const [companionSystem, setCompanionSystem] = useState<string>('polygel');
@@ -198,26 +232,44 @@ export const BookingModal: React.FC = () => {
     return activePromo.allowedLevels || fallback;
   }, [activePromo]);
 
-  // Reiniciar acompañante al abrir una promo 2x1 con los sistemas/niveles permitidos configurados
+  // Reiniciar Clienta 2 al abrir una promo 2x1 con los sistemas/niveles permitidos configurados
   useEffect(() => {
     if (!isBookingOpen || !isTwoForOne || !activePromo) return;
     const sysFlags = effectiveCompanionAllowedSystems;
     const lvlFlags = activePromo.companionAllowedLevels || effectiveAllowedLevels;
     setCompanionName('');
     setCompanionPhone('');
-    setCompanionSystem(
-      sysFlags.polygel
-        ? 'polygel'
-        : sysFlags.softgel
-        ? 'softgel'
-        : sysFlags.builder
-        ? 'builder_gel'
-        : sysFlags.esmaltado_gel
-        ? 'esmaltado_gel'
-        : 'acrilicas'
-    );
+    setCompanionSystem(getDefaultSystemId(sysFlags));
     setCompanionLevel(lvlFlags.sencillo ? 'sencillo' : lvlFlags.moderado ? 'moderado' : 'complejo');
   }, [isBookingOpen, isTwoForOne, activePromo, effectiveCompanionAllowedSystems, effectiveAllowedLevels]);
+
+  // La Clienta 2 nunca se queda con un sistema o nivel no permitido por Admin.
+  useEffect(() => {
+    if (!isBookingOpen || !isTwoForOne || !activePromo) return;
+    const sysFlags = effectiveCompanionAllowedSystems;
+    const sysKeyMap: Record<string, keyof PromoSystemFlags> = {
+      polygel: 'polygel',
+      softgel: 'softgel',
+      builder_gel: 'builder',
+      acrilicas: 'acrilicas',
+      esmaltado_gel: 'esmaltado_gel',
+      rubber: 'rubber',
+    };
+    if (!sysFlags[sysKeyMap[companionSystem] || 'polygel']) {
+      setCompanionSystem(getDefaultSystemId(sysFlags));
+    }
+    const lvlFlags = activePromo.companionAllowedLevels || effectiveAllowedLevels;
+    if (!lvlFlags[companionLevel]) {
+      setCompanionLevel(
+        lvlFlags.sencillo ? 'sencillo' : lvlFlags.moderado ? 'moderado' : 'complejo'
+      );
+    }
+  }, [isBookingOpen, isTwoForOne, activePromo, companionSystem, companionLevel, effectiveCompanionAllowedSystems, effectiveAllowedLevels]);
+
+  const hideNailGeometry =
+    NO_GEOMETRY_SYSTEM_IDS.includes(customConfig.system) ||
+    (isTwoForOne && NO_GEOMETRY_SYSTEM_IDS.includes(companionSystem)) ||
+    !!selectedService?.title?.toLowerCase().includes('esmaltado');
 
   const selectedLength = NAIL_LENGTHS.find((l) => l.id === customConfig.lengthId) || NAIL_LENGTHS[0];
   const selectedShape = NAIL_SHAPES.find((s) => s.id === customConfig.shape) || NAIL_SHAPES[0];
@@ -232,16 +284,7 @@ export const BookingModal: React.FC = () => {
         let targetSystem = prev.system;
         let targetLevel = prev.level;
         if (bookingServiceType === 'promotion' && activePromo) {
-          const allowedObj = effectiveAllowedSystems;
-          targetSystem = allowedObj.polygel
-            ? 'polygel'
-            : allowedObj.softgel
-            ? 'softgel'
-            : allowedObj.builder
-            ? 'builder_gel'
-            : allowedObj.esmaltado_gel
-            ? 'esmaltado_gel'
-            : 'acrilicas';
+          targetSystem = getDefaultSystemId(effectiveAllowedSystems);
           const allowedLevels = effectiveAllowedLevels;
           targetLevel = allowedLevels.sencillo ? 'sencillo' : allowedLevels.moderado ? 'moderado' : 'complejo';
         }
@@ -286,19 +329,11 @@ export const BookingModal: React.FC = () => {
         builder_gel: 'builder',
         acrilicas: 'acrilicas',
         esmaltado_gel: 'esmaltado_gel',
+        rubber: 'rubber',
       };
       const allowedKey = keyMap[currentSys] || 'polygel';
       if (!allowedObj[allowedKey]) {
-        const firstAvailable = allowedObj.polygel
-          ? 'polygel'
-          : allowedObj.softgel
-          ? 'softgel'
-          : allowedObj.builder
-          ? 'builder_gel'
-          : allowedObj.esmaltado_gel
-          ? 'esmaltado_gel'
-          : 'acrilicas';
-        setCustomConfig((prev) => ({ ...prev, system: firstAvailable }));
+        setCustomConfig((prev) => ({ ...prev, system: getDefaultSystemId(allowedObj) }));
       }
     }
   }, [activePromo, bookingServiceType, customConfig.system, setCustomConfig, effectiveAllowedSystems]);
@@ -1079,11 +1114,11 @@ export const BookingModal: React.FC = () => {
           {step === 1 && bookingServiceType !== 'removal' && (
             <div className="space-y-6 animate-fadeIn">
               {/* Sistema Seleccionado (Selector Interactivo de Sistemas en Promoción o Fijo en Custom) */}
-              {bookingServiceType === 'promotion' ? (
+              {bookingServiceType === 'promotion' && !isTwoForOne ? (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">
-                      {isTwoForOne ? 'SELECCIONA EL SISTEMA DE LA PERSONA 1 (TITULAR):' : 'SELECCIONA EL SISTEMA DE TU PROMOCIÓN:'}
+                      SELECCIONA EL SISTEMA DE TU PROMOCIÓN:
                     </label>
                     <span className="text-xs font-mono font-bold text-[#5D3704] bg-[#F5EBE1] px-3 py-1 rounded-full border border-[#D5C6B1] shadow-2xs">
                       S/. {activePromo ? activePromo.price : 60}.00
@@ -1159,7 +1194,7 @@ export const BookingModal: React.FC = () => {
                     </p>
                   </div>
                 </div>
-              ) : (
+              ) : bookingServiceType !== 'promotion' ? (
                 (() => {
                   const srv = selectedService;
                   return (
@@ -1184,10 +1219,10 @@ export const BookingModal: React.FC = () => {
                     </div>
                   );
                 })()
-              )}
+              ) : null}
 
               {/* 1. Complejidad del Diseño (Niveles dinámicos configurados por el admin en la promoción) */}
-              {bookingServiceType === 'promotion' ? (
+              {bookingServiceType === 'promotion' && !isTwoForOne ? (
                 <div className="space-y-2">
                   <div className="p-2.5 rounded-xl bg-amber-50/90 border border-amber-300/80 text-amber-950 text-[11px] font-['Marcellus'] flex items-center gap-2 shadow-2xs">
                     <BeeCoinIcon className="w-4 h-4 shrink-0" />
@@ -1271,7 +1306,7 @@ export const BookingModal: React.FC = () => {
                     );
                   })()}
                 </div>
-              ) : (
+              ) : bookingServiceType !== 'promotion' ? (
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]">
@@ -1331,162 +1366,176 @@ export const BookingModal: React.FC = () => {
                     ))}
                   </div>
                 </div>
-              )}
+              ) : null}
 
-              {/* PROMO 2x1: CONFIGURACIÓN DE LA 2.ª PERSONA EN LA MISMA RESERVA */}
+              {/* PROMO 2x1: SELECCIÓN COMPACTA PARA CLIENTA 1 Y CLIENTA 2 */}
               {isTwoForOne && (
-                <div className="p-4 rounded-2xl border border-[#D4AF37] bg-gradient-to-br from-[#FFFDF9] to-[#F5EBE1] space-y-3 shadow-2xs">
-                  <div className="flex items-center justify-between gap-2 border-b border-[#5D3704]/15 pb-2">
-                    <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-widest text-[#8C6B1C] flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
-                      Persona 2 · Acompañante (2x1)
-                    </span>
-                    <span className="text-[10px] font-mono font-bold text-[#5D3704] bg-white px-2.5 py-1 rounded-full border border-[#D4AF37]">
-                      Precio 2x1: S/. {activePromo?.price ?? 60}.00
-                    </span>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl border border-[#DFD1BD] bg-white/85 space-y-2">
-                    <label className="block font-['Cinzel'] font-bold text-[#5D3704]">
-                      Nombre completo de la acompañante *
-                    </label>
-                    <input
-                      type="text"
-                      value={companionName}
-                      onChange={(e) => setCompanionName(e.target.value)}
-                      placeholder="Nombre completo de la Persona 2"
-                      className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-['Marcellus'] text-[#5D3704]"
-                    />
-                    <label className="block font-['Cinzel'] font-bold text-[#5D3704]">
-                      Número de teléfono de la acompañante *
-                    </label>
-                    <input
-                      type="tel"
-                      value={companionPhone}
-                      onChange={(e) => setCompanionPhone(e.target.value)}
-                      placeholder="Teléfono de la Persona 2"
-                      className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-['Marcellus'] text-[#5D3704]"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="p-3.5 rounded-xl border border-[#DFD1BD] bg-white/85 space-y-2">
-                      <label className="block font-['Cinzel'] font-bold text-[#5D3704]">
-                        Sistema permitido (Persona 2)
-                      </label>
-                      <div className="grid grid-cols-2 gap-2">
-                        {(() => {
-                          const flags = effectiveCompanionAllowedSystems;
-                          const sortedSystems = [...SYSTEM_OPTIONS].sort((a, b) => {
-                            const ea = flags[a.allowedKey] !== false;
-                            const eb = flags[b.allowedKey] !== false;
-                            return ea === eb ? 0 : ea ? -1 : 1;
-                          });
-                          return sortedSystems.map((sys) => {
-                            const isAllowed = flags[sys.allowedKey] !== false;
-                            if (!isAllowed) {
-                              return (
-                                <div key={sys.id} className="py-2 px-1.5 rounded-xl border border-gray-200 bg-gray-100/80 text-gray-400 text-center text-[10px] font-['Cinzel'] font-bold uppercase line-through opacity-50 select-none">
-                                  {sys.name}
-                                </div>
-                              );
-                            }
-                            return (
-                              <button
-                                key={sys.id}
-                                type="button"
-                                onClick={() => setCompanionSystem(sys.id)}
-                                className={`py-2 px-1.5 rounded-xl border text-center text-[10px] font-['Cinzel'] font-bold uppercase transition-all cursor-pointer ${
-                                  companionSystem === sys.id
-                                    ? 'border-[#5D3704] bg-[#F5EBE1] ring-2 ring-[#5D3704]/40 text-[#5D3704]'
-                                    : 'border-[#5D3704]/20 bg-white/80 text-[#5D3704] hover:bg-[#F5EBE1]/60'
-                                }`}
-                              >
-                                {sys.name}
-                              </button>
-                            );
-                          });
-                        })()}
+                (() => {
+                  type ClientChoice = {
+                    key: 'c1' | 'c2';
+                    title: string;
+                    system: string;
+                    level: DesignLevel;
+                    flags: PromoSystemFlags;
+                    levelFlags: PromoLevelFlags;
+                    onSystem: (id: string) => void;
+                    onLevel: (level: DesignLevel) => void;
+                  };
+                  const clients: ClientChoice[] = [
+                    {
+                      key: 'c1',
+                      title: 'Clienta 1',
+                      system: customConfig.system,
+                      level: customConfig.level,
+                      flags: effectiveAllowedSystems,
+                      levelFlags: effectiveAllowedLevels,
+                      onSystem: (id) => setCustomConfig((prev) => ({ ...prev, system: id })),
+                      onLevel: (level) => setCustomConfig((prev) => ({ ...prev, level })),
+                    },
+                    {
+                      key: 'c2',
+                      title: 'Clienta 2',
+                      system: companionSystem,
+                      level: companionLevel,
+                      flags: effectiveCompanionAllowedSystems,
+                      levelFlags: activePromo?.companionAllowedLevels || effectiveAllowedLevels,
+                      onSystem: (id) => setCompanionSystem(id),
+                      onLevel: (level) => setCompanionLevel(level),
+                    },
+                  ];
+                  const levelChoices = [
+                    { id: 'sencillo' as DesignLevel, label: 'Sutil (S)' },
+                    { id: 'moderado' as DesignLevel, label: 'Moderado (M)' },
+                    { id: 'complejo' as DesignLevel, label: 'Complejo (C)' },
+                  ];
+                  return (
+                    <section className="space-y-3">
+                      <div className="flex items-baseline justify-between gap-3 border-b border-[#C5A059]/45 pb-2">
+                        <span className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-[0.18em] text-[#5D3704]">
+                          Personaliza tu Set · 2x1
+                        </span>
+                        <span className="text-[10px] font-mono font-bold text-[#8C6B1C] shrink-0">
+                          S/. {(activePromo?.price ?? 60).toFixed(2)} por ambas
+                        </span>
                       </div>
-                    </div>
 
-                    <div className="p-3.5 rounded-xl border border-[#DFD1BD] bg-white/85 space-y-2">
-                      <label className="block font-['Cinzel'] font-bold text-[#5D3704]">
-                        Nivel de complejidad permitido (Persona 2)
-                      </label>
-                      <div className="grid grid-cols-1 gap-2">
-                        {([
-                          { id: 'sencillo' as DesignLevel, label: 'Sutil (S)' },
-                          { id: 'moderado' as DesignLevel, label: 'Moderado (M)' },
-                          { id: 'complejo' as DesignLevel, label: 'Complejo (C)' },
-                        ]).map((lvl) => {
-                          const flags = activePromo?.companionAllowedLevels || effectiveAllowedLevels;
-                          const isAllowed = flags[lvl.id] !== false;
-                          if (!isAllowed) {
-                            return (
-                              <div key={lvl.id} className="py-2 px-2 rounded-xl border border-gray-200 bg-gray-100/80 text-gray-400 text-center text-[10px] font-['Cinzel'] font-bold uppercase line-through opacity-50 select-none">
-                                {lvl.label}
-                              </div>
-                            );
-                          }
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {clients.map((client) => {
+                          const systems = SYSTEM_OPTIONS.filter(
+                            (sys) => client.flags[sys.allowedKey] !== false
+                          );
+                          const levels = levelChoices.filter(
+                            (lvl) => client.levelFlags[lvl.id] !== false
+                          );
                           return (
-                            <button
-                              key={lvl.id}
-                              type="button"
-                              onClick={() => setCompanionLevel(lvl.id)}
-                              className={`py-2 px-2 rounded-xl border text-center text-[10px] font-['Cinzel'] font-bold uppercase transition-all cursor-pointer ${
-                                companionLevel === lvl.id
-                                  ? 'border-[#5D3704] bg-[#F5EBE1] ring-2 ring-[#5D3704]/40 text-[#5D3704]'
-                                  : 'border-[#5D3704]/20 bg-white/80 text-[#5D3704] hover:bg-[#F5EBE1]/60'
-                              }`}
+                            <div
+                              key={client.key}
+                              className="rounded-2xl border border-[#E4D7C5] bg-[#FFFDF9]/80 p-3 space-y-2.5"
                             >
-                              {lvl.label}
-                            </button>
+                              <div className="flex items-center justify-between">
+                                <span className="font-['Cinzel'] font-bold text-xs text-[#5D3704]">
+                                  {client.title}
+                                </span>
+                                <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C]">
+                                  Incluida en el 2x1
+                                </span>
+                              </div>
+
+                              <div>
+                                <span className="block text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#8C6B1C] mb-1.5">
+                                  Sistema
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {systems.map((sys) => {
+                                    const active = client.system === sys.id;
+                                    return (
+                                      <button
+                                        key={sys.id}
+                                        type="button"
+                                        onClick={() => client.onSystem(sys.id)}
+                                        className={`px-2.5 py-1.5 rounded-full border text-[10px] font-['Cinzel'] font-bold uppercase transition-colors cursor-pointer ${
+                                          active
+                                            ? 'border-[#C5A059] bg-[#F2E5D5] text-[#5D3704] ring-1 ring-[#D4AF37]/35'
+                                            : 'border-[#E4D7C5] bg-white/70 text-[#5D3704]/70 hover:border-[#C5A059]'
+                                        }`}
+                                      >
+                                        {sys.name}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                <p className="mt-1.5 text-[10px] font-['Marcellus'] leading-relaxed text-[#5D3704]/75">
+                                  <span className="font-['Cinzel'] font-bold">
+                                    Detalles de {getSystemNameFromId(client.system)}:
+                                  </span>{' '}
+                                  {getSystemDescription(client.system, settings)}
+                                </p>
+                              </div>
+
+                              <div>
+                                <span className="block text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#8C6B1C] mb-1.5">
+                                  Nivel de complejidad
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {levels.map((lvl) => {
+                                    const active = client.level === lvl.id;
+                                    return (
+                                      <button
+                                        key={lvl.id}
+                                        type="button"
+                                        onClick={() => client.onLevel(lvl.id)}
+                                        className={`px-2.5 py-1.5 rounded-full border text-[10px] font-['Cinzel'] font-bold uppercase transition-colors cursor-pointer ${
+                                          active
+                                            ? 'border-[#C5A059] bg-[#F2E5D5] text-[#5D3704] ring-1 ring-[#D4AF37]/35'
+                                            : 'border-[#E4D7C5] bg-white/70 text-[#5D3704]/70 hover:border-[#C5A059]'
+                                        }`}
+                                      >
+                                        {lvl.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
                           );
                         })}
                       </div>
-                    </div>
-                  </div>
 
-                  {activePromo?.companionOptions && (
-                    <p className="text-[10px] font-['Marcellus'] text-[#7A6655] leading-relaxed">
-                      {activePromo.companionOptions}
-                    </p>
-                  )}
-                </div>
+                      {activePromo?.companionOptions && (
+                        <p className="text-[10px] font-['Marcellus'] text-[#5D3704]/70 leading-relaxed">
+                          {activePromo.companionOptions}
+                        </p>
+                      )}
+                    </section>
+                  );
+                })()
               )}
 
-              {/* RESUMEN DE LA RESERVA PROMOCIONAL 2x1 (ambas personas) */}
+              {/* RESUMEN COMPACTO 2x1: solo la elección de servicios, sin datos personales */}
               {isTwoForOne && (
-                <div className="p-4 rounded-2xl bg-white/85 border border-[#D4AF37]/60 space-y-2">
-                  <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-widest text-[#8C6B1C] block">
-                    Resumen de tu reserva
+                <div className="rounded-xl border-t border-[#D4AF37]/50 pt-2 space-y-1">
+                  <span className="text-[9px] font-['Cinzel'] font-bold uppercase tracking-widest text-[#8C6B1C] block">
+                    Resumen de tu set
                   </span>
-                  <div className="flex items-start justify-between gap-2 border-b border-[#EFE5D7] pb-2">
-                    <div className="text-[11px] font-['Marcellus'] text-[#5D3704]/90 leading-relaxed">
-                      <strong className="font-['Cinzel']">Persona 1 (Titular):</strong> {clientName.trim() || `${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || 'Titular'}
-                      <br />
-                      {getSystemNameFromId(customConfig.system)} · {customConfig.level === 'sencillo' ? 'Sutil (S)' : customConfig.level === 'complejo' ? 'Complejo (C)' : 'Moderado (M)'}
-                    </div>
-                    <span className="text-[10px] font-mono font-bold text-[#8C6B1C] shrink-0">Incluida</span>
-                  </div>
-                  <div className="flex items-start justify-between gap-2 border-b border-[#EFE5D7] pb-2">
-                    <div className="text-[11px] font-['Marcellus'] text-[#5D3704]/90 leading-relaxed">
-                      <strong className="font-['Cinzel']">Persona 2 (Acompañante):</strong> {companionName.trim() || 'Sin nombre'}
-                      <br />
-                      {getSystemNameFromId(companionSystem)} · {companionLevel === 'sencillo' ? 'Sutil (S)' : companionLevel === 'complejo' ? 'Complejo (C)' : 'Moderado (M)'}
-                    </div>
-                    <span className="text-[10px] font-mono font-bold text-[#8C6B1C] shrink-0">Incluida</span>
-                  </div>
-                  <div className="flex justify-between text-[11px] font-['Marcellus'] text-[#5D3704]">
-                    <span>Precio promocional 2x1 (ambas personas):</span>
+                  <p className="text-[11px] font-['Marcellus'] text-[#5D3704]/90">
+                    <strong className="font-['Cinzel']">Clienta 1:</strong>{' '}
+                    {getSystemNameFromId(customConfig.system)} ·{' '}
+                    {customConfig.level === 'sencillo' ? 'Sutil (S)' : customConfig.level === 'complejo' ? 'Complejo (C)' : 'Moderado (M)'}
+                  </p>
+                  <p className="text-[11px] font-['Marcellus'] text-[#5D3704]/90">
+                    <strong className="font-['Cinzel']">Clienta 2:</strong>{' '}
+                    {getSystemNameFromId(companionSystem)} ·{' '}
+                    {companionLevel === 'sencillo' ? 'Sutil (S)' : companionLevel === 'complejo' ? 'Complejo (C)' : 'Moderado (M)'}
+                  </p>
+                  <p className="text-[11px] font-['Marcellus'] text-[#5D3704] flex justify-between">
+                    <span>Precio 2x1 (ambas):</span>
                     <span className="font-mono font-bold">S/. {(activePromo?.price ?? 60).toFixed(2)}</span>
-                  </div>
+                  </p>
                 </div>
               )}
 
               {/* 2. Forma de la Uña + Visor 3D directamente debajo (Omitido en Esmaltado Permanente) */}
-              {customConfig.system !== 'esmaltado_gel' && !selectedService?.title?.toLowerCase().includes('esmaltado') && (
+              {!hideNailGeometry && (
                 <div>
                   <label className="block text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-2">
                     Forma de la Uña
@@ -1543,7 +1592,7 @@ export const BookingModal: React.FC = () => {
               )}
 
               {/* 3. Selector de Largo con fondo translúcido marroncito suave */}
-              {customConfig.system !== 'esmaltado_gel' && !selectedService?.title?.toLowerCase().includes('esmaltado') && (
+              {!hideNailGeometry && (
                 <div>
                   <label className="block text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-2">
                     Largo de la Uña
@@ -1579,15 +1628,26 @@ export const BookingModal: React.FC = () => {
                 </div>
               )}
 
-              {/* Nota de advertencia de complejidad: justo arriba de la sección de fotos */}
-              <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-300/80 flex items-start gap-2 shadow-2xs">
-                <span className="text-amber-800 text-xs shrink-0 mt-0.5">⚠️</span>
-                <p className="text-[11px] font-['Marcellus'] text-amber-950 leading-relaxed">
-                  <strong>Importante:</strong> La foto o referencia adjunta debe coincidir con la complejidad seleccionada. Si el diseño enviado corresponde a un nivel superior, la diferencia se reajustará al confirmar tu agendamiento o el día de tu cita.
-                </p>
-              </div>
+              {/* Bloque único y compacto: fotos, detalles y complementos */}
+              <div className="space-y-3 border-t border-[#D4AF37]/40 pt-3">
+                {isTwoForOne ? (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-['Marcellus'] text-[#5D3704]/70">
+                    <span className="flex items-center gap-1 text-[#8C6B1C]">
+                      <BeeCoinIcon className="w-3.5 h-3.5" />
+                      Las promociones no acumulan BeeCoins ni beneficios VIP.
+                    </span>
+                    <span>La referencia debe coincidir con el nivel elegido.</span>
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-300/80 flex items-start gap-2 shadow-2xs">
+                    <span className="text-amber-800 text-xs shrink-0 mt-0.5">⚠️</span>
+                    <p className="text-[11px] font-['Marcellus'] text-amber-950 leading-relaxed">
+                      <strong>Importante:</strong> La foto o referencia adjunta debe coincidir con la complejidad seleccionada. Si el diseño enviado corresponde a un nivel superior, la diferencia se reajustará al confirmar tu agendamiento o el día de tu cita.
+                    </p>
+                  </div>
+                )}
 
-              {/* 4. Subir foto de referencia */}
+                {/* 4. Subir foto de referencia */}
               <div>
                 <label className="block text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-1">
                   ADJUNTAR FOTOS DE REFERENCIA
@@ -1716,6 +1776,7 @@ export const BookingModal: React.FC = () => {
                     </div>
                   </div>
                 )}
+              </div>
               </div>
             </div>
           )}
@@ -1985,6 +2046,45 @@ export const BookingModal: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {isTwoForOne && (
+                <div className="pt-3 border-t border-[#C5A059]/45 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-[0.16em] text-[#5D3704]">
+                      Clienta 2 (2x1)
+                    </span>
+                    <span className="text-[9px] font-['Marcellus'] text-[#5D3704]/65">
+                      Solo nombre y WhatsApp
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-['Cinzel'] font-bold text-[#5D3704] mb-1">
+                        Nombre de la Clienta 2 *
+                      </label>
+                      <input
+                        type="text"
+                        value={companionName}
+                        onChange={(e) => setCompanionName(e.target.value)}
+                        placeholder="Ej: Camila Rojas"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#5D3704]/30 bg-white/80 text-xs font-['Marcellus'] text-[#5D3704] focus:outline-none focus:ring-2 focus:ring-[#5D3704]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-['Cinzel'] font-bold text-[#5D3704] mb-1">
+                        WhatsApp de la Clienta 2 *
+                      </label>
+                      <input
+                        type="tel"
+                        value={companionPhone}
+                        onChange={(e) => setCompanionPhone(e.target.value)}
+                        placeholder="Ej: 987 654 321"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#5D3704]/30 bg-white/80 text-xs font-['Marcellus'] text-[#5D3704] focus:outline-none focus:ring-2 focus:ring-[#5D3704]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -2197,7 +2297,7 @@ export const BookingModal: React.FC = () => {
                 </div>
                 {confirmedApt?.promoType === '2x1' && confirmedApt?.promoCompanion && (
                   <div className="flex justify-between gap-3 border-b border-[#EFE5D7] pb-1.5">
-                    <span className="font-['Cinzel'] font-bold text-[#5D3704]">PERSONA 2 (2x1):</span>
+                    <span className="font-['Cinzel'] font-bold text-[#5D3704]">CLIENTA 2 (2x1):</span>
                     <span className="font-bold text-right">
                       {confirmedApt.promoCompanion.name} · {getSystemNameFromId(confirmedApt.promoCompanion.system)} ·{' '}
                       {confirmedApt.promoCompanion.level === 'sencillo' ? 'Sutil (S)' : confirmedApt.promoCompanion.level === 'complejo' ? 'Complejo (C)' : 'Moderado (M)'}
@@ -2323,14 +2423,6 @@ export const BookingModal: React.FC = () => {
                 type="button"
                 onClick={() => {
                   if (step === 1) {
-                    if (isTwoForOne && !companionName.trim()) {
-                      alert('Por favor ingresa el nombre completo de la acompañante para continuar con la promo 2x1.');
-                      return;
-                    }
-                    if (isTwoForOne && !companionPhone.trim()) {
-                      alert('Por favor ingresa el número de teléfono de la acompañante para continuar con la promo 2x1.');
-                      return;
-                    }
                     setStep(2);
                   } else if (step === 2) {
                     // Check if current selectedSlot is occupied by another booking
@@ -2394,6 +2486,14 @@ export const BookingModal: React.FC = () => {
                   } else if (step === 3) {
                     if (!clientName.trim() || !clientPhone.trim()) {
                       alert('Por favor completa tu nombre y número de WhatsApp para continuar.');
+                      return;
+                    }
+                    if (isTwoForOne && !companionName.trim()) {
+                      alert('Por favor ingresa el nombre de la Clienta 2 para continuar con la promo 2x1.');
+                      return;
+                    }
+                    if (isTwoForOne && !companionPhone.trim()) {
+                      alert('Por favor ingresa el WhatsApp de la Clienta 2 para continuar con la promo 2x1.');
                       return;
                     }
                     setStep(4);
