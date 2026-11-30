@@ -17,6 +17,7 @@ import {
   Copy,
   Check,
   AlertCircle,
+  AlertTriangle,
   QrCode,
   ArrowRight,
   ChevronLeft,
@@ -46,11 +47,12 @@ const REGULAR_TIME_SLOTS = [
   '12:00 PM',
   '02:30 PM',
   '05:00 PM',
+  '07:30 PM',
 ];
 
 const SPECIAL_TIME_SLOTS = [
   '07:00 AM',
-  '07:30 PM',
+  '10:00 PM',
 ];
 
 const SYSTEM_OPTIONS = [
@@ -354,8 +356,20 @@ export const BookingModal: React.FC = () => {
     return calculateBirthdayDiscount(currentUser.roulettePrize, totalPrice);
   }, [applyBirthdayDiscount, currentUser?.roulettePrize, totalPrice]);
 
+  // Descuento porcentual permanente asignado a la clienta en su ficha admin.
+  // Solo se aplica si hay sesión iniciada; se calcula sobre el total bruto.
+  const clientDiscountPercent = Math.min(
+    100,
+    Math.max(0, Number(currentUser?.discountPercent) || 0)
+  );
+  const clientDiscountAmount =
+    Math.round(totalPrice * clientDiscountPercent) / 100;
+
   // Regla del 50% de adelanto obligatorio para Servicios y Sistemas (Nuestros Servicios & Promociones)
-  const finalPrice = Math.max(0, totalPrice - birthdayDiscount.discountAmount);
+  const finalPrice = Math.max(
+    0,
+    totalPrice - birthdayDiscount.discountAmount - clientDiscountAmount
+  );
   const depositRequired = Math.round((finalPrice * 0.5) * 100) / 100;
   const remainingBalance = Math.max(0, finalPrice - depositRequired);
 
@@ -587,7 +601,7 @@ export const BookingModal: React.FC = () => {
         homeAddress: locationType === 'home' ? homeAddress.trim() : undefined,
         homeReference: locationType === 'home' ? homeReference.trim() : undefined,
         status: 'pending_deposit',
-        totalPrice,
+        totalPrice: finalPrice,
         depositRequired,
         depositPaid: false,
         paymentMethod,
@@ -614,7 +628,7 @@ export const BookingModal: React.FC = () => {
         locationType,
         homeAddress: locationType === 'home' ? homeAddress.trim() : undefined,
         status: 'pending_deposit',
-        totalPrice,
+        totalPrice: finalPrice,
         depositRequired,
         depositPaid: false,
         paymentMethod,
@@ -653,7 +667,7 @@ export const BookingModal: React.FC = () => {
         homeAddress: locationType === 'home' ? homeAddress.trim() : undefined,
         homeReference: locationType === 'home' ? homeReference.trim() : undefined,
         status: 'pending_deposit',
-        totalPrice,
+        totalPrice: finalPrice,
         depositRequired,
         depositPaid: false,
         paymentMethod,
@@ -699,7 +713,7 @@ export const BookingModal: React.FC = () => {
     const isDisabled = isSettingDisabled || isOccupied;
     const isSelected = selectedSlot === slot && !isDisabled;
 
-    let badgeText = isSpecial ? 'Horario Especial (+ S/. 20.00)' : 'Regular';
+    let badgeText = isSpecial ? 'HORARIO ESPECIAL (+ S/. 20.00)' : 'REGULAR';
     let containerStyle = 'border-[#5D3704]/20 bg-white/70 text-[#5D3704] hover:bg-[#F5EBE1] cursor-pointer';
 
     if (isSettingDisabled) {
@@ -723,11 +737,11 @@ export const BookingModal: React.FC = () => {
         type="button"
         disabled={isDisabled}
         onClick={() => !isDisabled && setSelectedSlot(slot)}
-        className={`p-3 rounded-xl border text-center transition-all backdrop-blur-xs relative flex flex-col items-center justify-center ${containerStyle}`}
+        className={`${isSpecial ? 'p-3' : 'w-full h-full py-3 px-1.5 sm:px-2'} rounded-xl border text-center transition-all backdrop-blur-xs relative flex flex-col items-center justify-center ${containerStyle}`}
       >
-        <span className="block font-mono text-xs font-bold">{slot}</span>
+        <span className="block w-full text-center font-mono text-xs font-bold">{slot}</span>
         <span
-          className={`text-[9px] sm:text-[9.5px] font-['Cinzel'] font-bold block mt-0.5 uppercase tracking-tight ${
+          className={`block w-full text-center text-[9px] sm:text-[9.5px] font-['Cinzel'] font-bold mt-0.5 uppercase tracking-tight ${
             isOccupied
               ? matchingApt?.status === 'confirmed' || matchingApt?.status === 'completed'
                 ? 'text-[#5D3704]'
@@ -1717,7 +1731,7 @@ export const BookingModal: React.FC = () => {
                 <label className="block text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-2.5">
                   Selecciona el Día de tu Cita
                 </label>
-                <div className="flex gap-2.5 overflow-x-auto pb-2 scrollbar-thin">
+                <div className="flex gap-2.5 overflow-x-auto px-1.5 pb-2 scrollbar-thin">
                   {availableDates.map((item) => {
                     const isDisabled = settings.disabledPresencialDates?.includes(item.iso);
                     return (
@@ -1730,7 +1744,7 @@ export const BookingModal: React.FC = () => {
                           isDisabled
                             ? 'opacity-40 cursor-not-allowed line-through bg-gray-200/80 border-gray-300 text-gray-500'
                             : selectedDate === item.iso
-                            ? 'border-[#5D3704] bg-[#5D3704]/20 ring-2 ring-[#5D3704] font-bold text-[#5D3704] shadow-xs cursor-pointer'
+                            ? 'border-2 border-[#5D3704] bg-[#5D3704]/20 font-bold text-[#5D3704] shadow-xs cursor-pointer'
                             : 'border-[#5D3704]/20 bg-[#F5EBE1]/50 text-[#5D3704] hover:bg-[#F5EBE1] cursor-pointer'
                         }`}
                       >
@@ -1752,25 +1766,30 @@ export const BookingModal: React.FC = () => {
               {/* Banner informativo de alta demanda si hay horarios reservados */}
               {appointments.some((a) => a.date === selectedDate && a.status !== 'cancelled' && a.id !== pendingAptId) && (
                 <div className="p-2.5 rounded-xl bg-[#FAF4EB] border border-[#C5A059]/40 text-[11px] font-['Marcellus'] text-[#5D3704] flex items-center gap-2 shadow-2xs">
-                  <Sparkles className="w-3.5 h-3.5 text-[#C89D3C] shrink-0" />
+                  <AlertTriangle className="w-3.5 h-3.5 text-[#C89D3C] shrink-0" />
                   <span>
-                    Los casilleros marcados como <strong>'Cita temporalmente reservada'</strong> o <strong>'Cita Reservada'</strong> están bloqueados para asegurar la exclusividad del servicio.
+                    Los turnos marcados como <strong>'Cita reservada'</strong> ya están asignados, y los de <strong>'Cita temporalmente reservada'</strong> están retenidos mientras otra clienta completa su reserva para evitar cruces de horario.
                   </span>
                 </div>
               )}
 
-              {/* Horarios Regulares de Atención (2 horas y media por cita) */}
+              {/* Horarios Regulares de Atención */}
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-[#5D3704]" />
-                    <span>Jornada Regular de Atención (2h 30m por cita)</span>
+                    <span>
+                      HORARIO REGULAR{' '}
+                      <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]/45">
+                        (ATENCIÓN EN EL ESTUDIO)
+                      </span>
+                    </span>
                   </label>
                   <span className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704]/70">
-                    9:30 AM a 5:00 PM
+                    9:30 AM A 7:30 PM
                   </span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-5 gap-2.5 sm:gap-3">
                   {REGULAR_TIME_SLOTS.map((slot) => renderTimeSlotButton(slot, false))}
                 </div>
               </div>
@@ -1780,7 +1799,12 @@ export const BookingModal: React.FC = () => {
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[#5D3704]" />
-                    <span>Horarios Especiales (+ S/. 20.00 recargo)</span>
+                    <span>
+                      HORARIO ESPECIAL{' '}
+                      <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]/45">
+                        (ATENCIÓN EN CASA)
+                      </span>
+                    </span>
                   </label>
                   <span className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704]/70">
                     Temprano / Nocturno
@@ -1814,7 +1838,7 @@ export const BookingModal: React.FC = () => {
           {step === 3 && (
             <div className="space-y-4 animate-fadeIn">
               {/* Loss Aversion BeeCoins Widget */}
-              <LossAversionWidget estimatedPrice={totalPrice} isPromo={bookingServiceType === 'promotion'} />
+              <LossAversionWidget estimatedPrice={finalPrice} isPromo={bookingServiceType === 'promotion'} />
 
               {/* Modalidad de Atención */}
               <div>
@@ -2091,6 +2115,12 @@ export const BookingModal: React.FC = () => {
                   )}
 
                   <div className="pt-2 border-t border-[#5D3704]/10 space-y-1 text-xs">
+                    {clientDiscountAmount > 0 && (
+                      <div className="flex justify-between text-[#8C6B1C]">
+                        <span>Descuento clienta {clientDiscountPercent}% aplicado:</span>
+                        <span className="font-mono font-bold">-S/. {clientDiscountAmount.toFixed(2)}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between">
                       <span className="font-['Marcellus']">Total del servicio:</span>
                       <span className="font-mono font-bold">S/. {finalPrice.toFixed(2)}</span>
@@ -2180,8 +2210,14 @@ export const BookingModal: React.FC = () => {
                 </div>
                 <div className="flex justify-between">
                   <span>Total Estimado:</span>
-                  <span className="font-bold font-mono">S/. {(confirmedApt?.totalPrice ?? totalPrice ?? 0).toFixed(2)}</span>
+                  <span className="font-bold font-mono">S/. {(confirmedApt?.totalPrice ?? finalPrice ?? 0).toFixed(2)}</span>
                 </div>
+                {clientDiscountAmount > 0 && (
+                  <div className="flex justify-between text-[#8C6B1C]">
+                    <span>Descuento clienta {clientDiscountPercent}% aplicado:</span>
+                    <span className="font-bold font-mono">-S/. {clientDiscountAmount.toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span>Adelanto del 50% por pagar:</span>
                   <span className="font-bold font-mono text-[#5D3704]">S/. {(confirmedApt?.depositRequired ?? depositRequired ?? 0).toFixed(2)}</span>
@@ -2189,7 +2225,7 @@ export const BookingModal: React.FC = () => {
                 <div className="flex justify-between text-emerald-800 pt-1 border-t border-[#EFE5D7]">
                   <span className="font-['Cinzel'] font-bold">Saldo el día de la cita:</span>
                   <span className="font-bold font-mono text-[#047857]">
-                    S/. {Math.max(0, (confirmedApt?.totalPrice ?? totalPrice ?? 0) - (confirmedApt?.depositRequired ?? depositRequired ?? 0)).toFixed(2)}
+                    S/. {Math.max(0, (confirmedApt?.totalPrice ?? finalPrice ?? 0) - (confirmedApt?.depositRequired ?? depositRequired ?? 0)).toFixed(2)}
                   </span>
                 </div>
               </div>
@@ -2253,11 +2289,23 @@ export const BookingModal: React.FC = () => {
                     <span className="text-[9px] font-['Cinzel'] font-bold text-[#5D3704]/80 uppercase tracking-wider block">
                       TOTAL ESTIMADO:
                     </span>
-                    {birthdayDiscount.discountAmount > 0 ? (
+                    {birthdayDiscount.discountAmount > 0 || clientDiscountAmount > 0 ? (
                       <div className="text-right">
-                        <span className="text-[10px] line-through text-gray-500 font-mono block">
-                          S/. {totalPrice.toFixed(2)}
-                        </span>
+                        <div className="flex items-center justify-end gap-1">
+                          {clientDiscountAmount > 0 && (
+                            <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C]">
+                              {clientDiscountPercent}% descuento:
+                            </span>
+                          )}
+                          <span className="text-[10px] line-through text-gray-500 font-mono">
+                            S/. {totalPrice.toFixed(2)}
+                          </span>
+                        </div>
+                        {birthdayDiscount.discountAmount > 0 && (
+                          <span className="text-[9px] font-['Marcellus'] text-[#A3485E] block">
+                            🎂 Cumpleaños: -S/. {birthdayDiscount.discountAmount.toFixed(2)}
+                          </span>
+                        )}
                         <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
                           S/. {finalPrice.toFixed(2)}
                         </span>
@@ -2320,7 +2368,7 @@ export const BookingModal: React.FC = () => {
                         homeAddress: locationType === 'home' ? homeAddress.trim() : undefined,
                         homeReference: locationType === 'home' ? homeReference.trim() : undefined,
                         status: 'pending_deposit',
-                        totalPrice,
+                        totalPrice: finalPrice,
                         depositRequired,
                         depositPaid: false,
                         paymentMethod,
@@ -2335,7 +2383,7 @@ export const BookingModal: React.FC = () => {
                         timeSlot: selectedSlot,
                         isSpecialSchedule,
                         specialScheduleFee,
-                        totalPrice,
+                        totalPrice: finalPrice,
                         depositRequired,
                         additionals: selectedAdditionals,
                         notes: notes.trim() || undefined,

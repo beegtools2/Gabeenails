@@ -55,6 +55,9 @@ export const StoreModal: React.FC<StoreModalProps> = ({ isOpen, onClose }) => {
   // Variante seleccionada por producto (para mostrar botones y añadir al carrito)
   const [selectedVariantByProduct, setSelectedVariantByProduct] = useState<Record<string, string>>({});
 
+  // Despliegue visual de variantes por producto (solo presentación en la tarjeta)
+  const [expandedVariantsByProduct, setExpandedVariantsByProduct] = useState<Record<string, boolean>>({});
+
   // Panel flotante de resumen de compra (dentro de la tienda)
   const [showCartSummary, setShowCartSummary] = useState(false);
 
@@ -519,28 +522,97 @@ const handleCheckout = (e: React.FormEvent) => {
               ) : (
                 <div className="grid grid-cols-1 gap-3 overflow-y-auto max-h-[calc(85vh-160px)] pr-1 custom-scrollbar pb-28">
                   {filteredProducts.map((prod) => {
-                    const hasVariants = (prod.variants || []).length > 0;
+                    const variants = prod.variants || [];
+                    const hasVariants = variants.length > 0;
                     const selectedVariantId = hasVariants ? selectedVariantByProduct[prod.id] : undefined;
-                    const selectedVariant = prod.variants?.find((v) => v.id === selectedVariantId) || undefined;
+                    const selectedVariant = variants.find((v) => v.id === selectedVariantId) || undefined;
+                    const isVariantsExpanded = !!expandedVariantsByProduct[prod.id];
                     const cartKeyForVariant = cartKey(prod.id, selectedVariantId);
                     const inCartCount = hasVariants ? (cart[cartKeyForVariant] || 0) : (cart[prod.id] || 0);
+
+                    const renderVariantPill = (v: InventoryVariant) => {
+                      const isSelected = selectedVariantId === v.id;
+                      const variantColor = v.color || '#D4AF37';
+                      const pillBase =
+                        "w-full h-[38px] px-2 rounded-full text-[11px] font-['Cinzel'] font-bold flex flex-col items-center justify-center text-center";
+                      if (!v.available) {
+                        return (
+                          <span
+                            key={v.id}
+                            className={`${pillBase} text-gray-400 bg-gray-50/80 border border-gray-200 opacity-70 cursor-not-allowed select-none leading-tight`}
+                            title="Agotado"
+                          >
+                            <span className="w-full truncate line-through">{v.name}</span>
+                            <span className="text-[9px] font-bold uppercase tracking-wider text-rose-500 mt-0.5">Agotado</span>
+                          </span>
+                        );
+                      }
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => setSelectedVariantByProduct((prev) => ({ ...prev, [prod.id]: v.id }))}
+                          className={`${pillBase} backdrop-blur-md transition-all cursor-pointer border ${
+                            isSelected
+                              ? 'text-white shadow-[0_0_12px_rgba(212,175,55,0.35)] scale-[1.02]'
+                              : 'text-[#5D3704]/85 hover:scale-[1.02]'
+                          }`}
+                          style={{
+                            borderColor: isSelected ? variantColor : `${variantColor}66`,
+                            backgroundColor: isSelected ? variantColor : `${variantColor}22`,
+                          }}
+                        >
+                          <span className="w-full truncate">{v.name}</span>
+                        </button>
+                      );
+                    };
                     return (
                       <div
                         key={prod.id}
                         className="p-3.5 rounded-2xl bg-white/90 border border-[#E7DDCE] shadow-2xs backdrop-blur-xs hover:border-[#D4AF37]/60 transition-all"
                       >
                         <div className="flex items-start gap-3.5">
-                          {/* Imagen a la izquierda */}
-                          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-[#F0E6D8] border border-[#DDD1BF] shrink-0">
-                            <img
-                              src={normalizeInventoryImage(prod.image, prod.name)}
-                              alt={prod.name}
-                              onError={(e) => {
-                                e.currentTarget.onerror = null;
-                                e.currentTarget.src = INVENTORY_FALLBACK_IMAGE;
-                              }}
-                              className="w-full h-full object-cover"
-                            />
+                          {/* Imagen a la izquierda con control de opciones justo debajo */}
+                          <div className="flex flex-col items-center gap-1.5 shrink-0">
+                            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-[#F0E6D8] border border-[#DDD1BF]">
+                              <img
+                                src={normalizeInventoryImage(prod.image, prod.name)}
+                                alt={prod.name}
+                                onError={(e) => {
+                                  e.currentTarget.onerror = null;
+                                  e.currentTarget.src = INVENTORY_FALLBACK_IMAGE;
+                                }}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            {hasVariants && (
+                              <div className="flex flex-col items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedVariantsByProduct((prev) => ({
+                                      ...prev,
+                                      [prod.id]: !prev[prod.id],
+                                    }))
+                                  }
+                                  className="py-1 px-2 rounded-full text-[9px] sm:text-[10px] font-['Cinzel'] font-bold text-[#5D3704] bg-[#FAF7F2] border border-[#D4AF37]/60 hover:bg-[#F5EBE1] transition-all cursor-pointer shadow-2xs whitespace-nowrap"
+                                >
+                                  {isVariantsExpanded ? 'Ocultar opciones' : 'Elegir opción'}
+                                </button>
+                                {!isVariantsExpanded && selectedVariant && (
+                                  <span
+                                    className="max-w-[110px] flex items-center gap-1 text-[9px] font-['Marcellus'] text-[#5D3704] bg-[#FAF4EB] border border-[#D4AF37]/40 rounded-full px-2 py-0.5"
+                                    title={`Opción elegida: ${selectedVariant.name}`}
+                                  >
+                                    <span
+                                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                                      style={{ backgroundColor: selectedVariant.color || '#D4AF37' }}
+                                    />
+                                    <span className="truncate">{selectedVariant.name}</span>
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
 
                           {/* Información a la derecha abarcando todo el ancho disponible */}
@@ -561,59 +633,14 @@ const handleCheckout = (e: React.FormEvent) => {
                                   <span>{Math.round(prod.price * SOL_TO_BEECOINS).toLocaleString('es-PE')} BeeCoins</span>
                                 </span>
                               ) : (
-                                <span className="text-[10px] text-gray-600 bg-gray-100 px-2 py-0.5 rounded-full border border-gray-300 italic font-normal">
-                                  (Solo soles)
+                                <span className="text-[10px] font-['Marcellus'] text-[#7A6655] bg-[#FAF7F2] px-2 py-0.5 rounded-full border border-[#DDD1BF] font-normal">
+                                  Pago en soles
                                 </span>
                               )}
                             </div>
                           </div>
-                        </div>
 
-
-                        {/* Fila inferior compacta: variantes + botón Añadir a la misma altura */}
-                        <div className="mt-3 flex items-center gap-3">
-                          <div className="flex-1 min-w-0">
-                            {/* Selector de variantes: exactamente debajo de la descripción, dentro de la tarjeta */}
-                            {hasVariants && (
-                              <div className="flex flex-wrap gap-1.5 w-full min-w-0 pr-1">
-                                {(prod.variants || []).map((v) => {
-                                  const isSelected = selectedVariantId === v.id;
-                                  const variantColor = v.color || '#D4AF37';
-                                  if (!v.available) {
-                                    return (
-                                      <span
-                                        key={v.id}
-                                        className="px-3 py-1.5 rounded-full text-[11px] font-['Cinzel'] font-bold text-gray-400 bg-gray-50/80 border border-gray-200 opacity-70 cursor-not-allowed select-none whitespace-nowrap flex flex-col items-center leading-tight"
-                                        title="Agotado"
-                                      >
-                                        <span className="line-through">{v.name}</span>
-                                        <span className="text-[9px] font-bold uppercase tracking-wider text-rose-500 mt-0.5">Agotado</span>
-                                      </span>
-                                    );
-                                  }
-                                  return (
-                                    <button
-                                      key={v.id}
-                                      type="button"
-                                      onClick={() => setSelectedVariantByProduct((prev) => ({ ...prev, [prod.id]: v.id }))}
-                                      className={`px-3 py-1.5 rounded-full text-[11px] font-['Cinzel'] font-bold backdrop-blur-md transition-all cursor-pointer border whitespace-nowrap ${
-                                        isSelected
-                                          ? 'text-white shadow-[0_0_12px_rgba(212,175,55,0.35)] scale-[1.02]'
-                                          : 'text-[#5D3704]/85 hover:scale-[1.02]'
-                                      }`}
-                                      style={{
-                                        borderColor: isSelected ? variantColor : `${variantColor}66`,
-                                        backgroundColor: isSelected ? variantColor : `${variantColor}22`,
-                                      }}
-                                    >
-                                      {v.name}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-                          <div className="shrink-0">
+                          <div className="shrink-0 pt-0.5">
                             {inCartCount > 0 ? (
                               <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl border border-[#D4AF37]">
                                 <button
@@ -658,6 +685,21 @@ const handleCheckout = (e: React.FormEvent) => {
                             )}
                           </div>
                         </div>
+
+                        {/* Desplegable de variantes: oculto por defecto, se abre desde "Elegir opción" */}
+                        {hasVariants && (
+                          <div
+                            className={`grid transition-[grid-template-rows] duration-300 ease-out ${
+                              isVariantsExpanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                            }`}
+                          >
+                            <div className="overflow-hidden min-h-0">
+                              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-3">
+                                {variants.map((v) => renderVariantPill(v))}
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -1225,56 +1267,147 @@ const handleCheckout = (e: React.FormEvent) => {
           )}
         </div>
 
-        {/* Fixed Summary Bar at Bottom in Step 1 */}
+        {/* Fixed Summary Bar + desplegable de resumen en Step 1 */}
         {storeStep === 1 && !createdOrder && (
-          <div className="absolute bottom-0 inset-x-0 z-20 flex-shrink-0 p-3 sm:p-4 bg-[#FAF7F2]/95 backdrop-blur-md border-t-2 border-[#D4AF37]/50 flex items-center justify-between gap-3 shadow-[0_-4px_20px_rgba(0,0,0,0.1)] rounded-b-3xl">
-            <button
-              type="button"
-              onClick={() => setShowCartSummary((prev) => !prev)}
-              className="flex items-center gap-2.5 text-[#5D3704] cursor-pointer hover:opacity-80 transition-opacity"
-              title="Ver resumen de compra"
-            >
-              <div className="p-2.5 rounded-xl bg-[#F5EBE1] border border-[#D4AF37]/60 text-[#5D3704] relative">
-                <ShoppingCart className="w-5 h-5 text-[#5D3704]" />
-                {totalCartCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-[#5D3704] text-white rounded-full text-[10px] font-bold flex items-center justify-center border-2 border-[#FAF7F2]">
-                    {totalCartCount}
-                  </span>
-                )}
-              </div>
-              <div className="text-left">
-                <span className="text-[10px] font-['Cinzel'] uppercase text-[#5D3704]/70 font-bold block">
-                  Resumen de compra {showCartSummary ? '▴' : '▾'}
-                </span>
-                <span className="font-['Cinzel'] font-bold text-xs sm:text-sm text-[#8C6B1C]">
-                  TOTAL: S/. {totalSoles.toFixed(2)}
-                  {totalBeeCoinsRequired > 0 && ` (${totalBeeCoinsRequired.toLocaleString('es-PE')} BeeCoins)`}
-                </span>
-              </div>
-            </button>
+          <div className="absolute bottom-0 inset-x-0 z-30 flex-shrink-0">
+            {showCartSummary && (
+              <div className="mx-3 sm:mx-4 mb-2 p-3 sm:p-4 rounded-2xl bg-[#FAF7F2] border-2 border-[#D4AF37]/60 shadow-[0_-8px_30px_rgba(93,55,4,0.22)] backdrop-blur-md max-h-[45vh] overflow-y-auto custom-scrollbar">
+                <div className="flex items-center justify-between gap-2 border-b border-[#E8DEC9] pb-2 mb-2">
+                  <h4 className="font-['Cinzel'] font-bold text-xs uppercase tracking-wider text-[#5D3704] flex items-center gap-1.5">
+                    <ShoppingCart className="w-4 h-4 text-[#D4AF37]" />
+                    <span>Resumen de tu Pedido ({totalCartCount} ítems)</span>
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => setShowCartSummary(false)}
+                    className="p-1 rounded-lg text-[#5D3704] hover:bg-[#F5EBE1] cursor-pointer"
+                    title="Cerrar resumen"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                if (cartItemsList.length === 0) {
-                  setCartEmptyMsg(true);
-                  if (cartEmptyToastTimerRef.current) clearTimeout(cartEmptyToastTimerRef.current);
-                  cartEmptyToastTimerRef.current = setTimeout(() => {
-                    setCartEmptyMsg(false);
-                    cartEmptyToastTimerRef.current = null;
-                  }, 3500);
-                  return;
-                }
-                if (!currentUser) {
-                  setShowAuthRequiredModal(true);
-                  return;
-                }
-                setStoreStep(2);
-              }}
-              className="px-4 sm:px-6 py-2.5 rounded-full bg-gradient-to-r from-[#FFFDF9] via-[#F5EBE1] to-[#FFFDF9] border-2 border-[#D4AF37] hover:border-[#B89230] text-[#5D3704] font-['Cinzel'] font-bold text-xs uppercase tracking-wider shadow-[0_0_15px_rgba(212,175,55,0.35)] hover:shadow-[0_0_22px_rgba(212,175,55,0.6)] hover:scale-[1.02] transition-all flex items-center gap-2 cursor-pointer"
-            >
-              <span>Finalizar Pedido</span>
-            </button>
+                {cartItemsList.length === 0 ? (
+                  <p className="text-[11px] font-['Marcellus'] text-[#7A6655] text-center py-3">
+                    Aún no has agregado productos.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {cartItemsList.map(({ product, quantity, variant }) => (
+                      <div
+                        key={`${product.id}__${variant?.id || ''}`}
+                        className="flex items-center justify-between gap-2 text-xs bg-white/90 p-2.5 rounded-xl border border-[#E8DEC9]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="font-['Cinzel'] font-bold text-[#5D3704] truncate">
+                            {product.name}
+                            {variant?.name ? ` · ${variant.name}` : ''}
+                          </p>
+                          <div className="flex items-center gap-2 text-[10px] text-[#7A6655] font-mono mt-0.5">
+                            <span>S/. {product.price.toFixed(2)} c/u</span>
+                            {product.allowBeeCoins !== false ? (
+                              <span className="text-[#A67C1E]">
+                                ({Math.round(product.price * SOL_TO_BEECOINS).toLocaleString('es-PE')} coins)
+                              </span>
+                            ) : (
+                              <span className="text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 font-sans font-semibold">
+                                (Solo soles)
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveFromCart(product.id, variant?.id)}
+                            className="w-6 h-6 rounded-lg bg-[#FAF7F2] border border-[#DDD1BF] text-[#5D3704] flex items-center justify-center hover:bg-[#F2ECE2] cursor-pointer"
+                            title="Disminuir cantidad o quitar producto"
+                          >
+                            <Minus className="w-3 h-3" />
+                          </button>
+                          <span className="font-mono font-bold text-xs w-5 text-center text-[#5D3704]">{quantity}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleAddToCart(product.id, variant?.id)}
+                            className="w-6 h-6 rounded-lg bg-[#FAF7F2] border border-[#DDD1BF] text-[#5D3704] flex items-center justify-center hover:bg-[#F2ECE2] cursor-pointer"
+                            title="Aumentar cantidad"
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="pt-2 mt-2 border-t border-[#E8DEC9] flex justify-between items-center text-xs font-['Cinzel'] font-bold text-[#5D3704]">
+                  <span>Total:</span>
+                  <span className="text-sm text-[#8C6B1C]">
+                    S/. {totalSoles.toFixed(2)}
+                    {totalBeeCoinsRequired > 0 && ` (${totalBeeCoinsRequired.toLocaleString('es-PE')} BeeCoins)`}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="p-3 sm:p-4 bg-[#FAF7F2]/95 backdrop-blur-md border-t-2 border-[#D4AF37]/50 flex items-center justify-between gap-3 shadow-[0_-4px_20px_rgba(0,0,0,0.1)] rounded-b-3xl">
+              <button
+                type="button"
+                onClick={() => setShowCartSummary((prev) => !prev)}
+                className="flex items-center gap-2.5 text-[#5D3704] cursor-pointer hover:opacity-80 transition-opacity"
+                title="Ver resumen de compra"
+              >
+                <div className="p-2.5 rounded-xl bg-[#F5EBE1] border border-[#D4AF37]/60 text-[#5D3704] relative">
+                  <ShoppingCart className="w-5 h-5 text-[#5D3704]" />
+                  {totalCartCount > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-[#5D3704] text-white rounded-full text-[10px] font-bold flex items-center justify-center border-2 border-[#FAF7F2]">
+                      {totalCartCount}
+                    </span>
+                  )}
+                </div>
+                <div className="text-left min-w-0">
+                  <span className="text-[10px] font-['Cinzel'] uppercase text-[#5D3704]/70 font-bold block">
+                    Resumen de compra {showCartSummary ? '▴' : '▾'}
+                  </span>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <span className="font-['Cinzel'] font-bold text-xs sm:text-sm text-[#8C6B1C] whitespace-nowrap">
+                      TOTAL: S/. {totalSoles.toFixed(2)}
+                    </span>
+                    {totalBeeCoinsRequired > 0 && (
+                      <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-xl border border-[#D4AF37] bg-gradient-to-r from-[#6B1D2F]/85 via-[#8B263E]/80 to-[#501321]/85 text-[#FDF0A6] shadow-sm flex items-center gap-1 shrink-0">
+                        <BeeCoinIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 filter drop-shadow-xs" />
+                        <span className="font-mono font-black text-[11px] sm:text-xs tracking-tight">
+                          -{totalBeeCoinsRequired.toLocaleString('es-PE')}
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (cartItemsList.length === 0) {
+                    setCartEmptyMsg(true);
+                    if (cartEmptyToastTimerRef.current) clearTimeout(cartEmptyToastTimerRef.current);
+                    cartEmptyToastTimerRef.current = setTimeout(() => {
+                      setCartEmptyMsg(false);
+                      cartEmptyToastTimerRef.current = null;
+                    }, 3500);
+                    return;
+                  }
+                  if (!currentUser) {
+                    setShowAuthRequiredModal(true);
+                    return;
+                  }
+                  setStoreStep(2);
+                }}
+                className="px-4 sm:px-6 py-2.5 rounded-full bg-gradient-to-r from-[#FFFDF9] via-[#F5EBE1] to-[#FFFDF9] border-2 border-[#D4AF37] hover:border-[#B89230] text-[#5D3704] font-['Cinzel'] font-bold text-xs uppercase tracking-wider shadow-[0_0_15px_rgba(212,175,55,0.35)] hover:shadow-[0_0_22px_rgba(212,175,55,0.6)] hover:scale-[1.02] transition-all flex items-center gap-2 cursor-pointer"
+              >
+                <span>Finalizar Pedido</span>
+              </button>
+            </div>
           </div>
         )}
       </div>

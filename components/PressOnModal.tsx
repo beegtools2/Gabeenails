@@ -540,7 +540,8 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
         `*✧ Instagram:* ${igStr}\n` +
         `*✧ Adicionales:* ${addonsStr}\n` +
         `──────────────────────────\n` +
-        `*✧ Monto Total:* S/. ${finalPressOnTotal.toFixed(2)}\n` +
+        `*✧ Monto Total:* S/. ${pressOnFinalTotal.toFixed(2)}\n` +
+        clientDiscountMessage +
         `*✧ Método de pago:* ${paymentMethodLabel}\n` +
         `*✧ N° de Operación:* ${opStr}\n` +
         `──────────────────────────\n` +
@@ -580,7 +581,8 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
         `*✧ Instagram:* ${igStr}\n` +
         `*✧ Adicionales:* ${addonsStr}\n` +
         `──────────────────────────\n` +
-        `*✧ Monto Total:* S/. ${finalPressOnTotal.toFixed(2)}\n` +
+        `*✧ Monto Total:* S/. ${pressOnFinalTotal.toFixed(2)}\n` +
+        clientDiscountMessage +
         `*✧ Método de pago:* ${paymentMethodLabel}\n` +
         `*✧ N° de Operación:* ${opStr}\n` +
         `──────────────────────────\n` +
@@ -610,7 +612,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
         cumpleanos: birthDate || currentUser?.birthDate || 'N/A',
         instagram: instagram.trim() ? `@${instagram.trim().replace('@', '')}` : 'N/A',
         adicionales: selectedAddonLabels.length > 0 ? selectedAddonLabels.join(', ') : 'N/A',
-        total: finalPressOnTotal.toFixed(2),
+        total: pressOnFinalTotal.toFixed(2),
         metodo_pago: paymentMethodLabel,
         operacion: opNumber || 'Sin número de operación',
         numero_operacion: opNumber || 'Sin número de operación',
@@ -640,8 +642,8 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
       locationType: deliveryType === 'studio' ? 'studio' : 'home',
       homeAddress: deliveryType === 'delivery' ? addressFormatted : undefined,
       status: 'pending_deposit',
-      totalPrice: finalPressOnTotal,
-      depositRequired: finalPressOnTotal,
+      totalPrice: pressOnFinalTotal,
+      depositRequired: pressOnFinalTotal,
       depositPaid: false,
       paymentMethod,
       paymentOperationNumber: opNumber,
@@ -845,6 +847,25 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
 ﻿  // ---- Additional stubs/restored state ----
   const [applyBirthdayDiscount, setApplyBirthdayDiscount] = useState(false);
   const birthdayDiscount = calculateBirthdayDiscount ? calculateBirthdayDiscount(currentUser?.roulettePrize || null, finalPressOnTotal) : { discountAmount: 0, label: '', isGratis: false, percentage: 0 };
+
+  // Descuento porcentual permanente asignado a la clienta en su ficha admin.
+  // Solo se aplica si hay sesión iniciada; se calcula sobre el total bruto.
+  const clientDiscountPercent = Math.min(
+    100,
+    Math.max(0, Number(currentUser?.discountPercent) || 0)
+  );
+  const clientDiscountAmount = Math.round(finalPressOnTotal * clientDiscountPercent) / 100;
+  const effectiveBirthdayDiscountAmount = applyBirthdayDiscount ? birthdayDiscount.discountAmount : 0;
+  const pressOnFinalTotal = Math.max(
+    0,
+    finalPressOnTotal - effectiveBirthdayDiscountAmount - clientDiscountAmount
+  );
+  const clientDiscountMessage =
+    clientDiscountAmount > 0
+      ? `*✧ Descuento clienta ${clientDiscountPercent}%:* -S/. ${clientDiscountAmount.toFixed(2)}\n` +
+        `*✧ Total antes de descuento:* S/. ${finalPressOnTotal.toFixed(2)}\n`
+      : '';
+
   const copyToClipboard = (text: string, field: string) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(text);
@@ -1084,9 +1105,15 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                     <span className="font-mono font-bold">+ S/. {additionalsTotalCost.toFixed(2)}</span>
                   </div>
                 )}
+                {clientDiscountAmount > 0 && (
+                  <div className="flex justify-between text-[11px] text-[#8C6B1C] pt-2">
+                    <span>Descuento clienta {clientDiscountPercent}% aplicado:</span>
+                    <span className="font-mono font-bold">-S/. {clientDiscountAmount.toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between pt-2 border-t border-[#DFD1BD] font-['Cinzel'] font-bold text-sm text-[#5D3704]">
                   <span>TOTAL A CANCELAR:</span>
-                  <span className="font-mono text-[#C89D3C]">S/. {finalPressOnTotal.toFixed(2)}</span>
+                  <span className="font-mono text-[#C89D3C]">S/. {pressOnFinalTotal.toFixed(2)}</span>
                 </div>
                 {paymentOperationNumber && (
                   <div className="flex justify-between text-[11px] text-[#5D3704]/70 pt-1">
@@ -1129,7 +1156,8 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                       `*✧ Instagram:* ${instagramStr || 'N/A'}\n` +
                       `*✧ Adicionales:* ${additionalsStr || 'N/A'}\n` +
                       `──────────────────────────\n` +
-                      `*✧ Monto Total:* S/. ${finalPressOnTotal.toFixed(2)}\n` +
+                      `*✧ Monto Total:* S/. ${pressOnFinalTotal.toFixed(2)}\n` +
+                      clientDiscountMessage +
                       `*✧ Método de pago:* ${paymentMethod.toUpperCase()}\n` +
                       `*✧ N° de Operación:* ${paymentOperationNumber.trim()}\n` +
                       `──────────────────────────\n` +
@@ -2151,7 +2179,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
           {!orderConfirmed && step === 3 && (
             <div className="max-w-3xl mx-auto space-y-6">
               {/* Loss Aversion BeeCoins Widget */}
-              <LossAversionWidget estimatedPrice={finalPressOnTotal} isPromo={isPromoFlow} />
+              <LossAversionWidget estimatedPrice={pressOnFinalTotal} isPromo={isPromoFlow} />
 
               {/* 1. SELECCIÓN DE MODALIDAD DE ENTREGA */}
               <div className="space-y-2">
@@ -2431,9 +2459,14 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                         Tiempo de confección: 10 a 15 días hábiles
                       </span>
                     )}
+                    {clientDiscountAmount > 0 && (
+                      <span className="text-[10px] font-['Marcellus'] text-[#8C6B1C] block">
+                        Descuento clienta {clientDiscountPercent}%: -S/. {clientDiscountAmount.toFixed(2)}
+                      </span>
+                    )}
                   </div>
                   <span className="text-xl sm:text-2xl font-['Cinzel'] font-bold text-[#5D3704] font-mono">
-                    S/. {calculatedTotal.toFixed(2)}
+                    S/. {pressOnFinalTotal.toFixed(2)}
                   </span>
                 </div>
               </div>
@@ -2560,18 +2593,24 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                       <div className="flex justify-between items-center">
                         <span className="font-['Marcellus'] font-bold">Total a cancelar:</span>
                         <div className="text-right">
-                          {applyBirthdayDiscount && birthdayDiscount.discountAmount > 0 && (
+                          {(applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) || clientDiscountAmount > 0 ? (
                             <div className="text-[10px] text-[#A3485E] line-through font-sans">
                               S/. {calculatedTotal.toFixed(2)}
                             </div>
-                          )}
-                          <span className="font-mono font-bold text-[#5D3704]">S/. {finalPressOnTotal.toFixed(2)}</span>
+                          ) : null}
+                          <span className="font-mono font-bold text-[#5D3704]">S/. {pressOnFinalTotal.toFixed(2)}</span>
                         </div>
                       </div>
                       {applyBirthdayDiscount && birthdayDiscount.discountAmount > 0 && (
                         <div className="flex justify-between items-center text-[11px] text-[#D4AF37] font-bold">
                           <span>🎂 Regalo de Cumpleaños Aplicado:</span>
                           <span>-S/. {birthdayDiscount.discountAmount.toFixed(2)} ({birthdayDiscount.label})</span>
+                        </div>
+                      )}
+                      {clientDiscountAmount > 0 && (
+                        <div className="flex justify-between items-center text-[11px] text-[#8C6B1C] font-bold">
+                          <span>Descuento clienta {clientDiscountPercent}% aplicado:</span>
+                          <span>-S/. {clientDiscountAmount.toFixed(2)}</span>
                         </div>
                       )}
                     </div>
@@ -2663,18 +2702,25 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                       discountAmount={birthdayDiscount.discountAmount}
                     />
                   )}
-                  <BeeCoinsFooterBadge totalEstimated={finalPressOnTotal} isPromo={isPromoFlow} />
+                  <BeeCoinsFooterBadge totalEstimated={pressOnFinalTotal} isPromo={isPromoFlow} />
                   <div className="px-3.5 py-1.5 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 shadow-2xs text-right">
                     <span className="text-[9px] uppercase font-['Cinzel'] font-bold text-[#5D3704]/80 block">
                       TOTAL ESTIMADO:
                     </span>
-                    <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
-                      {applyBirthdayDiscount && birthdayDiscount.discountAmount > 0 && (
-                        <span className="text-[10px] text-[#A3485E] line-through mr-1 font-sans">
+                    {(applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) || clientDiscountAmount > 0 ? (
+                      <div className="flex items-center justify-end gap-1">
+                        {clientDiscountAmount > 0 && (
+                          <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C]">
+                            {clientDiscountPercent}% descuento:
+                          </span>
+                        )}
+                        <span className="text-[10px] text-[#A3485E] line-through font-sans">
                           S/. {calculatedTotal.toFixed(2)}
                         </span>
-                      )}
-                      S/. {finalPressOnTotal.toFixed(2)}
+                      </div>
+                    ) : null}
+                    <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
+                      S/. {pressOnFinalTotal.toFixed(2)}
                     </span>
                   </div>
 
@@ -2709,18 +2755,25 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                       discountAmount={birthdayDiscount.discountAmount}
                     />
                   )}
-                  <BeeCoinsFooterBadge totalEstimated={finalPressOnTotal} isPromo={isPromoFlow} />
+                  <BeeCoinsFooterBadge totalEstimated={pressOnFinalTotal} isPromo={isPromoFlow} />
                   <div className="px-3.5 py-1.5 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 shadow-2xs text-right">
                     <span className="text-[9px] uppercase font-['Cinzel'] font-bold text-[#5D3704]/80 block">
                       TOTAL ESTIMADO:
                     </span>
-                    <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
-                      {applyBirthdayDiscount && birthdayDiscount.discountAmount > 0 && (
-                        <span className="text-[10px] text-[#A3485E] line-through mr-1 font-sans">
+                    {(applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) || clientDiscountAmount > 0 ? (
+                      <div className="flex items-center justify-end gap-1">
+                        {clientDiscountAmount > 0 && (
+                          <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C]">
+                            {clientDiscountPercent}% descuento:
+                          </span>
+                        )}
+                        <span className="text-[10px] text-[#A3485E] line-through font-sans">
                           S/. {calculatedTotal.toFixed(2)}
                         </span>
-                      )}
-                      S/. {finalPressOnTotal.toFixed(2)}
+                      </div>
+                    ) : null}
+                    <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
+                      S/. {pressOnFinalTotal.toFixed(2)}
                     </span>
                   </div>
 
@@ -2755,18 +2808,25 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                       discountAmount={birthdayDiscount.discountAmount}
                     />
                   )}
-                  <BeeCoinsFooterBadge totalEstimated={finalPressOnTotal} isPromo={isPromoFlow} />
+                  <BeeCoinsFooterBadge totalEstimated={pressOnFinalTotal} isPromo={isPromoFlow} />
                   <div className="px-3.5 py-1.5 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 shadow-2xs text-right">
                     <span className="text-[9px] uppercase font-['Cinzel'] font-bold text-[#5D3704]/80 block">
                       TOTAL ESTIMADO:
                     </span>
-                    <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
-                      {applyBirthdayDiscount && birthdayDiscount.discountAmount > 0 && (
-                        <span className="text-[10px] text-[#A3485E] line-through mr-1 font-sans">
+                    {(applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) || clientDiscountAmount > 0 ? (
+                      <div className="flex items-center justify-end gap-1">
+                        {clientDiscountAmount > 0 && (
+                          <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C]">
+                            {clientDiscountPercent}% descuento:
+                          </span>
+                        )}
+                        <span className="text-[10px] text-[#A3485E] line-through font-sans">
                           S/. {calculatedTotal.toFixed(2)}
                         </span>
-                      )}
-                      S/. {finalPressOnTotal.toFixed(2)}
+                      </div>
+                    ) : null}
+                    <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
+                      S/. {pressOnFinalTotal.toFixed(2)}
                     </span>
                   </div>
 

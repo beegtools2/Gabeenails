@@ -102,6 +102,25 @@ const SERVICE_SYSTEM_LABELS: Record<string, string> = {
   rubber: 'Rubber',
 };
 
+// Orden solicitado para el selector de forma de uña de la cita manual.
+const MANUAL_APPOINTMENT_SHAPES = [
+  { id: 'almond', name: 'Almendra | Almond' },
+  { id: 'coffin', name: 'Coffin | Ballerina' },
+  { id: 'square', name: 'Cuadrada | Square' },
+  { id: 'stiletto', name: 'Stiletto | Punta Fina' },
+];
+
+/** Detecta promociones 2x1 de sistemas por bandera, título, colección o etiquetas. */
+const isTwoForOneSystemPromo = (promo?: PromoDesign): boolean => {
+  if (!promo) return false;
+  if (normalizePromoType(promo.promoType) === '2x1') return true;
+  const text = [promo.title, promo.collection, ...(promo.tags || [])]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return /2\s*x\s*1|2\s*por\s*1|dos\s+por\s+uno/.test(text);
+};
+
 interface AdminPanelProps {
   /** Cierra la sesión de administrador y vuelve a la tienda pública (/). */
   onExitAdmin?: () => void | Promise<void>;
@@ -303,6 +322,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
   const [draftUserCoins, setDraftUserCoins] = useState<number>(0);
   const [draftUserVisits, setDraftUserVisits] = useState<number>(0);
   const [draftUserBirthDate, setDraftUserBirthDate] = useState<string>('');
+  const [draftUserDiscountPercent, setDraftUserDiscountPercent] = useState<string>('0');
 
   // Manual User Coins & Visits edit modal state
   const [editingUser, setEditingUser] = useState<{
@@ -399,6 +419,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     [promoDesigns]
   );
 
+  // Opciones del selector "Tipo de Servicio" derivadas directamente del estado actual.
+  const manualAppointmentServiceOptions = useMemo(
+    () => servicesCatalog.map((service) => ({ id: service.id, title: service.title })),
+    [servicesCatalog]
+  );
+
+  // Promociones activas de sistemas (excluye las promociones Press-On).
+  const manualAppointmentSystemPromos = useMemo(
+    () =>
+      promoDesigns.filter(
+        (design) =>
+          design.active !== false &&
+          design.category !== 'press_on' &&
+          !(design.collection || '').toLowerCase().includes('press on')
+      ),
+    [promoDesigns]
+  );
+
   // Modal State 2: Promotional Press-On Modal (Grabar/Modificar Press On en Promoción)
   const [showPromoPressOnModal, setShowPromoPressOnModal] = useState(false);
   const [editingPromoPressOnId, setEditingPromoPressOnId] = useState<string | null>(null);
@@ -449,8 +487,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     clientName: string;
     clientPhone: string;
     clientInstagram: string;
+    serviceChoice: string;
+    serviceChoiceLabel: string;
     serviceType: 'promotion' | 'custom' | 'removal';
     promoDesignTitle: string;
+    designLevel: DesignLevel;
+    nailLengthId: string;
+    nailShapeId: string;
+    companionName: string;
+    companionPhone: string;
+    paymentOperationNumber: string;
+    referencePhoto: string;
     date: string;
     timeSlot: string;
     locationType: 'studio' | 'home';
@@ -465,8 +512,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     clientName: '',
     clientPhone: '',
     clientInstagram: '',
-    serviceType: 'promotion',
-    promoDesignTitle: promoDesigns[0]?.title || 'Tendencia 2026',
+    serviceChoice: servicesCatalog[0] ? `service:${servicesCatalog[0].id}` : 'legacy:custom',
+    serviceChoiceLabel: servicesCatalog[0]?.title || 'Servicio Personalizado',
+    serviceType: 'custom',
+    promoDesignTitle: '',
+    designLevel: 'moderado',
+    nailLengthId: NAIL_LENGTHS[0]?.id || 'length_xs',
+    nailShapeId: MANUAL_APPOINTMENT_SHAPES[0].id,
+    companionName: '',
+    companionPhone: '',
+    paymentOperationNumber: '',
+    referencePhoto: '',
     date: new Date().toISOString().split('T')[0],
     timeSlot: '02:30 PM',
     locationType: 'studio',
@@ -478,6 +534,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     paymentMethod: 'yape',
     notes: '',
   });
+
+  const selectedManualPromo = useMemo(
+    () =>
+      appointmentForm.serviceChoice.startsWith('promo:')
+        ? promoDesigns.find((d) => d.id === appointmentForm.serviceChoice.slice('promo:'.length))
+        : undefined,
+    [appointmentForm.serviceChoice, promoDesigns]
+  );
+  const isManualTwoForOnePromo = useMemo(
+    () =>
+      !!selectedManualPromo &&
+      manualAppointmentSystemPromos.some((p) => p.id === selectedManualPromo.id) &&
+      isTwoForOneSystemPromo(selectedManualPromo),
+    [selectedManualPromo, manualAppointmentSystemPromos]
+  );
 
   // Additional Services Form State (100% autoconfigurable in Admin)
   const [showAdditionalModal, setShowAdditionalModal] = useState(false);
@@ -785,6 +856,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       .map((id) => additionalsList.find((a) => a.id === id)?.name || id)
       .join(', ');
     const modalityText = apt.locationType === 'studio' ? 'En Studio' : 'A Domicilio';
+    const referencePhotoUrl = apt.customDetails?.referenceImage || '';
+    const referencePhotoLine = referencePhotoUrl ? (
+      <p>
+        • <strong>Foto de Referencia del Diseño:</strong>{' '}
+        <button
+          type="button"
+          onClick={() => setLightboxImage(referencePhotoUrl)}
+          className="text-[#8C6B1C] underline cursor-pointer"
+        >
+          Ver foto
+        </button>
+      </p>
+    ) : null;
 
     if (apt.serviceType === 'promotion') {
       if (apt.pressOnDetails) {
@@ -819,15 +903,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
             </>
           )}
           {cd?.system && <p>• <strong>Sistema:</strong> {SERVICE_SYSTEM_LABELS[cd.system] || cd.system}</p>}
-          {cd?.level && <p>• <strong>Nivel:</strong> {cd.level === 'sencillo' ? 'Sutil (S)' : cd.level === 'complejo' ? 'Complejo (C)' : 'Moderado (M)'}</p>}
-          {cd?.shape && <p>• <strong>Forma:</strong> {NAIL_SHAPES.find((s) => s.id === cd.shape)?.name || cd.shape}</p>}
-          {cd?.lengthId && <p>• <strong>Largo:</strong> {NAIL_LENGTHS.find((l) => l.id === cd.lengthId)?.range?.replace(' - ', ' | ') || cd.lengthId}</p>}
+          {cd?.level && <p>• <strong>Complejidad del Diseño:</strong> {cd.level === 'sencillo' ? 'Sutil (S)' : cd.level === 'complejo' ? 'Complejo (C)' : 'Moderado (M)'}</p>}
+          {cd?.shape && <p>• <strong>Forma de la uña:</strong> {NAIL_SHAPES.find((s) => s.id === cd.shape)?.name || cd.shape}</p>}
+          {cd?.lengthId && <p>• <strong>Largo de la uña:</strong> {NAIL_LENGTHS.find((l) => l.id === cd.lengthId)?.range?.replace(' - ', ' | ') || cd.lengthId}</p>}
           {cd?.customNotes && <p>• <strong>Detalles del Diseño:</strong> "{cd.customNotes}"</p>}
           {apt.notes && <p>• <strong>Notas de la Clienta:</strong> "{apt.notes}"</p>}
           {additionalsText && <p>• <strong>Adicionales:</strong> {additionalsText}</p>}
           <p>• <strong>Modalidad:</strong> {modalityText}</p>
           <p>• <strong>Dirección:</strong> {addressValue || studioAddress}</p>
           {referenceValue && <p>• <strong>Referencia:</strong> {referenceValue}</p>}
+          {referencePhotoLine}
         </div>
       );
     }
@@ -871,13 +956,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
 
     if (apt.serviceType === 'removal') {
       const removalTitle = REMOVAL_SERVICE_OPTIONS.find((o) => o.id === apt.removalDetails?.type)?.title || apt.serviceName || 'Retiro de Sistema';
+      const cd = apt.customDetails;
       return (
         <div className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E7DDCE] text-[11px] space-y-1 mt-1 font-['Marcellus']">
           <p>• <strong>Servicio:</strong> {removalTitle}</p>
+          {cd?.level && <p>• <strong>Complejidad del Diseño:</strong> {cd.level === 'sencillo' ? 'Sutil (S)' : cd.level === 'complejo' ? 'Complejo (C)' : 'Moderado (M)'}</p>}
+          {cd?.shape && <p>• <strong>Forma de la uña:</strong> {NAIL_SHAPES.find((s) => s.id === cd.shape)?.name || cd.shape}</p>}
+          {cd?.lengthId && <p>• <strong>Largo de la uña:</strong> {NAIL_LENGTHS.find((l) => l.id === cd.lengthId)?.range?.replace(' - ', ' | ') || cd.lengthId}</p>}
           {additionalsText && <p>• <strong>Adicionales:</strong> {additionalsText}</p>}
           <p>• <strong>Modalidad:</strong> {modalityText}</p>
           <p>• <strong>Dirección:</strong> {addressValue || studioAddress}</p>
           {referenceValue && <p>• <strong>Referencia:</strong> {referenceValue}</p>}
+          {referencePhotoLine}
         </div>
       );
     }
@@ -888,15 +978,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     return (
       <div className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E7DDCE] text-[11px] space-y-1 mt-1 font-['Marcellus']">
         <p>• <strong>Servicio:</strong> {isEsmaltado ? 'Esmaltado en gel' : (systemLabel || apt.serviceName || 'Nuestros Servicios')}</p>
-        {!isEsmaltado && cd?.level && <p>• <strong>Nivel:</strong> {cd.level === 'sencillo' ? 'Sutil (S)' : cd.level === 'complejo' ? 'Complejo (C)' : 'Moderado (M)'}</p>}
-        {!isEsmaltado && cd?.shape && <p>• <strong>Forma:</strong> {NAIL_SHAPES.find((s) => s.id === cd.shape)?.name || cd.shape}</p>}
-        {!isEsmaltado && cd?.lengthId && <p>• <strong>Largo:</strong> {NAIL_LENGTHS.find((l) => l.id === cd.lengthId)?.range?.replace(' - ', ' | ') || cd.lengthId}</p>}
+        {cd?.level && <p>• <strong>Complejidad del Diseño:</strong> {cd.level === 'sencillo' ? 'Sutil (S)' : cd.level === 'complejo' ? 'Complejo (C)' : 'Moderado (M)'}</p>}
+        {cd?.shape && <p>• <strong>Forma de la uña:</strong> {NAIL_SHAPES.find((s) => s.id === cd.shape)?.name || cd.shape}</p>}
+        {cd?.lengthId && <p>• <strong>Largo de la uña:</strong> {NAIL_LENGTHS.find((l) => l.id === cd.lengthId)?.range?.replace(' - ', ' | ') || cd.lengthId}</p>}
         {cd?.customNotes && <p>• <strong>Detalles del Diseño:</strong> "{cd.customNotes}"</p>}
         {apt.notes && <p>• <strong>Notas de la Clienta:</strong> "{apt.notes}"</p>}
         {additionalsText && <p>• <strong>Adicionales:</strong> {additionalsText}</p>}
         <p>• <strong>Modalidad:</strong> {modalityText}</p>
         <p>• <strong>Dirección:</strong> {addressValue || studioAddress}</p>
         {referenceValue && <p>• <strong>Referencia:</strong> {referenceValue}</p>}
+        {referencePhotoLine}
       </div>
     );
   };
@@ -930,8 +1021,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       clientName: '',
       clientPhone: '+51 ',
       clientInstagram: '',
-      serviceType: 'promotion',
-      promoDesignTitle: promoDesigns[0]?.title || 'Tendencia 2026',
+      serviceChoice: servicesCatalog[0] ? `service:${servicesCatalog[0].id}` : 'legacy:custom',
+      serviceChoiceLabel: servicesCatalog[0]?.title || 'Servicio Personalizado',
+      serviceType: 'custom',
+      promoDesignTitle: '',
+      designLevel: 'moderado',
+      nailLengthId: NAIL_LENGTHS[0]?.id || 'length_xs',
+      nailShapeId: MANUAL_APPOINTMENT_SHAPES[0].id,
+      companionName: '',
+      companionPhone: '',
+      paymentOperationNumber: '',
+      referencePhoto: '',
       date: new Date().toISOString().split('T')[0],
       timeSlot: '02:30 PM',
       locationType: 'studio',
@@ -947,13 +1047,40 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
   };
 
   const handleOpenEditAppointment = (apt: Appointment) => {
+    const matchedService =
+      servicesCatalog.find((s) => s.id === apt.customDetails?.system) ||
+      servicesCatalog.find((s) => s.title === apt.serviceName);
+    const serviceChoice =
+      apt.serviceType === 'promotion'
+        ? apt.promoDesignId
+          ? `promo:${apt.promoDesignId}`
+          : 'legacy:promotion'
+        : matchedService
+        ? `service:${matchedService.id}`
+        : apt.serviceType === 'removal'
+        ? 'service:retiro_sistema'
+        : 'legacy:custom';
+    const serviceChoiceLabel =
+      apt.serviceType === 'promotion'
+        ? apt.promoDesignTitle || 'Promoción'
+        : apt.serviceName || matchedService?.title || 'Servicio Personalizado';
+
     setEditingAppointmentId(apt.id);
     setAppointmentForm({
       clientName: apt.clientName,
       clientPhone: apt.clientPhone,
       clientInstagram: apt.clientInstagram || '',
+      serviceChoice,
+      serviceChoiceLabel,
       serviceType: apt.serviceType,
       promoDesignTitle: apt.promoDesignTitle || (apt.serviceType === 'promotion' ? 'Promo Catálogo' : 'Set Personalizado'),
+      designLevel: apt.customDetails?.level || 'moderado',
+      nailLengthId: apt.customDetails?.lengthId || NAIL_LENGTHS[0]?.id || 'length_xs',
+      nailShapeId: apt.customDetails?.shape || MANUAL_APPOINTMENT_SHAPES[0].id,
+      companionName: apt.promoCompanion?.name || '',
+      companionPhone: apt.promoCompanion?.phone || '',
+      paymentOperationNumber: apt.paymentOperationNumber || '',
+      referencePhoto: apt.customDetails?.referenceImage || '',
       date: apt.date,
       timeSlot: apt.timeSlot,
       locationType: apt.locationType,
@@ -968,6 +1095,40 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     setShowAppointmentModal(true);
   };
 
+  const handleServiceChoiceChange = (value: string) => {
+    const isPromo = value.startsWith('promo:');
+    const selectedPromo = isPromo
+      ? promoDesigns.find((d) => d.id === value.slice('promo:'.length))
+      : undefined;
+    const isService = value.startsWith('service:');
+    const selectedService = isService
+      ? servicesCatalog.find((s) => s.id === value.slice('service:'.length))
+      : undefined;
+
+    setAppointmentForm((p) => ({
+      ...p,
+      serviceChoice: value,
+      serviceChoiceLabel: isPromo
+        ? selectedPromo?.title || p.serviceChoiceLabel
+        : selectedService?.title || p.serviceChoiceLabel,
+      serviceType: isPromo
+        ? 'promotion'
+        : selectedService?.id === 'retiro_sistema' || !!selectedService?.removalOptions?.length
+        ? 'removal'
+        : 'custom',
+      promoDesignTitle: isPromo ? selectedPromo?.title || '' : '',
+      companionName: '',
+      companionPhone: '',
+    }));
+  };
+
+  const handleManualReferencePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const url = await resolveAdminImage(file, 1200, 0.8, 'appointment-reference');
+    setAppointmentForm((p) => ({ ...p, referencePhoto: url }));
+  };
+
   const handleSaveAppointment = (e: React.FormEvent) => {
     e.preventDefault();
     if (!appointmentForm.clientName.trim() || !appointmentForm.clientPhone.trim()) {
@@ -975,45 +1136,92 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       return;
     }
 
+    const selectedPromo = appointmentForm.serviceChoice.startsWith('promo:')
+      ? promoDesigns.find((d) => d.id === appointmentForm.serviceChoice.slice('promo:'.length))
+      : undefined;
+    const selectedService = appointmentForm.serviceChoice.startsWith('service:')
+      ? servicesCatalog.find((s) => s.id === appointmentForm.serviceChoice.slice('service:'.length))
+      : undefined;
+    const isPromo =
+      appointmentForm.serviceChoice.startsWith('promo:') || appointmentForm.serviceType === 'promotion';
+    const isTwoForOne =
+      isPromo &&
+      !!selectedPromo &&
+      manualAppointmentSystemPromos.some((p) => p.id === selectedPromo.id) &&
+      isTwoForOneSystemPromo(selectedPromo);
+    const serviceType: 'promotion' | 'custom' | 'removal' = isPromo
+      ? 'promotion'
+      : selectedService?.id === 'retiro_sistema' || !!selectedService?.removalOptions?.length
+      ? 'removal'
+      : 'custom';
+    const designFields = {
+      level: appointmentForm.designLevel,
+      system: isPromo
+        ? selectedPromo?.recommendedSystem || 'Sistema'
+        : selectedService?.id || appointmentForm.serviceChoiceLabel,
+      shape: appointmentForm.nailShapeId,
+      lengthId: appointmentForm.nailLengthId,
+      addons: {
+        rhinestones: false,
+        previousRemoval: false,
+        stilettoShape: appointmentForm.nailShapeId === 'stiletto',
+        homeService: appointmentForm.locationType === 'home',
+      },
+      referenceImage: appointmentForm.referencePhoto || undefined,
+      calculatedPrice: Number(appointmentForm.totalPrice),
+    };
+    const existingAppointment = editingAppointmentId
+      ? appointments.find((a) => a.id === editingAppointmentId)
+      : undefined;
+    const preservedPhotos = (existingAppointment?.photos || []).filter(
+      (url) => url !== existingAppointment?.customDetails?.referenceImage
+    );
+
+    const appointmentData: Omit<Appointment, 'id' | 'code' | 'createdAt'> = {
+      clientName: appointmentForm.clientName.trim(),
+      clientPhone: appointmentForm.clientPhone.trim(),
+      clientInstagram: appointmentForm.clientInstagram.trim() || undefined,
+      serviceType,
+      promoDesignId: isPromo ? selectedPromo?.id || undefined : undefined,
+      promoDesignTitle: isPromo ? selectedPromo?.title || appointmentForm.serviceChoiceLabel : undefined,
+      promoType: isPromo
+        ? isTwoForOne
+          ? '2x1'
+          : normalizePromoType(selectedPromo?.promoType)
+        : undefined,
+      promoCompanion: isPromo && isTwoForOne
+        ? {
+            name: appointmentForm.companionName.trim(),
+            phone: appointmentForm.companionPhone.trim() || undefined,
+            system: selectedPromo?.recommendedSystem || 'Sistema',
+            level: appointmentForm.designLevel,
+            price: selectedPromo?.price,
+          }
+        : undefined,
+      serviceName: isPromo ? undefined : selectedService?.title || appointmentForm.serviceChoiceLabel,
+      customDetails: designFields,
+      removalDetails: serviceType === 'removal' ? { type: 'sistemas', spaManicure: false } : undefined,
+      date: appointmentForm.date,
+      timeSlot: appointmentForm.timeSlot,
+      locationType: appointmentForm.locationType,
+      homeAddress: appointmentForm.locationType === 'home' ? appointmentForm.homeAddress.trim() : undefined,
+      status: appointmentForm.status,
+      totalPrice: Number(appointmentForm.totalPrice),
+      depositRequired: Number(appointmentForm.depositRequired),
+      depositPaid: appointmentForm.depositPaid,
+      paymentMethod: appointmentForm.paymentMethod,
+      paymentOperationNumber: appointmentForm.paymentOperationNumber.trim() || undefined,
+      photos: appointmentForm.referencePhoto
+        ? [appointmentForm.referencePhoto, ...preservedPhotos]
+        : preservedPhotos,
+      notes: appointmentForm.notes.trim() || undefined,
+    };
+
     if (editingAppointmentId) {
-      // Modificar cita existente
-      updateAppointment(editingAppointmentId, {
-        clientName: appointmentForm.clientName.trim(),
-        clientPhone: appointmentForm.clientPhone.trim(),
-        clientInstagram: appointmentForm.clientInstagram.trim() || undefined,
-        serviceType: appointmentForm.serviceType,
-        promoDesignTitle: appointmentForm.serviceType === 'promotion' ? appointmentForm.promoDesignTitle : undefined,
-        date: appointmentForm.date,
-        timeSlot: appointmentForm.timeSlot,
-        locationType: appointmentForm.locationType,
-        homeAddress: appointmentForm.locationType === 'home' ? appointmentForm.homeAddress.trim() : undefined,
-        status: appointmentForm.status,
-        totalPrice: Number(appointmentForm.totalPrice),
-        depositRequired: Number(appointmentForm.depositRequired),
-        depositPaid: appointmentForm.depositPaid,
-        paymentMethod: appointmentForm.paymentMethod,
-        notes: appointmentForm.notes.trim() || undefined,
-      });
+      updateAppointment(editingAppointmentId, appointmentData);
       triggerToast('✓ Cita modificada y guardada correctamente.');
     } else {
-      // Grabar nueva cita
-      createAppointment({
-        clientName: appointmentForm.clientName.trim(),
-        clientPhone: appointmentForm.clientPhone.trim(),
-        clientInstagram: appointmentForm.clientInstagram.trim() || undefined,
-        serviceType: appointmentForm.serviceType,
-        promoDesignTitle: appointmentForm.serviceType === 'promotion' ? appointmentForm.promoDesignTitle : undefined,
-        date: appointmentForm.date,
-        timeSlot: appointmentForm.timeSlot,
-        locationType: appointmentForm.locationType,
-        homeAddress: appointmentForm.locationType === 'home' ? appointmentForm.homeAddress.trim() : undefined,
-        status: appointmentForm.status,
-        totalPrice: Number(appointmentForm.totalPrice),
-        depositRequired: Number(appointmentForm.depositRequired),
-        depositPaid: appointmentForm.depositPaid,
-        paymentMethod: appointmentForm.paymentMethod,
-        notes: appointmentForm.notes.trim() || undefined,
-      });
+      createAppointment(appointmentData);
       triggerToast('✓ Nueva cita registrada en la agenda exitosamente.');
     }
     setShowAppointmentModal(false);
@@ -4939,6 +5147,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                           setDraftUserCoins(usr.beeCoins || 0);
                           setDraftUserVisits(usr.visitsCount || 0);
                           setDraftUserBirthDate(usr.birthDate || '');
+                          setDraftUserDiscountPercent(String(usr.discountPercent ?? 0));
                         }
                       };
 
@@ -5003,7 +5212,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                                 }}
                                 className={`py-1.5 px-3 rounded-xl border text-xs font-['Cinzel'] font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs ml-auto ${
                                   isExpanded
-                                    ? 'bg-[#5D3704] text-[#FAF7F2] border-[#5D3704]'
+                                    ? 'bg-[#FDFBF7] text-[#6B4324] border-[#C5A059] hover:bg-[#F2E5D5]'
                                     : 'bg-[#FDFBF7] text-[#5D3704] border-[#C5A059] hover:bg-[#F2E5D5]'
                                 }`}
                               >
@@ -5138,12 +5347,40 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                                         />
                                       </div>
 
+                                      {/* Campo Descuento Activo (%) */}
+                                      <div>
+                                        <label className="text-[11px] font-['Cinzel'] font-bold text-[#5D3704] block mb-1">
+                                          Descuento Activo (%)
+                                        </label>
+                                        <div className="relative">
+                                          <input
+                                            type="number"
+                                            min={0}
+                                            max={100}
+                                            step={1}
+                                            inputMode="decimal"
+                                            value={draftUserDiscountPercent}
+                                            onChange={(e) => setDraftUserDiscountPercent(e.target.value)}
+                                            placeholder="0"
+                                            className="w-full pr-8 px-3 py-2 bg-white border border-[#C5A059] rounded-xl font-mono text-xs font-bold text-[#5D3704] focus:outline-none focus:ring-1 focus:ring-[#5D3704]"
+                                          />
+                                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#8C6B1C]">%</span>
+                                        </div>
+                                        <p className="text-[10px] font-['Marcellus'] text-[#7A614A] mt-1">
+                                          Se aplica en citas y pedidos Press-On cuando la clienta esté iniciada. Deja 0 o vacío para desactivarlo.
+                                        </p>
+                                      </div>
+
                                       {/* Botón Guardar con degradación/ascenso VIP automático */}
                                       <button
                                         type="button"
                                         onClick={() => {
                                           const isVip = draftUserVisits >= 4;
                                           const stampsCount = draftUserVisits <= 10 ? draftUserVisits : ((draftUserVisits - 1) % 10) + 1;
+                                          const parsedDiscount = Number(draftUserDiscountPercent);
+                                          const discountPercent = Number.isFinite(parsedDiscount)
+                                            ? Math.min(100, Math.max(0, parsedDiscount))
+                                            : 0;
                                           const updatedUser: UserProfile = {
                                             ...usr,
                                             beeCoins: draftUserCoins,
@@ -5151,11 +5388,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                                             stampsCount,
                                             isVip,
                                             birthDate: draftUserBirthDate,
+                                            discountPercent,
                                           };
                                           updateUserProfile(updatedUser);
-                                          triggerToast(`✓ ¡Datos y saldo de ${usr.firstName} actualizados (${isVip ? 'Estatus VIP 👑' : 'Estatus Regular'})!`);
+                                          triggerToast(`✓ ¡Datos y saldo de ${usr.firstName} actualizados (${isVip ? 'Estatus VIP 👑' : 'Estatus Regular'})${discountPercent > 0 ? ` · Descuento ${discountPercent}%` : ''}!`);
                                         }}
-                                        className="w-full py-2.5 px-4 rounded-xl bg-[#5D3704] hover:bg-[#432702] text-[#FAF7F2] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-2"
+                                        className="w-full py-2.5 px-4 rounded-xl bg-[#FDFBF7] hover:bg-[#F2E5D5] text-[#6B4324] border border-[#C5A059] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-2xs transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-2"
                                       >
                                         <Save className="w-3.5 h-3.5" />
                                         <span>Guardar Cambios</span>
@@ -6693,42 +6931,134 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                 <div>
                   <label className="block font-semibold text-[#48372A] mb-1">Tipo de Servicio</label>
                   <select
-                    value={appointmentForm.serviceType}
-                    onChange={(e) => setAppointmentForm((p) => ({ ...p, serviceType: e.target.value as any }))}
+                    value={appointmentForm.serviceChoice}
+                    onChange={(e) => handleServiceChoiceChange(e.target.value)}
                     className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
                   >
-                    <option value="promotion">Promoción Catálogo (S/. 60)</option>
-                    <option value="custom">Servicio Personalizado</option>
-                    <option value="removal">Retiro de Sistema & Spa</option>
+                    {!manualAppointmentServiceOptions.some((s) => `service:${s.id}` === appointmentForm.serviceChoice) &&
+                      !manualAppointmentSystemPromos.some((p) => `promo:${p.id}` === appointmentForm.serviceChoice) && (
+                        <option value={appointmentForm.serviceChoice}>{appointmentForm.serviceChoiceLabel}</option>
+                      )}
+                    <optgroup label="Nuestros Servicios">
+                      {manualAppointmentServiceOptions.map((service) => (
+                        <option key={service.id} value={`service:${service.id}`}>
+                          {service.title}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Promociones de Sistemas">
+                      {manualAppointmentSystemPromos.map((promo) => (
+                        <option key={promo.id} value={`promo:${promo.id}`}>
+                          {promo.title} · S/. {promo.price}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+                </div>
+              </div>
+
+              {isManualTwoForOnePromo && (
+                <div className="p-3 rounded-xl bg-[#F5EBE1] border border-[#D5C6B1] grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-[#48372A] mb-1">
+                      Nombre de la Acompañante
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ej: Camila Rojas"
+                      value={appointmentForm.companionName}
+                      onChange={(e) =>
+                        setAppointmentForm((p) => ({ ...p, companionName: e.target.value }))
+                      }
+                      className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-[#48372A] mb-1">
+                      Teléfono WhatsApp de la Acompañante
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="+51 987 654 321"
+                      value={appointmentForm.companionPhone}
+                      onChange={(e) =>
+                        setAppointmentForm((p) => ({ ...p, companionPhone: e.target.value }))
+                      }
+                      className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-[#48372A] mb-1">Complejidad del Diseño</label>
+                  <select
+                    value={appointmentForm.designLevel}
+                    onChange={(e) =>
+                      setAppointmentForm((p) => ({ ...p, designLevel: e.target.value as DesignLevel }))
+                    }
+                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
+                  >
+                    <option value="sencillo">Sutil</option>
+                    <option value="moderado">Moderado</option>
+                    <option value="complejo">Complejo</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-[#48372A] mb-1">Largo de la uña</label>
+                  <select
+                    value={appointmentForm.nailLengthId}
+                    onChange={(e) => setAppointmentForm((p) => ({ ...p, nailLengthId: e.target.value }))}
+                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
+                  >
+                    {NAIL_LENGTHS.map((length) => (
+                      <option key={length.id} value={length.id}>
+                        {length.range.replace(' - ', ' | ')}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-[#48372A] mb-1">Forma de la uña</label>
+                  <select
+                    value={appointmentForm.nailShapeId}
+                    onChange={(e) => setAppointmentForm((p) => ({ ...p, nailShapeId: e.target.value }))}
+                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
+                  >
+                    {MANUAL_APPOINTMENT_SHAPES.map((shape) => (
+                      <option key={shape.id} value={shape.id}>
+                        {shape.name}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block font-semibold text-[#48372A] mb-1">
-                  Detalle / Diseño Seleccionado
+                  Foto de Referencia del Diseño (Opcional)
                 </label>
-                {appointmentForm.serviceType === 'promotion' ? (
-                  <select
-                    value={appointmentForm.promoDesignTitle}
-                    onChange={(e) => setAppointmentForm((p) => ({ ...p, promoDesignTitle: e.target.value }))}
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
-                  >
-                    {promoDesigns.map((d) => (
-                      <option key={d.id} value={d.title}>
-                        {d.title} ({d.collection})
-                      </option>
-                    ))}
-                  </select>
-                ) : (
+                <div className="flex items-center gap-2">
                   <input
-                    type="text"
-                    placeholder="Ej: Set Almendra Polygel con Lazos y Cristales"
-                    value={appointmentForm.promoDesignTitle}
-                    onChange={(e) => setAppointmentForm((p) => ({ ...p, promoDesignTitle: e.target.value }))}
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
+                    type="file"
+                    accept="image/*"
+                    onChange={handleManualReferencePhoto}
+                    className="flex-1 text-[11px] text-[#7A6655] file:mr-2 file:px-3 file:py-2 file:rounded-xl file:border-0 file:bg-[#F5EBE1] file:text-[#5D3704] file:font-semibold file:cursor-pointer"
                   />
-                )}
+                  {appointmentForm.referencePhoto && (
+                    <button
+                      type="button"
+                      onClick={() => setLightboxImage(appointmentForm.referencePhoto || null)}
+                      className="p-1.5 rounded-lg border border-[#D5C6B1] bg-white hover:bg-[#F5EBE1] cursor-pointer shrink-0"
+                      title="Ver foto de referencia"
+                    >
+                      <ImageIcon className="w-4 h-4 text-[#8C6B1C]" />
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -6767,7 +7097,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                     onChange={(e) => setAppointmentForm((p) => ({ ...p, locationType: e.target.value as any }))}
                     className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
                   >
-                    <option value="studio">En Estudio (Surco)</option>
+                    <option value="studio">En Estudio</option>
                     <option value="home">A Domicilio</option>
                   </select>
                 </div>
@@ -6789,7 +7119,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
 
               {appointmentForm.locationType === 'home' && (
                 <div>
-                  <label className="block font-semibold text-[#48372A] mb-1">Dirección a Domicilio</label>
+                  <label className="block font-semibold text-[#48372A] mb-1">Dirección de la Clienta</label>
                   <input
                     type="text"
                     placeholder="Distrito, Calle, Número y Referencia"
@@ -6800,7 +7130,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block font-semibold text-[#48372A] mb-1">Total (S/.)</label>
                   <input
@@ -6832,6 +7162,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                     <option value="plin">Plin</option>
                     <option value="bcp">BCP (Transferencia)</option>
                   </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-[#48372A] mb-1">Código de Operación</label>
+                  <input
+                    type="text"
+                    placeholder="Ej: 12345678"
+                    value={appointmentForm.paymentOperationNumber}
+                    onChange={(e) =>
+                      setAppointmentForm((p) => ({ ...p, paymentOperationNumber: e.target.value }))
+                    }
+                    className="w-full p-2 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono"
+                  />
                 </div>
               </div>
 
@@ -7816,8 +8159,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                                     isDisabled
                                       ? 'bg-rose-100 border-rose-400 text-rose-800 line-through font-bold shadow-2xs'
                                       : isSelected
-                                      ? 'bg-[#5D3704] text-white border-[#5D3704] ring-2 ring-[#C29D38]'
-                                      : 'bg-[#FAF7F2] hover:bg-[#F5EBE1] border-[#E3D6C3] text-[#5D3704]'
+                                      ? 'bg-[#F2E5D5] text-[#5D3704] border border-[#C5A059] ring-1 ring-[#D4AF37]/60 shadow-xs font-bold'
+                                      : 'bg-[#FAF7F2] hover:bg-[#F5EBE1] border border-[#E3D6C3] text-[#5D3704]'
                                   }`}
                                   title={
                                     isDisabled
@@ -7879,7 +8222,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                           Marcar / Desmarcar Horarios Bloqueados Individuales para esta fecha:
                         </span>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono text-xs">
-                          {['07:00 AM', '09:30 AM', '12:00 PM', '02:30 PM', '05:00 PM', '07:30 PM'].map((slot) => {
+                          {['07:00 AM', '09:30 AM', '12:00 PM', '02:30 PM', '05:00 PM', '07:30 PM', '10:00 PM'].map((slot) => {
                             const isSlotDisabled = (tempDisabledTimeSlots[selectedCalendarDate] || []).includes(slot);
                             const isDayDisabled = tempDisabledDates.includes(selectedCalendarDate);
 
@@ -7927,8 +8270,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                                 onClick={() => setTempDayModality((prev) => ({ ...prev, [selectedCalendarDate]: opt.id as 'studio' | 'home' | 'both' }))}
                                 className={`py-2 px-2 rounded-xl border text-[10px] font-['Cinzel'] font-bold transition-all cursor-pointer ${
                                   isActive
-                                    ? 'bg-[#5D3704] text-white border-[#5D3704] ring-1 ring-[#C29D38]'
-                                    : 'bg-[#FAF7F2] hover:bg-[#F5EBE1] border-[#E3D6C3] text-[#5D3704]'
+                                    ? 'bg-[#F2E5D5] text-[#5D3704] border border-[#C5A059] ring-1 ring-[#D4AF37]/60 shadow-xs font-bold'
+                                    : 'bg-[#FAF7F2] hover:bg-[#F5EBE1] border border-[#E3D6C3] text-[#5D3704]'
                                 }`}
                               >
                                 {opt.label}

@@ -34,6 +34,30 @@ export const CatbeeAssistantModal: React.FC = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const lastUserQueryRef = useRef<string>('');
 
+  // El asistente se detiene justo por encima del borde superior del footer
+  // cuando este entra en pantalla, sin invadir nunca la zona de derechos.
+  const [bubbleBottom, setBubbleBottom] = useState(24);
+  const catbeeSize = 110;
+  const chatBottom = bubbleBottom + catbeeSize + 8;
+
+  useEffect(() => {
+    const updateBottomLimit = () => {
+      const footer = document.querySelector('footer');
+      if (!footer) return;
+      const footerTop = footer.getBoundingClientRect().top;
+      const cornerGap = window.innerWidth >= 640 ? 24 : 16;
+      const limit = Math.max(cornerGap, window.innerHeight - footerTop + 12);
+      setBubbleBottom((prev) => (prev === limit ? prev : limit));
+    };
+    updateBottomLimit();
+    window.addEventListener('scroll', updateBottomLimit, { passive: true });
+    window.addEventListener('resize', updateBottomLimit);
+    return () => {
+      window.removeEventListener('scroll', updateBottomLimit);
+      window.removeEventListener('resize', updateBottomLimit);
+    };
+  }, []);
+
   // Initial welcome message from Catbee
   const initialWelcomeText =
     catbeeConfig?.customWelcomeMessage ||
@@ -493,7 +517,10 @@ Para esta consulta específica o detalles a medida, puedes ponerte en contacto d
       {/* ============================================================== */}
       {/* 1. BURBUJA FLOTANTE FIJA & TOOLTIP EN ESQUINA INFERIOR DERECHA */}
       {/* ============================================================== */}
-      <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 flex flex-col items-end pointer-events-auto select-none">
+      <div
+        className="fixed right-4 sm:right-6 z-30 flex flex-col items-end pointer-events-auto select-none"
+        style={{ bottom: `${bubbleBottom}px` }}
+      >
         {/* Tooltip / Globito emergente flotante inicial (Compacto y Delicado) */}
         {!isOpen && showTooltip && (
           <div
@@ -529,7 +556,7 @@ Para esta consulta específica o detalles a medida, puedes ponerte en contacto d
           onClick={toggleChat}
           onMouseEnter={() => setShowTooltip(true)}
           className="relative group p-0 bg-transparent border-0 outline-none hover:scale-110 active:scale-95 transition-all duration-300 cursor-pointer flex items-center justify-center select-none"
-          style={{ width: '82px', height: '82px' }}
+          style={{ width: `${catbeeSize}px`, height: `${catbeeSize}px` }}
           title="Abrir chat con Catbee, Asistente de IA"
         >
           {/* Brillo difuminado suave alrededor del personaje al pasar el cursor o hacer clic */}
@@ -548,7 +575,13 @@ Para esta consulta específica o detalles a medida, puedes ponerte en contacto d
       {/* 2. VENTANA DE CHAT DE CATBEE (MODAL ESTILIZADO)               */}
       {/* ============================================================== */}
       {isOpen && (
-        <div className="fixed bottom-26 right-4 sm:bottom-28 sm:right-6 z-[9995] w-[92vw] sm:w-[390px] md:w-[410px] h-[540px] max-h-[82vh] rounded-3xl bg-[#FAF7F2] border-2 border-[#D4AF37] shadow-[0_16px_50px_rgba(93,55,4,0.45),0_0_25px_rgba(212,175,55,0.3)] flex flex-col overflow-hidden animate-fadeIn">
+        <div
+          className="fixed right-4 sm:right-6 z-[9995] w-[92vw] sm:w-[390px] md:w-[410px] h-[540px] rounded-3xl bg-[#FAF7F2] border-2 border-[#D4AF37] shadow-[0_16px_50px_rgba(93,55,4,0.45),0_0_25px_rgba(212,175,55,0.3)] flex flex-col overflow-hidden animate-fadeIn"
+          style={{
+            bottom: `${chatBottom}px`,
+            maxHeight: `min(540px, calc(100vh - ${chatBottom + 16}px))`,
+          }}
+        >
           {/* Header del Chat con Fondo de Patrón de Abejitas */}
           <div
             className="px-4 py-3 border-b border-[#D4AF37] text-[#5D3704] flex items-center justify-between shrink-0 shadow-xs relative rounded-t-3xl"
