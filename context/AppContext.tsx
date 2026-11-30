@@ -387,6 +387,36 @@ const filterActiveSalesRecords = <T extends SalesRecord>(
     (record) => !!record?.id && !deletedIds.includes(record.id) && !isLegacySampleSalesRecord(record)
   );
 
+/**
+ * Une promociones por ID sin borrar ni sobrescribir configuraciones ya guardadas.
+ * Los campos que solo existen en una de las dos listas se conservan siempre;
+ * cuando ambas tienen el mismo ID gana la edición más reciente (o la local si
+ * ninguna tiene `updatedAt`, para no perder cambios del panel).
+ */
+const mergePromoDesignsById = (
+  local: PromoDesign[] | undefined,
+  remote: PromoDesign[] | undefined
+): PromoDesign[] => {
+  const byId = new Map<string, PromoDesign>();
+  for (const design of local || []) {
+    if (design?.id) byId.set(design.id, design);
+  }
+  for (const design of remote || []) {
+    if (!design?.id) continue;
+    const current = byId.get(design.id);
+    if (!current) {
+      byId.set(design.id, design);
+      continue;
+    }
+    const localTime = Date.parse(current.updatedAt || '') || 0;
+    const remoteTime = Date.parse(design.updatedAt || '') || 0;
+    const winner = remoteTime > localTime ? design : current;
+    const fallback = winner === design ? current : design;
+    byId.set(design.id, { ...fallback, ...winner });
+  }
+  return Array.from(byId.values());
+};
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentView, setCurrentView] = useState<'home' | 'promotions' | 'custom' | 'admin'>('home');
   const [isAdmin, setIsAdmin] = useState(false);
@@ -1467,8 +1497,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     unsubs.push(
       subscribeToPromoDesigns((designs) => {
         if (designs && designs.length > 0) {
-          setPromoDesigns(designs);
-          safeSetLocalStorage(PROMOS_STORAGE_KEY, JSON.stringify(designs));
+          setPromoDesigns((prev) => {
+            // Nunca reemplazar configuraciones locales por un snapshot remoto:
+            // cada promoción se conserva y se fusiona por su propio ID.
+            const merged = mergePromoDesignsById(prev, designs);
+            safeSetLocalStorage(PROMOS_STORAGE_KEY, JSON.stringify(merged));
+            return merged;
+          });
         }
       })
     );
@@ -2265,8 +2300,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             });
           }
           if (Array.isArray(remote.promoDesigns) && remote.promoDesigns.length > 0) {
-            setPromoDesigns(remote.promoDesigns);
-            safeSetLocalStorage('gabee_studio_designs', JSON.stringify(remote.promoDesigns));
+            const localPromos = safeGetLocalStorage<PromoDesign[]>(PROMOS_STORAGE_KEY, []);
+            const mergedPromos = mergePromoDesignsById(localPromos, remote.promoDesigns);
+            safeSetLocalStorage(PROMOS_STORAGE_KEY, JSON.stringify(mergedPromos));
+            setPromoDesigns(mergedPromos);
           }
           if (Array.isArray(remote.pressOnCatalog) && remote.pressOnCatalog.length > 0) {
             setPressOnCatalog(remote.pressOnCatalog);
@@ -2689,6 +2726,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newDesign: PromoDesign = {
       ...designData,
       id: `promo-${Date.now()}`,
+      updatedAt: new Date().toISOString(),
     };
     setPromoDesigns((prev) => {
       const updated = [...prev, newDesign];
@@ -2703,7 +2741,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setPromoDesigns((prev) => {
       const updated = prev.map((p) => {
         if (p.id === id) {
-          updatedDesign = { ...p, ...updates };
+          updatedDesign = { ...p, ...updates, updatedAt: new Date().toISOString() };
           return updatedDesign;
         }
         return p;
@@ -2787,7 +2825,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const prevOp = String(previousAppointment?.paymentOperationNumber || '').trim();
       const nextOp = String(updatedAppointment.paymentOperationNumber || '').trim();
       const opNowProvided = !!nextOp && nextOp !== prevOp;
-      if (opNowProvided) {
+      // La Clienta 2 se completa en el último paso: actualizar Telegram aunque
+      // el número de operación ya estuviera registrado.
+      const companionNowProvided =
+        !!updatedAppointment.promoCompanion &&
+        JSON.stringify(updatedAppointment.promoCompanion) !==
+          JSON.stringify(previousAppointment?.promoCompanion || null);
+      if (opNowProvided || companionNowProvided) {
         void notifyTelegramAppointment(updatedAppointment);
       }
     }
@@ -3087,6 +3131,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const detallesDiseno = appointment.notes?.trim() || appointment.promoDesignTitle || 'Diseño según catálogo / referencia';
 
+    const formatSystemLabel = (value?: string): string => {
+      const labels: Record<string, string> = {
+        polygel: 'Polygel',
+        softgel: 'Soft Gel',
+        builder_gel: 'Builder Gel',
+        builder: 'Builder Gel',
+        acrilicas: 'Acrílicas',
+        esmaltado_gel: 'Esmaltado en Gel',
+        rubber: 'Rubber',
+      };
+      return value ? labels[value] || value : 'Sistema promocional';
+    };
+    const formatLevelLabel = (value?: string): string =>
+      value === 'sencillo' ? 'Sutil (S)' : value === 'complejo' ? 'Complejo (C)' : 'Moderado (M)';
 
     let lines: string[] = [];
 
@@ -3134,11 +3192,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         '*✦ CONFIRMACIÓN DE CITA PROMOCIONAL | GABEE STUDIO ✦*',
         `*✧ Reserva:* ${resCode}`,
         '──────────────────────────',
-        `*✧ Cliente:* ${clientName}`,
+        `*✧ Clienta 1:* ${clientName}`,
         `*✧ WhatsApp:* ${clientPhone}`,
-        '*✧ Nivel del Diseño:* Moderado (M) - Incluido en Promoción',
-        `*✧ Forma de la punta:* ${formaText}`,
-        `*✧ Largo de la Uña:* ${largoText}`,
+        `*✧ Sistema Clienta 1:* ${formatSystemLabel(appointment.customDetails?.system)}`,
+        `*✧ Nivel Clienta 1:* ${formatLevelLabel(appointment.customDetails?.level)} - Incluido en Promoción`,
+        ...(['rubber', 'esmaltado_gel'].includes(String(appointment.customDetails?.system || ''))
+          ? []
+          : [`*✧ Forma de la punta:* ${formaText}`, `*✧ Largo de la Uña:* ${largoText}`]),
         `*✧ Detalles del Diseño:* ${detallesDiseno}`,
         `*✧ Fecha:* ${fecha}`,
         `*✧ Hora:* ${hora}`,
@@ -3158,25 +3218,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         '*¡Hola Gaby! Ya realicé mi pago correspondiente para agendar mi cita. ¡Muchas gracias! ♡*',
       ];
 
-      // SOLO PROMO 2x1: línea adicional al final con los datos esenciales de la acompañante.
+      // SOLO PROMO 2x1: datos completos de la Clienta 2 en la misma reserva.
       const linkedPromo = appointment.promoDesignId
         ? promoDesigns.find((p) => p.id === appointment.promoDesignId)
         : undefined;
       if ((appointment.promoType || linkedPromo?.promoType) === '2x1' && appointment.promoCompanion) {
         const companion = appointment.promoCompanion;
-        const companionLevel =
-          companion.level === 'complejo' ? 'Complejo (C)' : companion.level === 'sencillo' ? 'Sutil (S)' : 'Moderado (M)';
-        const companionSystemLabel: Record<string, string> = {
-          polygel: 'Polygel',
-          softgel: 'Soft Gel',
-          builder_gel: 'Builder Gel',
-          builder: 'Builder Gel',
-          acrilicas: 'Acrílicas',
-          esmaltado_gel: 'Esmaltado en Gel',
-          rubber: 'Rubber',
-        };
         lines.push(
-          `Acompañante 2x1: ${companion.name || 'Sin nombre'} · Tel: ${companion.phone || 'Sin teléfono'} · ${companionSystemLabel[companion.system] || companion.system || 'Sistema promocional'} / ${companionLevel}`
+          `*✧ Clienta 2 (2x1):* ${companion.name || 'Sin nombre'} · WhatsApp: ${companion.phone || 'Sin WhatsApp'}`
+        );
+        lines.push(
+          `*✧ Sistema / Nivel Clienta 2:* ${formatSystemLabel(companion.system)} / ${formatLevelLabel(companion.level)}`
         );
       }
     }
@@ -3191,8 +3243,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         `*✧ Nivel del Diseño:* ${levelText}`,
       ];
 
-      // Eliminar 'Forma de la Uña' y 'Largo de la Uña' específicamente en Esmaltado Permanente
-      if (!isEsmaltado) {
+      // Omitir forma y largo en Esmaltado en Gel y en Base Rubber.
+      const isRubber = appointment.customDetails?.system === 'rubber';
+      if (!isEsmaltado && !isRubber) {
         lines.push(`*✧ Forma de la punta:* ${formaText}`);
         lines.push(`*✧ Largo de la Uña:* ${largoText}`);
       }
