@@ -1301,16 +1301,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
   const [isSyncingSheets, setIsSyncingSheets] = useState(false);
 
+  /** Migra solo la plantilla promocional guardada para incluir los marcadores de la 2.ª clienta. */
+  const normalizePromoSistemasTemplate = (value: StudioSettings): StudioSettings => {
+    const current = value.waTemplatePromoSistemas;
+    if (typeof current !== 'string' || current.includes('{cliente_2}')) return value;
+    const withClients = current.replace(
+      '*✧ WhatsApp:* {whatsapp}',
+      '*✧ WhatsApp:* {whatsapp}\n*✧ Cliente 2:* {cliente_2}\n*✧ WhatsApp 2:* {whatsapp_2}'
+    );
+    const updated = withClients.replace(
+      '*✧ Nivel del Diseño:* Moderado (M) - Incluido en Promoción',
+      '*✧ Nivel del Diseño:* {nivel}\n*✧ Nivel del Diseño 2:* {nivel_2}'
+    );
+    if (updated === current) return value;
+    return { ...value, waTemplatePromoSistemas: updated };
+  };
+
   const [settings, setSettings] = useState<StudioSettings>(() => {
     try {
       const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
       if (!saved) return INITIAL_SETTINGS;
       const parsed = JSON.parse(saved);
-      return {
+      return normalizePromoSistemasTemplate({
         ...INITIAL_SETTINGS,
         ...parsed,
         adminPassword: parsed.adminPassword || DEFAULT_ADMIN_PASSWORD,
-      };
+      });
     } catch {
       return INITIAL_SETTINGS;
     }
@@ -1527,11 +1543,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     unsubs.push(
       subscribeToSettings((stg) => {
         if (stg) {
-          const merged: StudioSettings = {
+          const merged: StudioSettings = normalizePromoSistemasTemplate({
             ...INITIAL_SETTINGS,
             ...stg,
             adminPassword: stg.adminPassword || DEFAULT_ADMIN_PASSWORD,
-          };
+          });
           setSettings(merged);
           safeSetLocalStorage(SETTINGS_STORAGE_KEY, JSON.stringify(merged));
         }
@@ -2294,7 +2310,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (remote && typeof remote === 'object') {
           if (remote.settings && typeof remote.settings === 'object') {
             setSettings((prev) => {
-              const merged = { ...prev, ...remote.settings };
+              const merged = normalizePromoSistemasTemplate({ ...prev, ...remote.settings });
               safeSetLocalStorage(SETTINGS_STORAGE_KEY, JSON.stringify(merged));
               return merged;
             });
@@ -3146,6 +3162,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const formatLevelLabel = (value?: string): string =>
       value === 'sencillo' ? 'Sutil (S)' : value === 'complejo' ? 'Complejo (C)' : 'Moderado (M)';
 
+    // Promo 2x1: datos de la segunda clienta y niveles permitidos en esa promoción.
+    const linkedPromo = appointment.promoDesignId
+      ? promoDesigns.find((p) => p.id === appointment.promoDesignId)
+      : undefined;
+    const isPromoTwoForOne =
+      appointment.serviceType === 'promotion' &&
+      (appointment.promoType || linkedPromo?.promoType) === '2x1' &&
+      !!appointment.promoCompanion;
+    const companion = appointment.promoCompanion;
+    const cliente2 = isPromoTwoForOne ? (companion?.name || '').trim() : '';
+    const whatsapp2 = isPromoTwoForOne ? (companion?.phone || '').trim() : '';
+
+    const allowedLevelKeys = new Set<string>();
+    const companionLevelFlags = linkedPromo?.companionAllowedLevels || linkedPromo?.allowedLevels;
+    if (companionLevelFlags) {
+      if (companionLevelFlags.sencillo) allowedLevelKeys.add('sencillo');
+      if (companionLevelFlags.moderado) allowedLevelKeys.add('moderado');
+      if (companionLevelFlags.complejo) allowedLevelKeys.add('complejo');
+    }
+    const nivel2 =
+      isPromoTwoForOne && allowedLevelKeys.size >= 2 && companion?.level
+        ? formatLevelLabel(companion.level)
+        : '';
+
     let lines: string[] = [];
 
     // CASO A: RETIRO DE SISTEMA
@@ -3192,10 +3232,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         '*✦ CONFIRMACIÓN DE CITA PROMOCIONAL | GABEE STUDIO ✦*',
         `*✧ Reserva:* ${resCode}`,
         '──────────────────────────',
-        `*✧ Clienta 1:* ${clientName}`,
+        `*✧ Cliente:* ${clientName}`,
         `*✧ WhatsApp:* ${clientPhone}`,
+        ...(cliente2 ? [`*✧ Cliente 2:* ${cliente2}`] : []),
+        ...(whatsapp2 ? [`*✧ WhatsApp 2:* ${whatsapp2}`] : []),
         `*✧ Sistema Clienta 1:* ${formatSystemLabel(appointment.customDetails?.system)}`,
-        `*✧ Nivel Clienta 1:* ${formatLevelLabel(appointment.customDetails?.level)} - Incluido en Promoción`,
+        `*✧ Nivel del Diseño:* ${levelText}`,
+        ...(nivel2 ? [`*✧ Nivel del Diseño 2:* ${nivel2}`] : []),
         ...(['rubber', 'esmaltado_gel'].includes(String(appointment.customDetails?.system || ''))
           ? []
           : [`*✧ Forma de la punta:* ${formaText}`, `*✧ Largo de la Uña:* ${largoText}`]),
@@ -3218,19 +3261,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         '*¡Hola Gaby! Ya realicé mi pago correspondiente para agendar mi cita. ¡Muchas gracias! ♡*',
       ];
 
-      // SOLO PROMO 2x1: datos completos de la Clienta 2 en la misma reserva.
-      const linkedPromo = appointment.promoDesignId
-        ? promoDesigns.find((p) => p.id === appointment.promoDesignId)
-        : undefined;
-      if ((appointment.promoType || linkedPromo?.promoType) === '2x1' && appointment.promoCompanion) {
-        const companion = appointment.promoCompanion;
-        lines.push(
-          `*✧ Clienta 2 (2x1):* ${companion.name || 'Sin nombre'} · WhatsApp: ${companion.phone || 'Sin WhatsApp'}`
-        );
-        lines.push(
-          `*✧ Sistema / Nivel Clienta 2:* ${formatSystemLabel(companion.system)} / ${formatLevelLabel(companion.level)}`
-        );
-      }
     }
     // CASO C: NUESTROS SERVICIOS (General & Esmaltado)
     else {
@@ -3317,9 +3347,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const vars: Record<string, string> = {
       codigo: resCode,
       cliente: clientName,
+      cliente_2: cliente2,
       whatsapp: clientPhone,
+      whatsapp_2: whatsapp2,
       servicio: servicioLabel,
       nivel: levelText,
+      nivel_2: nivel2,
       forma: formaText,
       largo: largoText,
       detalles: detallesDiseno,
@@ -3345,7 +3378,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     const tmpl = getWhatsAppTemplate(settings, flow);
-    const rendered = renderWhatsAppTemplate(tmpl, vars);
+    const rendered = renderWhatsAppTemplate(
+      tmpl,
+      vars,
+      flow === 'promo_sistemas' ? ['cliente_2', 'whatsapp_2', 'nivel_2'] : []
+    );
     if (rendered) {
       return `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(rendered)}`;
     }
