@@ -102,6 +102,16 @@ const getSystemDescription = (
   }
 };
 
+/** Texto de "Personaliza tu Set": descripción detallada de la promo (Admin), con respaldo genérico por sistema. */
+const getPromoBookingDescription = (
+  promo: { description?: string } | null | undefined,
+  systemId: string | undefined,
+  systemSettings: Parameters<typeof getSystemDescription>[1]
+): string => {
+  const detailedDescription = promo?.description?.trim();
+  return detailedDescription || getSystemDescription(systemId, systemSettings);
+};
+
 export const BookingModal: React.FC = () => {
   const {
     isBookingOpen,
@@ -196,7 +206,10 @@ export const BookingModal: React.FC = () => {
 
   // Target Promo Design
   const activePromo = useMemo(() => {
-    if (selectedPromoForBooking) return selectedPromoForBooking;
+    // Resolver siempre por ID para reflejar de inmediato los cambios guardados en Admin.
+    if (selectedPromoForBooking) {
+      return promoDesigns.find((p) => p.id === selectedPromoForBooking.id) || selectedPromoForBooking;
+    }
     return promoDesigns[0];
   }, [selectedPromoForBooking, promoDesigns]);
 
@@ -1159,15 +1172,7 @@ export const BookingModal: React.FC = () => {
                       </span>
                     </div>
                     <p className="text-xs font-['Marcellus'] text-[#5D3704]/90 leading-relaxed pt-1 border-t border-[#5D3704]/15">
-                      {customConfig.system === 'softgel'
-                        ? settings.systemDescSoftgel || 'Tips 100% de gel flexible prensado y adheridos con base coat foto-curada en cabina UV. Silueta perfecta, ligera y de rápida colocación.'
-                        : customConfig.system === 'builder_gel'
-                        ? settings.systemDescBuilderGel || 'Nivelación y refuerzo sobre uña natural o extensión con gel de construcción autonivelante. Ideal para fortalecer uñas frágiles y quebradizas.'
-                        : customConfig.system === 'acrilicas'
-                        ? 'Extensión esculpida con acrílico de alta resistencia y durabilidad excepcional. Ideal para estructuras firmes.'
-                        : customConfig.system === 'rubber'
-                        ? 'Base rubber de alta flexibilidad que refuerza la uña natural con un acabado resistente, ligero y de aspecto natural.'
-                        : settings.systemDescPolygel || 'Esculpido o nivelación con hibridación de gel de alta densidad. Brinda máxima resistencia, ligereza y flexibilidad con acabado natural.'}
+                      {getPromoBookingDescription(activePromo, customConfig.system, settings)}
                     </p>
                   </div>
                 </div>
@@ -1447,7 +1452,7 @@ export const BookingModal: React.FC = () => {
                                   })}
                                 </div>
                                 <p className="mt-1.5 text-[10px] font-['Marcellus'] leading-relaxed text-[#5D3704]/75">
-                                  {getSystemDescription(client.system, settings)}
+                                  {getPromoBookingDescription(activePromo, client.system, settings)}
                                 </p>
                               </div>
 
