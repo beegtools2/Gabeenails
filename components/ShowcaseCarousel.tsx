@@ -83,9 +83,48 @@ export const ShowcaseCarousel: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isHovered, setIsHovered] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [startX, setStartX] = useState(0);
-  const [scrollLeftState, setScrollLeftState] = useState(0);
-  const [dragDistance, setDragDistance] = useState(0);
+  const [isInertia, setIsInertia] = useState(false);
+
+  const dragStateRef = useRef({
+    startX: 0,
+    startY: 0,
+    startScrollLeft: 0,
+    lastX: 0,
+    lastTime: 0,
+    velocity: 0,
+    totalDistance: 0,
+    axisLock: '' as '' | 'x' | 'y',
+  });
+  const dragDistanceRef = useRef(0);
+  const inertiaFrameRef = useRef<number | null>(null);
+  const resumeTimeoutRef = useRef<number | null>(null);
+  const [autoScrollEnabled, setAutoScrollEnabled] = useState(true);
+
+  const stopInertia = () => {
+    if (inertiaFrameRef.current !== null) {
+      cancelAnimationFrame(inertiaFrameRef.current);
+      inertiaFrameRef.current = null;
+    }
+    setIsInertia(false);
+  };
+
+  const pauseAutoScrollTemporarily = (ms = 900) => {
+    setAutoScrollEnabled(false);
+    if (resumeTimeoutRef.current !== null) {
+      window.clearTimeout(resumeTimeoutRef.current);
+    }
+    resumeTimeoutRef.current = window.setTimeout(() => {
+      setAutoScrollEnabled(true);
+      resumeTimeoutRef.current = null;
+    }, ms);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (inertiaFrameRef.current !== null) cancelAnimationFrame(inertiaFrameRef.current);
+      if (resumeTimeoutRef.current !== null) window.clearTimeout(resumeTimeoutRef.current);
+    };
+  }, []);
 
   // Collect all items configured to be featured in the carousel (orden determinista inicial)
   const buildFeaturedCards = (): ShowcaseCardData[] => {
@@ -173,7 +212,7 @@ export const ShowcaseCarousel: React.FC = () => {
 
   // Handle card click according to item type
   const handleCardClick = (card: ShowcaseCardData) => {
-    if (dragDistance > 8) {
+    if (dragDistanceRef.current > 8) {
       return;
     }
 
@@ -204,120 +243,215 @@ export const ShowcaseCarousel: React.FC = () => {
     }
   };
 
-  // Continuous auto-scroll animation frame (paused ONLY when hovered)
+  const normalizeLoop = (container: HTMLDivElement) => {
+    const oneThird = container.scrollWidth / 3;
+    if (oneThird <= 0) return;
+    if (container.scrollLeft >= oneThird * 2) {
+      container.scrollLeft -= oneThird;
+    } else if (container.scrollLeft <= oneThird * 0.5) {
+      container.scrollLeft += oneThird;
+    }
+  };
+
+  const startInertia = (initialVelocity: number) => {
+    const container = containerRef.current;
+    if (!container) return;
+    stopInertia();
+
+    let velocity = initialVelocity;
+    if (Math.abs(velocity) < 0.02) {
+      pauseAutoScrollTemporarily(700);
+      return;
+    }
+
+    setIsInertia(true);
+    const decay = 0.95;
+    const minVelocity = 0.02;
+
+    const step = () => {
+      const el = containerRef.current;
+      if (!el) {
+        setIsInertia(false);
+        inertiaFrameRef.current = null;
+        return;
+      }
+      el.scrollLeft -= velocity * 16;
+      normalizeLoop(el);
+      velocity *= decay;
+      if (Math.abs(velocity) < minVelocity) {
+        setIsInertia(false);
+        inertiaFrameRef.current = null;
+        pauseAutoScrollTemporarily(700);
+        return;
+      }
+      inertiaFrameRef.current = requestAnimationFrame(step);
+    };
+
+    inertiaFrameRef.current = requestAnimationFrame(step);
+  };
+
+  // Continuous auto-scroll animation frame (paused on hover/drag/inertia/manual pause)
   useEffect(() => {
     const container = containerRef.current;
     if (!container || displayItems.length === 0) return;
 
     let animationFrameId: number;
-    const speed = 0.65; // Smooth slow marquee speed
+    const speed = 0.55;
 
     const animate = () => {
-      if (!isHovered && !isDragging && container) {
-        container.scrollLeft += speed;
-
-        const oneThird = container.scrollWidth / 3;
-        if (container.scrollLeft >= oneThird * 2) {
-          container.scrollLeft -= oneThird;
-        } else if (container.scrollLeft <= 0) {
-          container.scrollLeft += oneThird;
-        }
+      const el = containerRef.current;
+      if (el && autoScrollEnabled && !isHovered && !isDragging && !isInertia) {
+        el.scrollLeft += speed;
+        normalizeLoop(el);
       }
       animationFrameId = requestAnimationFrame(animate);
     };
 
     animationFrameId = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [isHovered, isDragging, displayItems.length]);
+  }, [autoScrollEnabled, isHovered, isDragging, isInertia, displayItems.length]);
 
   // Initial scroll position to the middle third for smooth bidirectional wrapping
   useEffect(() => {
     const container = containerRef.current;
-    if (container && container.scrollLeft === 0 && container.scrollWidth > 0) {
+    if (container && container.scrollWidth > 0) {
       const oneThird = container.scrollWidth / 3;
-      if (oneThird > 0) {
+      if (oneThird > 0 && container.scrollLeft < oneThird * 0.5) {
         container.scrollLeft = oneThird;
       }
     }
   }, [displayItems.length]);
 
-  // Mouse Drag Handlers with inertia and continuous smooth scrolling during drag
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (!containerRef.current) return;
+  const beginDrag = (clientX: number, clientY: number) => {
+    const container = containerRef.current;
+    if (!container) return;
+    stopInertia();
+    if (resumeTimeoutRef.current !== null) {
+      window.clearTimeout(resumeTimeoutRef.current);
+      resumeTimeoutRef.current = null;
+    }
+    setAutoScrollEnabled(false);
     setIsDragging(true);
-    setStartX(e.pageX - containerRef.current.offsetLeft);
-    setScrollLeftState(containerRef.current.scrollLeft);
-    setDragDistance(0);
+    dragDistanceRef.current = 0;
+    dragStateRef.current = {
+      startX: clientX,
+      startY: clientY,
+      startScrollLeft: container.scrollLeft,
+      lastX: clientX,
+      lastTime: performance.now(),
+      velocity: 0,
+      totalDistance: 0,
+      axisLock: '',
+    };
   };
 
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging || !containerRef.current) return;
-    e.preventDefault();
-    const x = e.pageX - containerRef.current.offsetLeft;
-    const walk = (x - startX) * 1.5;
-    setDragDistance(Math.abs(walk));
-    containerRef.current.scrollLeft = scrollLeftState - walk;
+  const moveDrag = (clientX: number, clientY: number) => {
+    const container = containerRef.current;
+    if (!container || !isDragging) return;
+    const now = performance.now();
+    const state = dragStateRef.current;
+    const deltaX = clientX - state.startX;
+    const deltaY = clientY - state.startY;
 
-    const oneThird = containerRef.current.scrollWidth / 3;
-    if (containerRef.current.scrollLeft >= oneThird * 2) {
-      containerRef.current.scrollLeft -= oneThird;
-      setScrollLeftState(containerRef.current.scrollLeft);
-      setStartX(x);
-    } else if (containerRef.current.scrollLeft <= 0) {
-      containerRef.current.scrollLeft += oneThird;
-      setScrollLeftState(containerRef.current.scrollLeft);
-      setStartX(x);
+    if (!state.axisLock) {
+      const absX = Math.abs(deltaX);
+      const absY = Math.abs(deltaY);
+      if (absX < 4 && absY < 4) return;
+      if (absY > absX * 1.1) {
+        state.axisLock = 'y';
+        setIsDragging(false);
+        dragDistanceRef.current = 0;
+        pauseAutoScrollTemporarily(400);
+        return;
+      }
+      state.axisLock = 'x';
+    }
+
+    if (state.axisLock === 'y') return;
+
+    const walk = deltaX;
+    container.scrollLeft = state.startScrollLeft - walk;
+
+    const dt = Math.max(now - state.lastTime, 1);
+    const instantVelocity = (clientX - state.lastX) / dt; // px/ms
+    state.velocity = state.velocity * 0.75 + instantVelocity * 0.25;
+    state.lastX = clientX;
+    state.lastTime = now;
+    state.totalDistance = Math.abs(deltaX);
+    dragDistanceRef.current = state.totalDistance;
+
+    normalizeLoop(container);
+    // Keep drag reference aligned after loop normalization to avoid jumps
+    const oneThird = container.scrollWidth / 3;
+    if (oneThird > 0) {
+      const expected = state.startScrollLeft - walk;
+      const diff = container.scrollLeft - expected;
+      if (Math.abs(diff) > 1) {
+        state.startScrollLeft += diff;
+      }
     }
   };
 
-  const handleMouseUp = () => {
+  const endDrag = () => {
+    if (!isDragging) {
+      pauseAutoScrollTemporarily(300);
+      return;
+    }
     setIsDragging(false);
+    const velocity = dragStateRef.current.velocity;
+    if (dragStateRef.current.axisLock === 'x') {
+      startInertia(velocity);
+    } else {
+      pauseAutoScrollTemporarily(300);
+    }
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!containerRef.current) return;
+    if (e.pointerType === 'mouse') {
+      containerRef.current.setPointerCapture(e.pointerId);
+    }
+    beginDrag(e.clientX, e.clientY);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging) return;
+    if (e.pointerType === 'mouse') e.preventDefault();
+    moveDrag(e.clientX, e.clientY);
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && containerRef.current?.hasPointerCapture(e.pointerId)) {
+      containerRef.current.releasePointerCapture(e.pointerId);
+    }
+    endDrag();
+  };
+
+  const handlePointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && containerRef.current?.hasPointerCapture(e.pointerId)) {
+      containerRef.current.releasePointerCapture(e.pointerId);
+    }
+    endDrag();
+  };
+
+  const handleMouseEnter = (e: React.MouseEvent<HTMLDivElement>) => {
+    if ((e.nativeEvent as PointerEvent).pointerType === 'touch') return;
+    if (window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;
+    setIsHovered(true);
   };
 
   const handleMouseLeave = () => {
-    setIsDragging(false);
+    if (isDragging) endDrag();
     setIsHovered(false);
-  };
-
-  // Touch Swipe Handlers
-  const touchStartXRef = useRef(0);
-  const touchScrollLeftRef = useRef(0);
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (!containerRef.current) return;
-    setIsDragging(true);
-    touchStartXRef.current = e.touches[0].pageX - containerRef.current.offsetLeft;
-    touchScrollLeftRef.current = containerRef.current.scrollLeft;
-    setDragDistance(0);
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!isDragging || !containerRef.current) return;
-    const x = e.touches[0].pageX - containerRef.current.offsetLeft;
-    const walk = (x - touchStartXRef.current) * 1.5;
-    setDragDistance(Math.abs(walk));
-    containerRef.current.scrollLeft = touchScrollLeftRef.current - walk;
-
-    const oneThird = containerRef.current.scrollWidth / 3;
-    if (containerRef.current.scrollLeft >= oneThird * 2) {
-      containerRef.current.scrollLeft -= oneThird;
-      touchScrollLeftRef.current = containerRef.current.scrollLeft;
-      touchStartXRef.current = x;
-    } else if (containerRef.current.scrollLeft <= 0) {
-      containerRef.current.scrollLeft += oneThird;
-      touchScrollLeftRef.current = containerRef.current.scrollLeft;
-      touchStartXRef.current = x;
-    }
-  };
-
-  const handleTouchEnd = () => {
-    setIsDragging(false);
   };
 
   // Manual smooth arrow scrolling buttons
   const scrollStep = (direction: 'left' | 'right') => {
     if (!containerRef.current) return;
-    const offset = direction === 'left' ? -300 : 300;
+    stopInertia();
+    pauseAutoScrollTemporarily(1200);
+    const offset = direction === 'left' ? -320 : 320;
     containerRef.current.scrollBy({ left: offset, behavior: 'smooth' });
   };
 
@@ -345,7 +479,7 @@ export const ShowcaseCarousel: React.FC = () => {
       {/* Infinite Horizontal Carousel Track */}
       <div
         className="relative group/carousel overflow-hidden py-3"
-        onMouseEnter={() => setIsHovered(true)}
+        onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
       >
         {/* Soft edge fade gradients */}
@@ -354,17 +488,19 @@ export const ShowcaseCarousel: React.FC = () => {
 
         <div
           ref={containerRef}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          className="flex gap-4 sm:gap-5 overflow-x-auto scrollbar-none scroll-smooth select-none cursor-grab active:cursor-grabbing px-4 sm:px-6 py-2"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          onPointerLeave={() => { if (isDragging) endDrag(); }}
+          className="flex gap-4 sm:gap-5 overflow-x-auto scrollbar-none select-none cursor-grab active:cursor-grabbing px-4 sm:px-6 py-2"
           style={{
             scrollbarWidth: 'none',
             msOverflowStyle: 'none',
             WebkitOverflowScrolling: 'touch',
+            touchAction: 'pan-y',
+            overscrollBehaviorX: 'contain',
+            scrollBehavior: isDragging || isInertia ? 'auto' : 'auto',
           }}
         >
           {displayItems.map((card, index) => (
