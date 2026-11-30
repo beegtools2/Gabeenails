@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
+import { sortByCardOrder } from '../utils/cardOrderUtils';
 import { InventoryItem, InventoryVariant, StoreOrder } from '../types';
 import { INVENTORY_FALLBACK_IMAGE, normalizeInventoryImage } from '../data/catalogData';
 import { GabeeBeeMark } from './GabeeBeeMark';
@@ -35,6 +36,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({ isOpen, onClose }) => {
     openAccountModal,
     createStoreOrder,
     settings,
+    cardOrders,
   } = useApp();
 
   const [storeStep, setStoreStep] = useState<1 | 2>(1);
@@ -88,7 +90,11 @@ export const StoreModal: React.FC<StoreModalProps> = ({ isOpen, onClose }) => {
     };
   }, [isOpen]);
 
-  const availableProducts = inventoryList.filter((item) => item.active !== false && (item.stock > 0 || (item.variants || []).some((v) => v.available)));
+  const availableProducts = sortByCardOrder(
+    inventoryList.filter((item) => item.active !== false && (item.stock > 0 || (item.variants || []).some((v) => v.available))),
+    'inventory',
+    cardOrders
+  );
 
   // Filter products by search term
   const filteredProducts = availableProducts.filter((prod) => {

@@ -1,5 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { sortByCardOrder, CardOrders, CardOrderSection } from '../utils/cardOrderUtils';
 import { ServiceItem, PressOnItem, InventoryItem, PromoDesign } from '../types';
 import { Sparkles, ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react';
 
@@ -14,6 +15,13 @@ export interface ShowcaseCardData {
   originalItem: ServiceItem | PressOnItem | InventoryItem | PromoDesign;
 }
 
+const CARD_ORDER_SECTION: Record<ShowcaseItemType, CardOrderSection> = {
+  service: 'services',
+  press_on: 'pressOn',
+  inventory: 'inventory',
+  promo: 'promos',
+};
+
 /** Mezcla Fisher-Yates. Se ejecuta únicamente en el cliente. */
 function shuffleArray<T>(array: T[]): T[] {
   const result = [...array];
@@ -24,8 +32,9 @@ function shuffleArray<T>(array: T[]): T[] {
   return result;
 }
 
-/** Mezcla el orden de las categorías y de sus ítems, y los intercala tipo round-robin. */
-function buildInterleavedItems(cards: ShowcaseCardData[]): ShowcaseCardData[] {
+/** Mezcla el orden de las categorías y de sus ítems, y los intercala tipo round-robin.
+ *  Si el Admin guardó un orden para esa sección, se respeta dentro de la categoría. */
+function buildInterleavedItems(cards: ShowcaseCardData[], cardOrders: CardOrders): ShowcaseCardData[] {
   const categoryOrder: ShowcaseItemType[] = ['service', 'inventory', 'promo', 'press_on'];
   const grouped: Record<ShowcaseItemType, ShowcaseCardData[]> = {
     service: [],
@@ -38,7 +47,9 @@ function buildInterleavedItems(cards: ShowcaseCardData[]): ShowcaseCardData[] {
     if (grouped[card.type]) grouped[card.type].push(card);
   });
 
-  const shuffledGroups = shuffleArray(categoryOrder).map((type) => shuffleArray(grouped[type]));
+  const shuffledGroups = shuffleArray(categoryOrder).map((type) =>
+    cardOrders?.[CARD_ORDER_SECTION[type]]?.length > 0 ? grouped[type] : shuffleArray(grouped[type])
+  );
   const result: ShowcaseCardData[] = [];
 
   for (let index = 0; result.length < cards.length; index++) {
@@ -66,6 +77,7 @@ export const ShowcaseCarousel: React.FC = () => {
     setSelectedPromoForDetails,
     openPromoPressOnModal,
     setIsStoreModalOpen,
+    cardOrders,
   } = useApp();
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -80,8 +92,7 @@ export const ShowcaseCarousel: React.FC = () => {
     const cards: ShowcaseCardData[] = [];
 
     // 0. Featured Promo Designs (CARRUSEL ON in Admin Panel)
-    promoDesigns
-      .filter((d) => d.active !== false && d.featured === true)
+    sortByCardOrder(promoDesigns.filter((d) => d.active !== false && d.featured === true), 'promos', cardOrders)
       .forEach((d) => {
         const isPressOn = d.category === 'press_on' || d.collection?.toLowerCase().includes('press on');
         cards.push({
@@ -95,8 +106,7 @@ export const ShowcaseCarousel: React.FC = () => {
       });
 
     // 1. Featured Services
-    servicesCatalog
-      .filter((s) => s.active !== false && s.featuredInCarousel !== false)
+    sortByCardOrder(servicesCatalog.filter((s) => s.active !== false && s.featuredInCarousel !== false), 'services', cardOrders)
       .forEach((s) => {
         cards.push({
           id: `srv-${s.id}`,
@@ -109,8 +119,7 @@ export const ShowcaseCarousel: React.FC = () => {
       });
 
     // 2. Featured Press On Sets
-    pressOnCatalog
-      .filter((p) => p.featuredInCarousel !== false)
+    sortByCardOrder(pressOnCatalog.filter((p) => p.featuredInCarousel !== false), 'pressOn', cardOrders)
       .forEach((p) => {
         cards.push({
           id: `po-${p.id}`,
@@ -123,8 +132,7 @@ export const ShowcaseCarousel: React.FC = () => {
       });
 
     // 3. Featured Inventory Items (Tienda / Cuidado & Bienestar)
-    inventoryList
-      .filter((i) => i.active !== false && (i.stock ?? 0) > 0 && i.featuredInCarousel !== false)
+    sortByCardOrder(inventoryList.filter((i) => i.active !== false && (i.stock ?? 0) > 0 && i.featuredInCarousel !== false), 'inventory', cardOrders)
       .forEach((i) => {
         cards.push({
           id: `inv-${i.id}`,
@@ -153,7 +161,7 @@ export const ShowcaseCarousel: React.FC = () => {
     const cards = buildFeaturedCards();
     setCarouselState({
       signature: cards.map((card) => card.id).join('|'),
-      items: buildInterleavedItems(cards),
+      items: buildInterleavedItems(cards, cardOrders),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [baseSignature]);

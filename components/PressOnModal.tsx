@@ -28,6 +28,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { sortByCardOrder } from '../utils/cardOrderUtils';
 import confetti from 'canvas-confetti';
 import QRCode from 'qrcode';
 
@@ -168,13 +169,18 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
     createAppointment,
     currentUser,
     recordOperationCode,
+    cardOrders,
   } = useApp();
 
   // Mode: 'catalog' vs 'custom'
   const [activeTabMode, setActiveTabMode] = useState<'catalog' | 'custom'>('catalog');
 
   // Dynamic catalog from AppContext (synchronized with AdminPanel)
-  const catalogItems = pressOnCatalog && pressOnCatalog.length > 0 ? pressOnCatalog : INITIAL_PRESS_ON_ITEMS;
+  const catalogItems = sortByCardOrder(
+    pressOnCatalog && pressOnCatalog.length > 0 ? pressOnCatalog : INITIAL_PRESS_ON_ITEMS,
+    'pressOn',
+    cardOrders
+  );
 
   // Admin In-Modal Management State (ONLY active if isAdmin AND currentView === 'admin')
   const [adminMode, setAdminMode] = useState(false);

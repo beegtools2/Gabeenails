@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
+import { sortByCardOrder } from '../utils/cardOrderUtils';
 import { PromoDesign } from '../types';
 import {
   DEFAULT_PROMO_DETAILS_TITLE,
@@ -41,6 +42,7 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
     selectedPromoForDetails,
     setSelectedPromoForDetails,
     settings,
+    cardOrders,
   } = useApp();
 
   const [activeCategory, setActiveCategory] = useState<string>('TODOS');
@@ -55,8 +57,12 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
 
   // All active promo designs combined by default
   const activeDesigns = useMemo(() => {
-    return promoDesigns.filter((d) => d.active !== false);
-  }, [promoDesigns]);
+    return sortByCardOrder(
+      promoDesigns.filter((d) => d.active !== false),
+      'promos',
+      cardOrders
+    );
+  }, [promoDesigns, cardOrders]);
 
   // Filtered designs
   const filteredDesigns = useMemo(() => {

@@ -1,13 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { sortByCardOrder } from '../utils/cardOrderUtils';
 import { INVENTORY_FALLBACK_IMAGE, normalizeInventoryImage } from '../data/catalogData';
 import { ShoppingBag } from 'lucide-react';
 
 export const CuidadoBienestarSection: React.FC = () => {
-  const { inventoryList, setIsStoreModalOpen } = useApp();
+  const { inventoryList, setIsStoreModalOpen, cardOrders } = useApp();
   const [currentIndex, setCurrentIndex] = useState(0);
 
-  const activeProducts = inventoryList.filter((item) => item.active !== false && (item.stock ?? 0) > 0);
+  const activeProducts = sortByCardOrder(
+    inventoryList.filter((item) => item.active !== false && (item.stock ?? 0) > 0),
+    'inventory',
+    cardOrders
+  );
 
   // Carrusel automático fluido cada 5 segundos con transición suave
   useEffect(() => {

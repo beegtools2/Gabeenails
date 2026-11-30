@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { sortByCardOrder } from '../utils/cardOrderUtils';
 import { BeeCoinIcon } from './BeeCoinIcon';
 import {
   Calendar,
@@ -24,6 +25,7 @@ export const Navbar: React.FC = () => {
     setSelectedPromoForDetails,
     currentUser,
     openAccountModal,
+    cardOrders,
   } = useApp();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -67,11 +69,15 @@ export const Navbar: React.FC = () => {
   };
 
   const filteredDesigns = searchQuery.trim()
-    ? promoDesigns.filter(
-        (p) =>
-          p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          p.collection.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          p.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()))
+    ? sortByCardOrder(
+        promoDesigns.filter(
+          (p) =>
+            p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            p.collection.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            p.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()))
+        ),
+        'promos',
+        cardOrders
       )
     : [];
 

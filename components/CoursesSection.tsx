@@ -1,11 +1,16 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
+import { sortByCardOrder } from '../utils/cardOrderUtils';
 import { ArrowRight, GraduationCap, Sparkles } from 'lucide-react';
 import { CourseItem } from '../types';
 
 export const CoursesSection: React.FC = () => {
-  const { coursesList, openCourseModal } = useApp();
-  const activeCourses = coursesList.filter((c) => c.active !== false);
+  const { coursesList, openCourseModal, cardOrders } = useApp();
+  const activeCourses = sortByCardOrder(
+    coursesList.filter((c) => c.active !== false),
+    'courses',
+    cardOrders
+  );
 
   if (activeCourses.length === 0) {
     return (

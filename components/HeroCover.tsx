@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
+import { sortByCardOrder } from '../utils/cardOrderUtils';
 import { GabeeLogo } from './GabeeLogo';
 import { BeeCoinIcon } from './BeeCoinIcon';
 import {
@@ -36,9 +37,14 @@ export const HeroCover: React.FC = () => {
     servicesCatalog,
     openAccountModal,
     currentUser,
+    cardOrders,
   } = useApp();
 
-  const servicesList = servicesCatalog.filter((s) => s.active !== false);
+  const servicesList = sortByCardOrder(
+    servicesCatalog.filter((s) => s.active !== false),
+    'services',
+    cardOrders
+  );
 
   return (
     <section id="inicio" className="relative overflow-hidden pt-3 sm:pt-4 lg:pt-8 pb-16 bg-transparent">

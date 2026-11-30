@@ -43,6 +43,7 @@ import { AdditionalItem } from '../data/additionalsData';
 import { siteImageEndpoint } from '../data/siteImages';
 import { BeeCoinIcon } from './BeeCoinIcon';
 import { safeGetLocalStorage, safeSetLocalStorage } from '../utils/storageUtils';
+import { sortByCardOrder, CardOrderSection } from '../utils/cardOrderUtils';
 import { compressImage } from '../utils/imageUtils';
 import { uploadImageToSupabaseStorage } from '../services/supabaseStateService';
 import {
@@ -90,6 +91,7 @@ import {
   Bot,
   Brain,
   HelpCircle,
+  GripVertical,
 } from 'lucide-react';
 
 const SERVICE_SYSTEM_LABELS: Record<string, string> = {
@@ -138,6 +140,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     addPromoDesign,
     updatePromoDesign,
     deletePromoDesign,
+    cardOrders,
+    reorderCards,
     pressOnCatalog,
     addPressOnItem,
     updatePressOnItem,
@@ -200,6 +204,107 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     deleteCatbeeKnowledge,
     resetCatbeeKnowledge,
   } = useApp();
+
+  // Orden de tarjetas: cada sección se calcula por separado y no modifica los items.
+  const orderedPromoDesigns = useMemo(
+    () => sortByCardOrder(promoDesigns, 'promos', cardOrders),
+    [promoDesigns, cardOrders]
+  );
+  const orderedPressOnCatalog = useMemo(
+    () => sortByCardOrder(pressOnCatalog, 'pressOn', cardOrders),
+    [pressOnCatalog, cardOrders]
+  );
+  const orderedServicesCatalog = useMemo(
+    () => sortByCardOrder(servicesCatalog, 'services', cardOrders),
+    [servicesCatalog, cardOrders]
+  );
+  const orderedInventoryList = useMemo(
+    () => sortByCardOrder(inventoryList, 'inventory', cardOrders),
+    [inventoryList, cardOrders]
+  );
+  const orderedCoursesList = useMemo(
+    () => sortByCardOrder(coursesList, 'courses', cardOrders),
+    [coursesList, cardOrders]
+  );
+
+  const promoOrderIds = useMemo(() => orderedPromoDesigns.map((d) => d.id), [orderedPromoDesigns]);
+  const pressOnOrderIds = useMemo(() => orderedPressOnCatalog.map((d) => d.id), [orderedPressOnCatalog]);
+  const servicesOrderIds = useMemo(() => orderedServicesCatalog.map((d) => d.id), [orderedServicesCatalog]);
+  const inventoryOrderIds = useMemo(() => orderedInventoryList.map((d) => d.id), [orderedInventoryList]);
+  const coursesOrderIds = useMemo(() => orderedCoursesList.map((d) => d.id), [orderedCoursesList]);
+
+  const [cardDrag, setCardDrag] = useState<{ section: CardOrderSection; id: string } | null>(null);
+  const [cardDragOverId, setCardDragOverId] = useState<string | null>(null);
+
+  const handleCardDragStart = (section: CardOrderSection, id: string) => (e: React.DragEvent) => {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', id);
+    setCardDrag({ section, id });
+  };
+
+  const handleCardDragOver = (section: CardOrderSection, id: string) => (e: React.DragEvent) => {
+    if (!cardDrag || cardDrag.section !== section || cardDrag.id === id) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (cardDragOverId !== id) setCardDragOverId(id);
+  };
+
+  const handleCardDragLeave = (id: string) => () => {
+    if (cardDragOverId === id) setCardDragOverId(null);
+  };
+
+  const handleCardDragEnd = () => {
+    setCardDrag(null);
+    setCardDragOverId(null);
+  };
+
+  const handleCardDrop =
+    (section: CardOrderSection, orderedIds: string[], targetId: string) =>
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const source = cardDrag;
+      setCardDrag(null);
+      setCardDragOverId(null);
+      if (!source || source.section !== section || source.id === targetId) return;
+
+      const from = orderedIds.indexOf(source.id);
+      const to = orderedIds.indexOf(targetId);
+      if (from < 0 || to < 0) return;
+
+      const next = [...orderedIds];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      reorderCards(section, next);
+    };
+
+  const cardDragProps = (section: CardOrderSection, id: string, orderedIds: string[]) => ({
+    onDragOver: handleCardDragOver(section, id),
+    onDragLeave: handleCardDragLeave(id),
+    onDrop: handleCardDrop(section, orderedIds, id),
+    className: [
+      cardDrag?.section === section && cardDrag.id === id ? 'opacity-45' : '',
+      cardDrag?.section === section && cardDrag.id !== id && cardDragOverId === id
+        ? 'ring-2 ring-[#D4AF37]'
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  });
+
+  const renderDragHandle = (section: CardOrderSection, id: string) => (
+    <div
+      draggable
+      onDragStart={handleCardDragStart(section, id)}
+      onDragEnd={handleCardDragEnd}
+      onClick={(e) => e.stopPropagation()}
+      title="Arrastrar para reordenar"
+      aria-label="Arrastrar para reordenar"
+      className="p-1 rounded-md text-[#9C7954] hover:text-[#5D3704] hover:bg-[#F5EBE1] cursor-grab active:cursor-grabbing select-none shrink-0"
+    >
+      <GripVertical className="w-4 h-4" />
+    </div>
+  );
 
   const resolveAdminImage = async (file: File, maxWidth: number, quality: number, prefix: string) => {
     const compressed = await compressImage(file, maxWidth, quality);
@@ -2890,16 +2995,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {inventoryList.map((item) => {
+                {orderedInventoryList.map((item) => {
                   const isOutOfStock = (item.stock ?? 0) <= 0;
                   const isHidden = item.active === false || isOutOfStock;
+                  const dragProps = cardDragProps('inventory', item.id, inventoryOrderIds);
 
                   return (
                     <div
                       key={item.id}
+                      {...dragProps}
                       className={`rounded-3xl bg-white border overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between group ${
                         isHidden ? 'border-dashed border-[#D5C6B1] opacity-75' : 'border-[#E7DDCE]'
-                      }`}
+                      } ${dragProps.className}`}
                     >
                       <div>
                         {/* Thumbnail photo with badges */}
@@ -2907,6 +3014,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                           <img
                             src={normalizeInventoryImage(item.image, item.name)}
                             alt={item.name}
+                            draggable={false}
                             onError={(e) => {
                               e.currentTarget.onerror = null;
                               e.currentTarget.src = INVENTORY_FALLBACK_IMAGE;
@@ -2917,16 +3025,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                             S/. {item.price.toFixed(2)}
                           </div>
 
-                          <div
-                            className={`absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded font-['Cinzel'] font-bold text-[10px] uppercase shadow-xs ${
-                              isOutOfStock
-                                ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                                : item.stock <= 3
-                                ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                                : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                            }`}
-                          >
-                            {isOutOfStock ? 'Agotado (Oculto)' : `Stock: ${item.stock} un.`}
+                          <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                            {renderDragHandle('inventory', item.id)}
+                            <div
+                              className={`px-2.5 py-0.5 rounded font-['Cinzel'] font-bold text-[10px] uppercase shadow-xs ${
+                                isOutOfStock
+                                  ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                                  : item.stock <= 3
+                                  ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                  : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                              }`}
+                            >
+                              {isOutOfStock ? 'Agotado (Oculto)' : `Stock: ${item.stock} un.`}
+                            </div>
                           </div>
 
                           {isHidden && (
@@ -3176,15 +3287,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {coursesList.map((course) => {
+                {orderedCoursesList.map((course) => {
                   const isHidden = course.active === false;
+                  const dragProps = cardDragProps('courses', course.id, coursesOrderIds);
 
                   return (
                     <div
                       key={course.id}
+                      {...dragProps}
                       className={`rounded-3xl bg-white border overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between group ${
                         isHidden ? 'border-dashed border-[#D5C6B1] opacity-75' : 'border-[#E7DDCE]'
-                      }`}
+                      } ${dragProps.className}`}
                     >
                       <div>
                         {/* Course Image Preview */}
@@ -3192,6 +3305,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                           <img
                             src={course.image || '/src/assets/images/nail_chrome_cateye_1792392507727.jpg'}
                             alt={course.title}
+                            draggable={false}
                             onError={(e) => {
                               e.currentTarget.onerror = null;
                               e.currentTarget.src = '/src/assets/images/nail_chrome_cateye_1792392507727.jpg';
@@ -3203,9 +3317,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                             {course.priceLabel || `S/. ${course.price.toFixed(2)}`}
                           </div>
 
-                          <div className="absolute top-2.5 left-2.5 bg-[#FAF7F2]/90 text-[#5D3704] font-['Cinzel'] font-bold text-[10px] px-2.5 py-0.5 rounded border border-[#D5C6B1] backdrop-blur-xs uppercase shadow-2xs flex items-center gap-1">
-                            <GraduationCap className="w-3 h-3 text-[#C89D3C]" />
-                            <span>Hotmart</span>
+                          <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                            {renderDragHandle('courses', course.id)}
+                            <div className="bg-[#FAF7F2]/90 text-[#5D3704] font-['Cinzel'] font-bold text-[10px] px-2.5 py-0.5 rounded border border-[#D5C6B1] backdrop-blur-xs uppercase shadow-2xs flex items-center gap-1">
+                              <GraduationCap className="w-3 h-3 text-[#C89D3C]" />
+                              <span>Hotmart</span>
+                            </div>
                           </div>
 
                           {isHidden && (
@@ -3828,15 +3945,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {promoDesigns.map((design) => (
+                {orderedPromoDesigns.map((design) => {
+                  const dragProps = cardDragProps('promos', design.id, promoOrderIds);
+                  return (
                   <div
                     key={design.id}
-                    className="rounded-2xl bg-white border border-[#E7DDCE] overflow-hidden shadow-2xs flex flex-col justify-between hover:border-[#D0BFAC] transition-all"
+                    {...dragProps}
+                    className={`rounded-2xl bg-white border border-[#E7DDCE] overflow-hidden shadow-2xs flex flex-col justify-between hover:border-[#D0BFAC] transition-all ${dragProps.className}`}
                   >
                     <div className="relative h-48 bg-[#F2ECE2] overflow-hidden">
                       <img
                         src={design.image}
                         alt={design.title}
+                        draggable={false}
                         className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
                       />
                       <div className="absolute top-2 right-2 bg-white/90 text-[#8C6B1C] font-mono font-bold text-xs px-2.5 py-1 rounded-md shadow-xs">
@@ -3844,6 +3965,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                       </div>
 
                       <div className="absolute top-2 left-2 flex gap-1">
+                        {renderDragHandle('promos', design.id)}
                         <div className="bg-[#2D1F16]/80 text-[#FAF7F2] text-[10px] font-semibold px-2 py-0.5 rounded backdrop-blur-xs">
                           {design.collection}
                         </div>
@@ -3971,7 +4093,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}</div>
         )}
@@ -4044,10 +4167,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {pressOnCatalog.map((item, idx) => (
+                {orderedPressOnCatalog.map((item, idx) => {
+                  const dragProps = cardDragProps('pressOn', item.id, pressOnOrderIds);
+                  return (
                   <div
                     key={item.id}
-                    className="rounded-3xl bg-white border border-[#E7DDCE] overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
+                    {...dragProps}
+                    className={`rounded-3xl bg-white border border-[#E7DDCE] overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between group ${dragProps.className}`}
                   >
                     <div>
                       {/* Image Preview with Badges */}
@@ -4055,13 +4181,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                         <img
                           src={item.image}
                           alt={item.name}
+                          draggable={false}
                           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                         <div className="absolute top-2.5 right-2.5 bg-white/95 backdrop-blur-xs text-[#5D3704] font-['Cinzel'] font-bold text-xs px-2.5 py-1 rounded-lg border border-[#D5C6B1] shadow-xs">
                           S/. {item.price.toFixed(2)}
                         </div>
-                        <div className="absolute top-2.5 left-2.5 bg-[#5D3704]/90 text-white font-['Cinzel'] font-bold text-[10px] px-2.5 py-0.5 rounded backdrop-blur-xs uppercase">
-                          Set #{idx + 1} · {item.defaultTip}
+                        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                          {renderDragHandle('pressOn', item.id)}
+                          <div className="bg-[#5D3704]/90 text-white font-['Cinzel'] font-bold text-[10px] px-2.5 py-0.5 rounded backdrop-blur-xs uppercase">
+                            Set #{idx + 1} · {item.defaultTip}
+                          </div>
                         </div>
                       </div>
 
@@ -4147,7 +4277,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -4222,12 +4353,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {servicesCatalog.map((item) => (
+                {orderedServicesCatalog.map((item) => {
+                  const dragProps = cardDragProps('services', item.id, servicesOrderIds);
+                  return (
                   <div
                     key={item.id}
+                    {...dragProps}
                     className={`rounded-3xl bg-white border overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between group ${
                       item.active === false ? 'opacity-60 border-dashed border-[#D5C6B1]' : 'border-[#E7DDCE]'
-                    }`}
+                    } ${dragProps.className}`}
                   >
                     <div>
                       {/* Image Preview with Badges */}
@@ -4235,13 +4369,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                         <img
                           src={item.image}
                           alt={item.title}
+                          draggable={false}
                           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                         <div className="absolute top-2.5 right-2.5 bg-white/95 backdrop-blur-xs text-[#5D3704] font-['Cinzel'] font-bold text-xs px-2.5 py-1 rounded-lg border border-[#D5C6B1] shadow-xs">
                           {item.priceLabel}
                         </div>
-                        <div className="absolute top-2.5 left-2.5 bg-[#FAF7F2]/85 text-[#5D3704] font-['Cinzel'] font-bold text-[10px] px-2.5 py-0.5 rounded border border-[#D5C6B1] backdrop-blur-xs uppercase shadow-2xs">
-                          {item.tag}
+                        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                          {renderDragHandle('services', item.id)}
+                          <div className="bg-[#FAF7F2]/85 text-[#5D3704] font-['Cinzel'] font-bold text-[10px] px-2.5 py-0.5 rounded border border-[#D5C6B1] backdrop-blur-xs uppercase shadow-2xs">
+                            {item.tag}
+                          </div>
                         </div>
                       </div>
 
@@ -4354,7 +4492,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
