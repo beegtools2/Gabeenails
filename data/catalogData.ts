@@ -218,6 +218,42 @@ export const INITIAL_SETTINGS: StudioSettings = {
 *¡Hola Gaby! Te adjunto mi comprobante de pago para confirmar mi pedido. ¡Muchas gracias! ♡*`,
 };
 
+/**
+ * Deriva la plantilla 2x1 de una promoción insertando únicamente las líneas de la
+ * segunda clienta. Si la plantilla ya las tiene, se respeta tal cual.
+ */
+const buildTwoForOneTemplate = (template: string): string => {
+  let out = template;
+  if (!out.includes('{cliente_2}')) {
+    out = out.replace(
+      '*✧ WhatsApp:* {whatsapp}',
+      '*✧ WhatsApp:* {whatsapp}\n*✧ Cliente 2:* {cliente_2}\n*✧ WhatsApp 2:* {whatsapp_2}'
+    );
+  }
+  if (!out.includes('{nivel_2}')) {
+    out = out.includes('*✧ Nivel del Diseño:* {nivel}')
+      ? out.replace(
+          '*✧ Nivel del Diseño:* {nivel}',
+          '*✧ Nivel del Diseño:* {nivel}\n*✧ Nivel del Diseño 2:* {nivel_2}'
+        )
+      : out.replace(
+          '*✧ WhatsApp 2:* {whatsapp_2}',
+          '*✧ WhatsApp 2:* {whatsapp_2}\n*✧ Nivel del Diseño 2:* {nivel_2}'
+        );
+  }
+  return out;
+};
+
+INITIAL_SETTINGS.waTemplatePromoSistemas2x1 = buildTwoForOneTemplate(
+  INITIAL_SETTINGS.waTemplatePromoSistemas || ''
+);
+INITIAL_SETTINGS.waTemplatePromoPressOn2x1 = buildTwoForOneTemplate(
+  INITIAL_SETTINGS.waTemplatePromoPressOn || ''
+).replace(
+  '*✧ Talla:* {talla}',
+  '*✧ Talla:* {talla}\n*✧ Nombre del set 2:* {servicio_2}\n*✧ Talla 2:* {talla_2}'
+);
+
 export const NAIL_SHAPES: NailShape[] = [
   {
     id: "almond",
