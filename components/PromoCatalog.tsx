@@ -211,7 +211,7 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
                         >
                           {design.title}
                         </h3>
-                        <div className="mt-0.5 text-xs font-['Cinzel'] font-bold text-[#5D3704]">
+                        <div className="mt-0.5 text-xs font-['Cinzel'] font-bold text-[#A67C2E]">
                           S/. {design.price}
                         </div>
                       </div>
@@ -268,7 +268,7 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
             className="relative border border-[#5D3704]/20 rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden"
             style={{
               backgroundColor: '#FAF7F2',
-              backgroundImage: 'var(--site-window-pattern)',
+              backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
               backgroundSize: '240px auto',
               backgroundRepeat: 'repeat',
             }}
@@ -282,7 +282,7 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
               className="relative z-10 p-5 sm:p-6 border-b border-[#5D3704]/20 flex items-center justify-between gap-4 shrink-0"
               style={{
                 backgroundColor: '#FAF7F2',
-                backgroundImage: 'var(--site-window-pattern)',
+                backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
                 backgroundSize: '200px auto',
                 backgroundPosition: 'center',
                 backgroundRepeat: 'repeat',
@@ -439,7 +439,7 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
               className="relative z-10 p-4 border-t border-[#5D3704]/20 flex items-center justify-between gap-3 shrink-0"
               style={{
                 backgroundColor: '#FAF7F2',
-                backgroundImage: 'var(--site-window-pattern)',
+                backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
                 backgroundSize: '200px auto',
                 backgroundPosition: 'center',
                 backgroundRepeat: 'repeat',

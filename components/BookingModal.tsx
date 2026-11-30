@@ -1997,7 +1997,7 @@ export const BookingModal: React.FC = () => {
                 <div className="pt-3 border-t border-[#C5A059]/45 space-y-2">
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-[0.16em] text-[#5D3704]">
-                      Clienta 2 (2x1)
+                      Clienta 2:
                     </span>
                     <span className="text-[9px] font-['Marcellus'] text-[#5D3704]/65">
                       Solo nombre y WhatsApp
@@ -2006,7 +2006,7 @@ export const BookingModal: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-['Cinzel'] font-bold text-[#5D3704] mb-1">
-                        Nombre de la Clienta 2 *
+                        Nombres *
                       </label>
                       <input
                         type="text"
@@ -2018,7 +2018,7 @@ export const BookingModal: React.FC = () => {
                     </div>
                     <div>
                       <label className="block text-xs font-['Cinzel'] font-bold text-[#5D3704] mb-1">
-                        WhatsApp de la Clienta 2 *
+                        WhatsApp de Contacto *
                       </label>
                       <input
                         type="tel"

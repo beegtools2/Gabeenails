@@ -18,11 +18,11 @@ export const CoursesSection: React.FC = () => {
               <span className="text-xs sm:text-sm text-[#D4AF37] drop-shadow-[0_0_6px_rgba(212,175,55,0.6)] leading-none select-none">✦</span>
             </h2>
             <p className="text-xs sm:text-sm font-['Marcellus'] text-[#5D3704] mt-1 leading-relaxed text-center">
-              Aprenderás todo lo que debes saber para ser una de las mejores en el rubro, especialízate hoy conmigo.
+              Capacítate con nuestras masterclasses y especializaciones profesionales ♥
             </p>
           </div>
           <div className="py-8 px-4 rounded-2xl bg-[#FAF7F2] border border-[#E8DEC9] text-[#7A6655] text-xs font-['Marcellus']">
-            Próximamente cursos y especializaciones disponibles. 
+            Próximamente nuevos cursos y especializaciones disponibles. ♥
           </div>
         </div>
       </div>
@@ -44,9 +44,7 @@ export const CoursesSection: React.FC = () => {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[#E5DAC8] bg-[#FAF7F2] p-5 text-center text-xs sm:text-sm text-[#5D3704]">
-          Próximamente nuevos cursos y especializaciones disponibles.
-        </div>
+        {/* Horizontal List of Courses */}
         <div className="space-y-3">
           {activeCourses.map((course) => (
             <div
@@ -73,7 +71,7 @@ export const CoursesSection: React.FC = () => {
                   {course.title}
                 </h4>
                 <div className="flex items-center gap-2 mt-1">
-                  <span className="font-mono text-xs font-bold text-[#8C6B1C]">
+                  <span className="font-mono text-xs font-bold text-[#A67C2E]">
                     {course.priceLabel || `S/. ${course.price.toFixed(2)}`}
                   </span>
                   <span className="text-[10px] font-['Cinzel'] text-[#7A6655] bg-[#EFE7DC] px-2 py-0.5 rounded-md">
