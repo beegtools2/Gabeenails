@@ -28,7 +28,13 @@ import { BirthdayDiscountButton } from './BirthdayDiscountButton';
 import { calculateBirthdayDiscount } from '../utils/birthdayDiscountUtils';
 import { OperationCodeInput } from './OperationCodeInput';
 import { validateOperationCode } from '../utils/validationUtils';
-import { renderWhatsAppTemplate, getWhatsAppTemplate } from '../utils/whatsappTemplateUtils';
+import {
+  renderWhatsAppTemplate,
+  getWhatsAppTemplate,
+  isTwoForOneWhatsAppFlow,
+  TWO_FOR_ONE_WHATSAPP_VARIABLES,
+  PRESS_ON_DUO_WHATSAPP_VARIABLES,
+} from '../utils/whatsappTemplateUtils';
 
 type StepType = 1 | 2 | 3;
 
@@ -334,6 +340,14 @@ export const PromoPressOnModal: React.FC = () => {
     return settings.sizeStock?.[size] ?? true;
   };
 
+  // En el Duo 2x1 la disponibilidad la define Admin por set (TALLAS SET 1 / SET 2).
+  const isDuoSetSizeAvailable = (setIndex: 0 | 1, size: SizeType): boolean => {
+    const stock = setIndex === 0
+      ? selectedPromoPressOnDesign?.duoSet1SizeStock
+      : selectedPromoPressOnDesign?.duoSet2SizeStock;
+    return stock?.[size] ?? true;
+  };
+
   const duoSetDesigns = duoSelections.map((selection) =>
     duoDesignOptions.find((design) => design.id === selection.designId) || null
   );
@@ -344,7 +358,7 @@ export const PromoPressOnModal: React.FC = () => {
       (selection, index) =>
         !!duoSetDesigns[index] &&
         !!selection.size &&
-        isSizeAvailableForDesign(duoSetDesigns[index], selection.size as SizeType)
+        isDuoSetSizeAvailable(index as 0 | 1, selection.size as SizeType)
     );
 
   const updateDuoDesign = (setIndex: 0 | 1, designId: string) => {
@@ -372,8 +386,9 @@ export const PromoPressOnModal: React.FC = () => {
 
   // Calculated subtotal before discount (Duo es un paquete cerrado a precio único)
   const calculatedTotal = useMemo(() => {
-    return isDuoPressOn ? basePromoPrice : basePromoPrice + additionalsTotal;
-  }, [basePromoPrice, additionalsTotal, isDuoPressOn]);
+    // Los adicionales se suman también al Pack Duo 2x1.
+    return basePromoPrice + additionalsTotal;
+  }, [basePromoPrice, additionalsTotal]);
 
   // Birthday discount calculation
   const birthdayDiscount = useMemo(() => {
@@ -564,6 +579,12 @@ export const PromoPressOnModal: React.FC = () => {
       const notesStr = notes.trim() ? `Nota: ${notes.trim()}` : '';
       const additionalsStr = [additionalsListNames, notesStr].filter(Boolean).join(' | ') || 'N/A';
 
+      // En el Duo se separan los datos de cada set para las etiquetas {servicio}/{talla} y {servicio_2}/{talla_2}.
+      const primarySetName = isDuoPressOn ? (duoSetDesigns[0]?.title || '') : orderSetName;
+      const primarySetSize = isDuoPressOn ? (duoSelections[0].size || '') : orderSizeText;
+      const secondSetName = isDuoPressOn ? (duoSetDesigns[1]?.title || '') : '';
+      const secondSetSize = isDuoPressOn ? (duoSelections[1].size || '') : '';
+
       // Intentar usar plantilla personalizada del admin
       let waMsg = `*✦ CONFIRMACIÓN DE PEDIDO PROMOCIONAL | GABEE STUDIO ✦*\n` +
         `*✧ Reserva:* ${orderCode}\n` +
@@ -590,14 +611,22 @@ export const PromoPressOnModal: React.FC = () => {
         `*¡Hola Gaby! Te adjunto mi comprobante de pago para confirmar mi pedido. ¡Muchas gracias! ♡*`;
 
       try {
-        const tmpl = getWhatsAppTemplate(settings, 'promo_presson');
+        // El promo Duo (2x1) usa su propia plantilla; el set promocional individual conserva la original.
+        const flow = isDuoPressOn ? 'promo_presson_2x1' : 'promo_presson';
+        const tmpl = getWhatsAppTemplate(settings, flow);
         const vars: Record<string, string> = {
           codigo: orderCode,
           cliente: `${firstName.trim() || 'N/A'} ${lastName.trim() || 'N/A'}`,
+          cliente_2: '',
           whatsapp: phone.trim() || 'N/A',
-          servicio: orderSetName,
-          talla: orderSizeText,
+          whatsapp_2: '',
+          servicio: primarySetName || 'N/A',
+          servicio_2: secondSetName,
+          talla: primarySetSize || 'N/A',
+          talla_2: secondSetSize,
           kit: orderKitText,
+          nivel: '',
+          nivel_2: '',
           modalidad: modalityLabel,
           direccion: addressStr,
           referencia: referenceStr,
@@ -609,7 +638,13 @@ export const PromoPressOnModal: React.FC = () => {
           operacion: opNumber || 'Sin número de operación',
           numero_operacion: opNumber || 'Sin número de operación',
         };
-        const rendered = renderWhatsAppTemplate(tmpl, vars);
+        const rendered = renderWhatsAppTemplate(
+          tmpl,
+          vars,
+          isTwoForOneWhatsAppFlow(flow)
+            ? [...TWO_FOR_ONE_WHATSAPP_VARIABLES, ...PRESS_ON_DUO_WHATSAPP_VARIABLES]
+            : []
+        );
         if (rendered) waMsg = rendered;
       } catch (e) {
         // fallback
@@ -814,8 +849,12 @@ export const PromoPressOnModal: React.FC = () => {
                       : '';
                     const notesStr = notes.trim() ? `Nota: ${notes.trim()}` : '';
                     const additionalsStr = [additionalsListNames, notesStr].filter(Boolean).join(' | ') || 'N/A';
+                    const primarySetName = isDuoPressOn ? (duoSetDesigns[0]?.title || '') : orderSetName;
+                    const primarySetSize = isDuoPressOn ? (duoSelections[0].size || '') : orderSizeText;
+                    const secondSetName = isDuoPressOn ? (duoSetDesigns[1]?.title || '') : '';
+                    const secondSetSize = isDuoPressOn ? (duoSelections[1].size || '') : '';
 
-                    const waMsg = `*✦ CONFIRMACIÓN DE PEDIDO PROMOCIONAL | GABEE STUDIO ✦*\n` +
+                    let waMsg = `*✦ CONFIRMACIÓN DE PEDIDO PROMOCIONAL | GABEE STUDIO ✦*\n` +
                       `*✧ Reserva:* ${confirmedOrderCode}\n` +
                       `──────────────────────────\n` +
                       `*✧ Cliente:* ${firstName.trim() || 'N/A'} ${lastName.trim() || 'N/A'}\n` +
@@ -838,6 +877,45 @@ export const PromoPressOnModal: React.FC = () => {
                       `*✧ N° de Operación:* ${paymentOperationNumber.trim()}\n` +
                       `──────────────────────────\n` +
                       `*¡Hola Gaby! Te adjunto mi comprobante de pago para confirmar mi pedido. ¡Muchas gracias! ♡*`;
+
+                    try {
+                      const flow = isDuoPressOn ? 'promo_presson_2x1' : 'promo_presson';
+                      const tmpl = getWhatsAppTemplate(settings, flow);
+                      const vars: Record<string, string> = {
+                        codigo: confirmedOrderCode,
+                        cliente: `${firstName.trim() || 'N/A'} ${lastName.trim() || 'N/A'}`,
+                        cliente_2: '',
+                        whatsapp: phone.trim() || 'N/A',
+                        whatsapp_2: '',
+                        servicio: primarySetName || 'N/A',
+                        servicio_2: secondSetName,
+                        talla: primarySetSize || 'N/A',
+                        talla_2: secondSetSize,
+                        kit: orderKitText,
+                        nivel: '',
+                        nivel_2: '',
+                        modalidad: deliveryLabel,
+                        direccion: addressStr,
+                        referencia: referenceStr,
+                        cumpleanos: clientBirthday || 'N/A',
+                        instagram: instagramStr || 'N/A',
+                        adicionales: additionalsStr || 'N/A',
+                        total: finalTotal.toFixed(2),
+                        metodo_pago: paymentMethod.toUpperCase(),
+                        operacion: paymentOperationNumber.trim() || 'Sin número de operación',
+                        numero_operacion: paymentOperationNumber.trim() || 'Sin número de operación',
+                      };
+                      const rendered = renderWhatsAppTemplate(
+                        tmpl,
+                        vars,
+                        isTwoForOneWhatsAppFlow(flow)
+                          ? [...TWO_FOR_ONE_WHATSAPP_VARIABLES, ...PRESS_ON_DUO_WHATSAPP_VARIABLES]
+                          : []
+                      );
+                      if (rendered) waMsg = rendered;
+                    } catch (e) {
+                      // se conserva el mensaje por defecto
+                    }
 
                     window.open(`https://api.whatsapp.com/send?phone=${waPhone}&text=${encodeURIComponent(waMsg)}`, '_blank');
                     handleCloseAndReset();
@@ -927,7 +1005,7 @@ export const PromoPressOnModal: React.FC = () => {
                       const isReady =
                         !!selectedDesign &&
                         !!selection.size &&
-                        isSizeAvailableForDesign(selectedDesign, selection.size as SizeType);
+                        isDuoSetSizeAvailable(typedIndex, selection.size as SizeType);
 
                       return (
                         <div
@@ -964,7 +1042,7 @@ export const PromoPressOnModal: React.FC = () => {
                                     onClick={() => updateDuoDesign(typedIndex, design.id)}
                                     className={`p-2 rounded-xl border text-left flex items-center gap-2.5 transition-all cursor-pointer ${
                                       isSelected
-                                        ? 'bg-[#F5EBE1] border-[#5D3704] ring-1 ring-[#5D3704] shadow-xs'
+                                        ? 'bg-[#F5EBE1] border-[#5D3704]'
                                         : 'bg-[#FAF7F2] border-[#DFD1BD] hover:border-[#D4AF37]'
                                     }`}
                                   >
@@ -990,30 +1068,30 @@ export const PromoPressOnModal: React.FC = () => {
                             </div>
                           </div>
 
-                          <div className="space-y-2">
+                          <div className="space-y-1.5">
                             <label className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">
-                              ELIGE LA TALLA DEL SET {setIndex + 1}:
+                              TALLAS SET {setIndex + 1}:
                             </label>
-                            <div className="grid grid-cols-4 gap-2.5 sm:gap-4">
+                            <div className="grid grid-cols-4 gap-1.5">
                               {(['XS', 'S', 'M', 'L'] as SizeType[]).map((size) => {
-                                const isAvailable = isSizeAvailableForDesign(selectedDesign, size);
+                                const isAvailable = isDuoSetSizeAvailable(typedIndex, size);
                                 const isSelected = selection.size === size;
                                 return (
                                   <button
                                     key={size}
                                     type="button"
-                                    disabled={!selectedDesign || !isAvailable}
+                                    disabled={!isAvailable}
                                     onClick={() => updateDuoSize(typedIndex, size)}
-                                    className={`py-2.5 rounded-xl border text-xs font-['Cinzel'] font-bold transition-all flex flex-col items-center justify-center ${
-                                      !selectedDesign || !isAvailable
+                                    className={`py-2 px-1 rounded-lg border text-[11px] font-['Cinzel'] font-bold transition-all flex flex-col items-center justify-center ${
+                                      !isAvailable
                                         ? 'bg-gray-100/70 text-gray-400 border-gray-300 line-through opacity-60 cursor-not-allowed'
                                         : isSelected
-                                        ? 'bg-[#F5EBE1] text-[#5D3704] border-[#5D3704] ring-1 ring-[#5D3704] shadow-xs cursor-pointer'
+                                        ? 'bg-[#F5EBE1] text-[#5D3704] border-[#5D3704] cursor-pointer'
                                         : 'bg-[#FAF7F2] text-[#5D3704]/80 border-[#DFD1BD] hover:border-[#5D3704]/50 cursor-pointer'
                                     }`}
                                   >
                                     <span>{size}</span>
-                                    {(!selectedDesign || !isAvailable) && (
+                                    {!isAvailable && (
                                       <span className="text-[8px] font-['Cinzel'] font-bold text-rose-700 block mt-0.5 no-underline uppercase tracking-wider">
                                         Agotado
                                       </span>
@@ -1022,11 +1100,6 @@ export const PromoPressOnModal: React.FC = () => {
                                 );
                               })}
                             </div>
-                            {!selectedDesign && (
-                              <p className="text-[10px] font-['Marcellus'] text-[#7A6655] italic">
-                                Primero elige un diseño para ver sus tallas disponibles.
-                              </p>
-                            )}
                           </div>
                         </div>
                       );
@@ -1040,14 +1113,6 @@ export const PromoPressOnModal: React.FC = () => {
                     </p>
                   </div>
 
-                  <div className="p-3.5 rounded-2xl bg-[#F5EBE1] border border-[#5D3704]/25 flex items-center justify-between gap-3 shadow-2xs">
-                    <span className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]">
-                      TOTAL CERRADO DEL PACK DUO:
-                    </span>
-                    <span className="text-lg font-['Cinzel'] font-bold text-[#C89D3C]">
-                      S/. {basePromoPrice.toFixed(2)}
-                    </span>
-                  </div>
                 </div>
               ) : (
                 <>
@@ -1143,7 +1208,7 @@ export const PromoPressOnModal: React.FC = () => {
                 </div>
               </div>
 
-              {/* SERVICIOS ADICIONALES: */}
+              {/* SERVICIOS ADICIONALES: desplegable (Pack Duo e individual) */}
               <div className="border border-[#DFD1BD] rounded-2xl overflow-hidden bg-white">
                 <button
                   type="button"

@@ -36,7 +36,13 @@ import { INITIAL_PRESS_ON_ITEMS } from '../data/catalogData';
 import { BeeCoinsFooterBadge } from './BeeCoinsFooterBadge';
 import { LossAversionWidget } from './LossAversionWidget';
 import { calculateBirthdayDiscount } from '../utils/birthdayDiscountUtils';
-import { renderWhatsAppTemplate, getWhatsAppTemplate } from '../utils/whatsappTemplateUtils';
+import {
+  renderWhatsAppTemplate,
+  getWhatsAppTemplate,
+  isTwoForOneWhatsAppFlow,
+  TWO_FOR_ONE_WHATSAPP_VARIABLES,
+  PRESS_ON_DUO_WHATSAPP_VARIABLES,
+} from '../utils/whatsappTemplateUtils';
 import { BirthdayDiscountButton } from './BirthdayDiscountButton';
 import { OperationCodeInput } from './OperationCodeInput';
 import { validateOperationCode } from '../utils/validationUtils';
@@ -436,6 +442,11 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
     return selectedPressOnPromoItem !== null;
   }, [selectedPressOnPromoItem]);
 
+  const isTwoForOnePromoPressOn =
+    isPromoFlow &&
+    ((selectedPressOnPromoItem as any)?.promoType === '2x1' ||
+      (selectedPressOnPromoItem as any)?.pressOnStructure === 'duo');
+
   // Assigned kit preference:
   // For Promos: defaults to promo.includedKit || 'elemental'
   // For Regular Catalog: defaults to currentSet.includedKit || (currentSet.price >= 80 ? 'premium' : 'standard')
@@ -590,15 +601,27 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
     }
     // Intentar usar plantilla personalizada del admin
     try {
-      const flow = isPromoFlow ? 'promo_presson' : (activeTabMode === 'catalog' ? 'catalogo_presson' : 'pedido_personalizado');
+      const flow = isTwoForOnePromoPressOn
+        ? 'promo_presson_2x1'
+        : isPromoFlow
+        ? 'promo_presson'
+        : activeTabMode === 'catalog'
+        ? 'catalogo_presson'
+        : 'pedido_personalizado';
       const tmpl = getWhatsAppTemplate(settings, flow);
       const vars: Record<string, string> = {
         codigo: orderCode,
         cliente: clientFullName || 'N/A',
+        cliente_2: '',
         whatsapp: phone || 'N/A',
+        whatsapp_2: '',
         servicio: (activeTabMode === 'catalog' ? (currentSet?.name || 'Set Press On') : 'Pedido Personalizado'),
+        servicio_2: '',
         talla: selectedSize || 'N/A',
+        talla_2: '',
         kit: selectedKit || 'N/A',
+        nivel: '',
+        nivel_2: '',
         medidas_der: `P:${rightHandSizes.thumb || 'N/A'} | I:${rightHandSizes.index || 'N/A'} | M:${rightHandSizes.middle || 'N/A'} | A:${rightHandSizes.ring || 'N/A'} | Me:${rightHandSizes.pinky || 'N/A'}` ,
         medidas_izq: `P:${leftHandSizes.thumb || 'N/A'} | I:${leftHandSizes.index || 'N/A'} | M:${leftHandSizes.middle || 'N/A'} | A:${leftHandSizes.ring || 'N/A'} | Me:${leftHandSizes.pinky || 'N/A'}` ,
         anatomia: nailAnatomy ? nailAnatomy.toUpperCase() : 'N/A',
@@ -617,7 +640,13 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
         operacion: opNumber || 'Sin número de operación',
         numero_operacion: opNumber || 'Sin número de operación',
       };
-      const rendered = renderWhatsAppTemplate(tmpl, vars);
+      const rendered = renderWhatsAppTemplate(
+        tmpl,
+        vars,
+        isTwoForOneWhatsAppFlow(flow)
+          ? [...TWO_FOR_ONE_WHATSAPP_VARIABLES, ...PRESS_ON_DUO_WHATSAPP_VARIABLES]
+          : []
+      );
       if (rendered) message = rendered;
     } catch (e) {
       // fallback to hardcoded message

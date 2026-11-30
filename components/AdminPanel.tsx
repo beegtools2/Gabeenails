@@ -459,6 +459,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     promoDetailsBlocks: PromoDetailBlock[];
     pressOnStructure: PressOnStructure;
     duoDesignIds: string[];
+    duoSet1SizeStock: { XS: boolean; S: boolean; M: boolean; L: boolean };
+    duoSet2SizeStock: { XS: boolean; S: boolean; M: boolean; L: boolean };
   }>({
     title: '',
     collection: 'Press On Promoción',
@@ -478,6 +480,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     promoDetailsBlocks: DEFAULT_PRESS_ON_PROMO_DETAILS_BLOCKS.map((block) => ({ ...block })),
     pressOnStructure: 'individual',
     duoDesignIds: pressOnDuoDesignOptions.map((design) => design.id),
+    duoSet1SizeStock: { XS: true, S: true, M: true, L: true },
+    duoSet2SizeStock: { XS: true, S: true, M: true, L: true },
   });
 
   // Appointment Modal State (Grabar / Modificar Cita)
@@ -1410,6 +1414,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
           promoToEdit.duoDesignIds && promoToEdit.duoDesignIds.length > 0
             ? [...promoToEdit.duoDesignIds]
             : pressOnDuoDesignOptions.filter((design) => design.id !== promoToEdit.id).map((design) => design.id),
+        duoSet1SizeStock: promoToEdit.duoSet1SizeStock || { XS: true, S: true, M: true, L: true },
+        duoSet2SizeStock: promoToEdit.duoSet2SizeStock || { XS: true, S: true, M: true, L: true },
       });
     } else {
       setEditingPromoPressOnId(null);
@@ -1432,6 +1438,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         promoDetailsBlocks: DEFAULT_PRESS_ON_PROMO_DETAILS_BLOCKS.map((block) => ({ ...block })),
         pressOnStructure: 'individual',
         duoDesignIds: pressOnDuoDesignOptions.map((design) => design.id),
+        duoSet1SizeStock: { XS: true, S: true, M: true, L: true },
+        duoSet2SizeStock: { XS: true, S: true, M: true, L: true },
       });
     }
     setShowPromoPressOnModal(true);
@@ -1471,6 +1479,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
           .filter((block) => block.title.trim() !== '' || block.content.trim() !== ''),
         pressOnStructure: promoPressOnForm.pressOnStructure,
         duoDesignIds: promoPressOnForm.pressOnStructure === 'duo' ? [...promoPressOnForm.duoDesignIds] : [],
+        duoSet1SizeStock: promoPressOnForm.pressOnStructure === 'duo'
+          ? { ...promoPressOnForm.duoSet1SizeStock }
+          : undefined,
+        duoSet2SizeStock: promoPressOnForm.pressOnStructure === 'duo'
+          ? { ...promoPressOnForm.duoSet2SizeStock }
+          : undefined,
       });
       triggerToast('✓ Set Press On en promoción modificado correctamente.');
     } else {
@@ -1501,6 +1515,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
           .filter((block) => block.title.trim() !== '' || block.content.trim() !== ''),
         pressOnStructure: promoPressOnForm.pressOnStructure,
         duoDesignIds: promoPressOnForm.pressOnStructure === 'duo' ? [...promoPressOnForm.duoDesignIds] : [],
+        duoSet1SizeStock: promoPressOnForm.pressOnStructure === 'duo'
+          ? { ...promoPressOnForm.duoSet1SizeStock }
+          : undefined,
+        duoSet2SizeStock: promoPressOnForm.pressOnStructure === 'duo'
+          ? { ...promoPressOnForm.duoSet2SizeStock }
+          : undefined,
       });
       triggerToast('✓ Nuevo set Press On promocional grabado e ingresado al catálogo.');
     }
@@ -4835,7 +4855,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                 </p>
                 <div className="p-3 rounded-xl bg-white/80 border border-[#D4AF37]/40 text-[10.5px] text-[#5D3704] font-['Marcellus'] leading-relaxed">
                   <strong className="font-['Cinzel'] text-[#8C6B1C]">Etiquetas disponibles:</strong>{' '}
-                  {['{codigo}','{cliente}','{cliente_2}','{whatsapp}','{whatsapp_2}','{servicio}','{nivel}','{nivel_2}','{forma}','{largo}','{detalles}','{talla}','{kit}','{medidas_der}','{medidas_izq}','{anatomia}','{fecha}','{hora}','{modalidad}','{direccion}','{referencia}','{cumpleanos}','{instagram}','{adicionales}','{total}','{adelanto}','{saldo}','{metodo_pago}','{operacion}'].join('  ')}
+                  {['{codigo}','{cliente}','{cliente_2}','{whatsapp}','{whatsapp_2}','{servicio}','{servicio_2}','{nivel}','{nivel_2}','{forma}','{largo}','{detalles}','{talla}','{talla_2}','{kit}','{medidas_der}','{medidas_izq}','{anatomia}','{fecha}','{hora}','{modalidad}','{direccion}','{referencia}','{cumpleanos}','{instagram}','{adicionales}','{total}','{adelanto}','{saldo}','{metodo_pago}','{operacion}'].join('  ')}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -4872,6 +4892,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                   <div className="space-y-1.5">
                     <label className="block text-xs font-bold text-[#5D3704]">Promociones: Press On</label>
                     <textarea rows={12} value={settingsForm.waTemplatePromoPressOn || ''} onChange={(e) => setSettingsForm((p) => ({ ...p, waTemplatePromoPressOn: e.target.value }))} className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-[10px] font-mono text-[#2E2017] leading-snug" />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-[#5D3704]">Promociones: Sistemas 2x1</label>
+                    <textarea rows={12} value={settingsForm.waTemplatePromoSistemas2x1 || ''} onChange={(e) => setSettingsForm((p) => ({ ...p, waTemplatePromoSistemas2x1: e.target.value }))} className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-[10px] font-mono text-[#2E2017] leading-snug" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-[#5D3704]">Promociones: Press On 2x1</label>
+                    <textarea rows={12} value={settingsForm.waTemplatePromoPressOn2x1 || ''} onChange={(e) => setSettingsForm((p) => ({ ...p, waTemplatePromoPressOn2x1: e.target.value }))} className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-[10px] font-mono text-[#2E2017] leading-snug" />
                   </div>
                 </div>
               </div>
@@ -6606,7 +6637,51 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
               )}
 
               {promoPressOnForm.pressOnStructure === 'duo' && (
-                <div className="p-4 rounded-2xl border border-[#D4AF37] bg-gradient-to-br from-[#FFFDF9] to-[#F5EBE1] space-y-2 shadow-2xs">
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {([1, 2] as const).map((setNumber) => {
+                      const stock = setNumber === 1
+                        ? promoPressOnForm.duoSet1SizeStock
+                        : promoPressOnForm.duoSet2SizeStock;
+                      return (
+                        <div key={setNumber} className="p-3 rounded-xl border border-[#DFD1BD] bg-white/80 space-y-2">
+                          <span className="block font-['Cinzel'] font-bold text-[11px] uppercase tracking-wider text-[#5D3704]">
+                            TALLAS SET {setNumber}
+                          </span>
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {(['XS', 'S', 'M', 'L'] as const).map((sz) => {
+                              const isAvail = stock?.[sz] ?? true;
+                              return (
+                                <button
+                                  key={sz}
+                                  type="button"
+                                  onClick={() =>
+                                    setPromoPressOnForm((p) =>
+                                      setNumber === 1
+                                        ? { ...p, duoSet1SizeStock: { ...p.duoSet1SizeStock, [sz]: !isAvail } }
+                                        : { ...p, duoSet2SizeStock: { ...p.duoSet2SizeStock, [sz]: !isAvail } }
+                                    )
+                                  }
+                                  className={`py-2 px-1 rounded-lg border text-center transition-all cursor-pointer font-['Cinzel'] font-bold text-[11px] flex flex-col items-center justify-center ${
+                                    isAvail
+                                      ? 'bg-[#5D3704]/10 border-[#D4AF37] text-[#5D3704]'
+                                      : 'bg-white border-[#DFD1BD] text-[#8C7664] line-through opacity-60'
+                                  }`}
+                                >
+                                  <span>{sz}</span>
+                                  <span className="text-[8px] font-sans no-underline font-semibold block mt-0.5">
+                                    {isAvail ? 'SÍ' : 'NO'}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="p-4 rounded-2xl border border-[#D4AF37] bg-gradient-to-br from-[#FFFDF9] to-[#F5EBE1] space-y-2 shadow-2xs">
                   <div className="flex items-center gap-1.5 border-b border-[#5D3704]/15 pb-2">
                     <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
                     <span className="font-['Cinzel'] font-bold text-xs uppercase tracking-wider text-[#5D3704]">
@@ -6666,7 +6741,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                         })}
                     </div>
                   )}
-                </div>
+                  </div>
+                </>
               )}
 
               {/* Descripción (único campo) */}

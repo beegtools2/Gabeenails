@@ -11,7 +11,6 @@ import {
 import { GabeeBeeMark } from './GabeeBeeMark';
 import {
   Search,
-  Sparkles,
   Calendar,
   Info,
   Clock,
@@ -333,17 +332,6 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
                       : DEFAULT_PRESS_ON_PROMO_DETAILS_BLOCKS;
                   return (
                     <div className="space-y-3">
-                      {/* Description Box for Press On */}
-                      <div className="p-4 rounded-xl bg-white/80 border border-[#EAE1D2] backdrop-blur-xs">
-                        <h4 className="font-bold text-xs uppercase tracking-wider text-[#5D3704] mb-1.5 flex items-center gap-1.5 font-['Cinzel']">
-                          <Sparkles className="w-3.5 h-3.5 text-[#C29D38]" />
-                          <span>¿De qué se trata este diseño?</span>
-                        </h4>
-                        <p className="text-[#5D3704]/90 leading-relaxed text-xs font-['Marcellus']">
-                          {selectedPromoForDetails.description || 'Diseño exclusivo de autor elaborado con geles de alta gama.'}
-                        </p>
-                      </div>
-
                       <div className="p-5 rounded-2xl bg-white/85 border border-[#5D3704]/20 space-y-4 shadow-2xs backdrop-blur-xs">
                         <div className="border-b border-[#5D3704]/15 pb-2">
                           <h5 className="font-['Cinzel'] font-bold text-xs sm:text-sm text-[#5D3704] tracking-wide flex items-center gap-1.5">
@@ -352,12 +340,12 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
                           </h5>
                         </div>
 
-                        {promoBlocks.map((block) => {
+                        {promoBlocks.map((block, index) => {
                           const lines = block.content.split('\n').filter((line) => line.trim() !== '');
                           return (
                             <div
                               key={block.id}
-                              className="space-y-1.5 pt-3 border-t border-[#5D3704]/15 first:border-0 first:pt-0"
+                              className={`space-y-1.5 ${index === 0 ? 'pt-0 border-t-0' : 'pt-3 border-t border-[#5D3704]/15'}`}
                             >
                               {block.title && (
                                 <h6 className="font-['Cinzel'] font-bold text-xs text-[#5D3704] flex items-center gap-1.5">
@@ -400,12 +388,12 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
                         </h5>
                       </div>
 
-                      {promoBlocks.map((block) => {
+                      {promoBlocks.map((block, index) => {
                         const lines = block.content.split('\n').filter((line) => line.trim() !== '');
                         return (
                           <div
                             key={block.id}
-                            className="space-y-1.5 pt-3 border-t border-[#5D3704]/15 first:border-0 first:pt-0"
+                            className={`space-y-1.5 ${index === 0 ? 'pt-0 border-t-0' : 'pt-3 border-t border-[#5D3704]/15'}`}
                           >
                             {block.title && (
                               <h6 className="font-['Cinzel'] font-bold text-xs text-[#5D3704] flex items-center gap-1.5">
@@ -463,7 +451,7 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
                   }}
                   className="py-2.5 px-5 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold shadow-xs flex items-center gap-2 cursor-pointer uppercase tracking-wider"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-[#5D3704]" />
+                  <Check className="w-3.5 h-3.5 text-[#5D3704]" />
                   <span>ELEGIR</span>
                 </button>
               ) : (
