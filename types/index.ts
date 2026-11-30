@@ -85,6 +85,8 @@ export interface PromoDesign {
   promoDetailsBlocks?: PromoDetailBlock[];
   pressOnStructure?: PressOnStructure;
   duoDesignIds?: string[];
+  /** Marca de tiempo de la última edición de esta promoción (persistencia por ID). */
+  updatedAt?: string;
 }
 
 export interface NailShape {
