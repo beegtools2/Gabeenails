@@ -517,13 +517,13 @@ export const BookingModal: React.FC = () => {
   // Autocompletado inteligente global desde la cuenta activa de la clienta
   useEffect(() => {
     if (isBookingOpen && currentUser) {
-      if (currentUser.firstName) setClientFirstName(currentUser.firstName);
-      if (currentUser.lastName) setClientLastName(currentUser.lastName);
+      if (currentUser.firstName) setClientFirstName((prev) => prev || currentUser.firstName || '');
+      if (currentUser.lastName) setClientLastName((prev) => prev || currentUser.lastName || '');
       const fullName = `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim();
-      if (fullName) setClientName(fullName);
-      if (currentUser.phone) setClientPhone(currentUser.phone);
-      if (currentUser.instagram) setClientInstagram(currentUser.instagram);
-      if (currentUser.birthDate) setClientBirthDate(currentUser.birthDate);
+      if (fullName) setClientName((prev) => prev || fullName);
+      if (currentUser.phone) setClientPhone((prev) => prev || currentUser.phone || '');
+      if (currentUser.instagram) setClientInstagram((prev) => prev || currentUser.instagram || '');
+      if (currentUser.birthDate) setClientBirthDate((prev) => prev || currentUser.birthDate || '');
 
       const fullAddr = [currentUser.address, currentUser.district].filter(Boolean).join(', ');
       if (fullAddr && (!homeAddress || homeAddress.trim() === '')) {
@@ -531,6 +531,18 @@ export const BookingModal: React.FC = () => {
       }
     }
   }, [isBookingOpen, currentUser]);
+
+  // Al abrir el paso de datos, autocompleta desde la cuenta activa sin pisar lo ya escrito
+  useEffect(() => {
+    if (!isBookingOpen || step !== 3 || !currentUser) return;
+    if (currentUser.firstName) setClientFirstName((prev) => prev || currentUser.firstName || '');
+    if (currentUser.lastName) setClientLastName((prev) => prev || currentUser.lastName || '');
+    const fullName = `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim();
+    if (fullName) setClientName((prev) => prev || fullName);
+    if (currentUser.phone) setClientPhone((prev) => prev || currentUser.phone || '');
+    if (currentUser.instagram) setClientInstagram((prev) => prev || currentUser.instagram || '');
+    if (currentUser.birthDate) setClientBirthDate((prev) => prev || currentUser.birthDate || '');
+  }, [isBookingOpen, step, currentUser]);
 
   // Autocompletado de dirección y distrito de inmediato al seleccionar atención a domicilio
   useEffect(() => {
@@ -604,10 +616,28 @@ export const BookingModal: React.FC = () => {
   };
 
   const handleFinalSubmit = () => {
-    if (!clientName.trim() || !clientPhone.trim()) {
+    const trimmedFirstName = clientFirstName.trim();
+    const trimmedLastName = clientLastName.trim();
+    const effectiveClientName = `${trimmedFirstName} ${trimmedLastName}`.trim() || clientName.trim();
+    const trimmedPhone = clientPhone.trim();
+    const trimmedInstagram = clientInstagram.trim();
+    const trimmedBirthDate = clientBirthDate.trim();
+    const trimmedCompanionName = companionName.trim();
+    const trimmedCompanionPhone = companionPhone.trim();
+
+    if (!effectiveClientName || !trimmedPhone) {
       alert('Por favor ingresa tu nombre y número de WhatsApp.');
       return;
     }
+    if (isTwoForOne && !trimmedCompanionName) {
+      alert('Por favor ingresa el nombre de la Clienta 2 para continuar con la promo 2x1.');
+      return;
+    }
+    if (isTwoForOne && !trimmedCompanionPhone) {
+      alert('Por favor ingresa el WhatsApp de la Clienta 2 para continuar con la promo 2x1.');
+      return;
+    }
+    if (effectiveClientName !== clientName) setClientName(effectiveClientName);
 
     const opNumber = paymentOperationNumber.trim();
 
@@ -617,117 +647,69 @@ export const BookingModal: React.FC = () => {
       return;
     }
 
+    const appointmentPayload: Omit<Appointment, 'id' | 'code' | 'createdAt'> = {
+      clientName: effectiveClientName,
+      clientPhone: trimmedPhone,
+      clientInstagram: trimmedInstagram || undefined,
+      birthDate: trimmedBirthDate || undefined,
+      serviceType: bookingServiceType,
+      promoDesignId: bookingServiceType === 'promotion' ? activePromo?.id : undefined,
+      promoDesignTitle: bookingServiceType === 'promotion' ? activePromo?.title : undefined,
+      promoType: bookingServiceType === 'promotion' ? promoType : undefined,
+      promoCompanion: isTwoForOne
+        ? {
+            name: trimmedCompanionName,
+            phone: trimmedCompanionPhone,
+            system: companionSystem,
+            level: companionLevel,
+            price: activePromo?.price,
+          }
+        : undefined,
+      serviceName: bookingServiceType === 'custom'
+        ? (selectedService?.title || customConfig.system)
+        : bookingServiceType === 'removal'
+        ? (removalOptions.find((o) => o.id === removalType)?.title || 'Retiro de Sistema')
+        : undefined,
+      customDetails: customConfig,
+      removalDetails:
+        bookingServiceType === 'removal'
+          ? { type: removalType, spaManicure: false }
+          : undefined,
+      date: selectedDate,
+      timeSlot: selectedSlot,
+      isSpecialSchedule,
+      specialScheduleFee,
+      locationType,
+      homeAddress: locationType === 'home' ? homeAddress.trim() : undefined,
+      homeReference: locationType === 'home' ? homeReference.trim() : undefined,
+      status: 'pending_deposit',
+      totalPrice: finalPrice,
+      depositRequired,
+      depositPaid: false,
+      paymentMethod,
+      paymentOperationNumber: opNumber,
+      additionals: selectedAdditionals,
+      notes: notes.trim() || undefined,
+      voucherPhoto: voucherPhoto || undefined,
+      photos: [
+        ...(voucherPhoto ? [voucherPhoto] : []),
+        ...(customConfig.referenceImage ? [customConfig.referenceImage] : []),
+      ],
+    };
+
     let finalApt: Appointment;
     if (pendingAptId) {
-      updateAppointment(pendingAptId, {
-        clientName: clientName.trim(),
-        clientPhone: clientPhone.trim(),
-        clientInstagram: clientInstagram.trim() || undefined,
-        birthDate: clientBirthDate.trim() || undefined,
-        serviceType: bookingServiceType,
-        promoDesignId: bookingServiceType === 'promotion' ? activePromo?.id : undefined,
-        promoDesignTitle: bookingServiceType === 'promotion' ? activePromo?.title : undefined,
-        promoType: bookingServiceType === 'promotion' ? promoType : undefined,
-        promoCompanion: isTwoForOne
-          ? { name: companionName.trim(), phone: companionPhone.trim(), system: companionSystem, level: companionLevel, price: activePromo?.price }
-          : undefined,
-        serviceName: bookingServiceType === 'custom'
-          ? (selectedService?.title || customConfig.system)
-          : bookingServiceType === 'removal'
-          ? (removalOptions.find((o) => o.id === removalType)?.title || 'Retiro de Sistema')
-          : undefined,
-        customDetails: customConfig,
-        removalDetails:
-          bookingServiceType === 'removal'
-            ? { type: removalType, spaManicure: false }
-            : undefined,
-        date: selectedDate,
-        timeSlot: selectedSlot,
-        isSpecialSchedule,
-        specialScheduleFee,
-        locationType,
-        homeAddress: locationType === 'home' ? homeAddress.trim() : undefined,
-        homeReference: locationType === 'home' ? homeReference.trim() : undefined,
-        status: 'pending_deposit',
-        totalPrice: finalPrice,
-        depositRequired,
-        depositPaid: false,
-        paymentMethod,
-        paymentOperationNumber: opNumber,
-        additionals: selectedAdditionals,
-        notes: notes.trim() || undefined,
-        voucherPhoto: voucherPhoto || undefined,
-        photos: [
-          ...(voucherPhoto ? [voucherPhoto] : []),
-          ...(customConfig.referenceImage ? [customConfig.referenceImage] : []),
-        ],
-      });
-      finalApt = appointments.find((a) => a.id === pendingAptId) || {
-        id: pendingAptId,
-        code: 'NS26_0000',
-        createdAt: new Date().toISOString(),
-        clientName: clientName.trim(),
-        clientPhone: clientPhone.trim(),
-        clientInstagram: clientInstagram.trim() || undefined,
-        birthDate: clientBirthDate.trim() || undefined,
-        serviceType: bookingServiceType,
-        date: selectedDate,
-        timeSlot: selectedSlot,
-        locationType,
-        homeAddress: locationType === 'home' ? homeAddress.trim() : undefined,
-        status: 'pending_deposit',
-        totalPrice: finalPrice,
-        depositRequired,
-        depositPaid: false,
-        paymentMethod,
-        paymentOperationNumber: opNumber,
-        additionals: selectedAdditionals,
-        notes: notes.trim() || undefined,
-      };
+      const updatedApt = updateAppointment(pendingAptId, appointmentPayload);
+      finalApt =
+        updatedApt ||
+        ({
+          ...appointmentPayload,
+          id: pendingAptId,
+          code: appointments.find((a) => a.id === pendingAptId)?.code || 'NS26_0000',
+          createdAt: appointments.find((a) => a.id === pendingAptId)?.createdAt || new Date().toISOString(),
+        } as Appointment);
     } else {
-      finalApt = createAppointment({
-        clientName: clientName.trim(),
-        clientPhone: clientPhone.trim(),
-        clientInstagram: clientInstagram.trim() || undefined,
-        birthDate: clientBirthDate.trim() || undefined,
-        serviceType: bookingServiceType,
-        promoDesignId: bookingServiceType === 'promotion' ? activePromo?.id : undefined,
-        promoDesignTitle: bookingServiceType === 'promotion' ? activePromo?.title : undefined,
-        promoType: bookingServiceType === 'promotion' ? promoType : undefined,
-        promoCompanion: isTwoForOne
-          ? { name: companionName.trim(), phone: companionPhone.trim(), system: companionSystem, level: companionLevel, price: activePromo?.price }
-          : undefined,
-        serviceName: bookingServiceType === 'custom'
-          ? (selectedService?.title || customConfig.system)
-          : bookingServiceType === 'removal'
-          ? (removalOptions.find((o) => o.id === removalType)?.title || 'Retiro de Sistema')
-          : undefined,
-        customDetails: customConfig,
-        removalDetails:
-          bookingServiceType === 'removal'
-            ? { type: removalType, spaManicure: false }
-            : undefined,
-        date: selectedDate,
-        timeSlot: selectedSlot,
-        isSpecialSchedule,
-        specialScheduleFee,
-        locationType,
-        homeAddress: locationType === 'home' ? homeAddress.trim() : undefined,
-        homeReference: locationType === 'home' ? homeReference.trim() : undefined,
-        status: 'pending_deposit',
-        totalPrice: finalPrice,
-        depositRequired,
-        depositPaid: false,
-        paymentMethod,
-        paymentOperationNumber: opNumber,
-        additionals: selectedAdditionals,
-        notes: notes.trim() || undefined,
-        voucherPhoto: voucherPhoto || undefined,
-        photos: [
-          ...(voucherPhoto ? [voucherPhoto] : []),
-          ...(customConfig.referenceImage ? [customConfig.referenceImage] : []),
-        ],
-      });
+      finalApt = createAppointment(appointmentPayload);
     }
 
     setConfirmedApt(finalApt);
@@ -2435,18 +2417,48 @@ export const BookingModal: React.FC = () => {
 
                     setStep(3);
                   } else if (step === 3) {
-                    if (!clientName.trim() || !clientPhone.trim()) {
+                    const trimmedFirstName = clientFirstName.trim();
+                    const trimmedLastName = clientLastName.trim();
+                    const effectiveClientName = `${trimmedFirstName} ${trimmedLastName}`.trim() || clientName.trim();
+                    const trimmedPhone = clientPhone.trim();
+                    const trimmedInstagram = clientInstagram.trim();
+                    const trimmedBirthDate = clientBirthDate.trim();
+                    const trimmedCompanionName = companionName.trim();
+                    const trimmedCompanionPhone = companionPhone.trim();
+
+                    if (!effectiveClientName || !trimmedPhone) {
                       alert('Por favor completa tu nombre y número de WhatsApp para continuar.');
                       return;
                     }
-                    if (isTwoForOne && !companionName.trim()) {
+                    if (isTwoForOne && !trimmedCompanionName) {
                       alert('Por favor ingresa el nombre de la Clienta 2 para continuar con la promo 2x1.');
                       return;
                     }
-                    if (isTwoForOne && !companionPhone.trim()) {
+                    if (isTwoForOne && !trimmedCompanionPhone) {
                       alert('Por favor ingresa el WhatsApp de la Clienta 2 para continuar con la promo 2x1.');
                       return;
                     }
+
+                    if (effectiveClientName !== clientName) setClientName(effectiveClientName);
+
+                    if (pendingAptId) {
+                      updateAppointment(pendingAptId, {
+                        clientName: effectiveClientName,
+                        clientPhone: trimmedPhone,
+                        clientInstagram: trimmedInstagram || undefined,
+                        birthDate: trimmedBirthDate || undefined,
+                        promoCompanion: isTwoForOne
+                          ? {
+                              name: trimmedCompanionName,
+                              phone: trimmedCompanionPhone,
+                              system: companionSystem,
+                              level: companionLevel,
+                              price: activePromo?.price,
+                            }
+                          : undefined,
+                      });
+                    }
+
                     setStep(4);
                   } else if (step === 4) {
                     handleFinalSubmit();
