@@ -41,6 +41,13 @@ import {
 import { ADDITIONALS_DATA, AdditionalItem } from '../data/additionalsData';
 import { safeSetLocalStorage, safeGetLocalStorage } from '../utils/storageUtils';
 import {
+  CardOrders,
+  CardOrderSection,
+  createEmptyCardOrders,
+  normalizeCardOrders,
+  hasAnyCardOrder,
+} from '../utils/cardOrderUtils';
+import {
   SEED_REVIEW_IDS,
   markReviewsAsDeleted,
   unmarkReviewsAsDeleted,
@@ -122,7 +129,12 @@ import {
   clearAllReviewsFromFirestore,
   deleteSeedReviewsFromFirestore,
 } from '../services/firebase';
-import { renderWhatsAppTemplate, getWhatsAppTemplate } from '../utils/whatsappTemplateUtils';
+import {
+  renderWhatsAppTemplate,
+  getWhatsAppTemplate,
+  isTwoForOneWhatsAppFlow,
+  TWO_FOR_ONE_WHATSAPP_VARIABLES,
+} from '../utils/whatsappTemplateUtils';
 import {
   mergeRechargeLists,
   mergeRecordsById,
@@ -259,6 +271,10 @@ interface AppContextType {
   updatePromoDesign: (id: string, updates: Partial<PromoDesign>) => void;
   deletePromoDesign: (id: string) => void;
 
+  /** Orden de tarjetas del Admin, independiente por sección y persistente. */
+  cardOrders: CardOrders;
+  reorderCards: (section: CardOrderSection, orderedIds: string[]) => void;
+
   customConfig: CustomServiceConfig;
   setCustomConfig: React.Dispatch<React.SetStateAction<CustomServiceConfig>>;
   resetCustomConfig: () => void;
@@ -353,6 +369,7 @@ const ALL_USERS_STORAGE_KEY = 'gabee_nail_studio_all_users_v1';
 const DELETED_USER_IDS_STORAGE_KEY = 'gabee_deleted_user_ids_v1';
 const GABEE_STUDIO_INVENTORY_KEY = 'gabee_studio_inventory';
 const COURSES_STORAGE_KEY = 'gabee_studio_courses_v1';
+const CARD_ORDERS_STORAGE_KEY = 'gabee_admin_card_orders_v1';
 const REVIEWS_STORAGE_KEY = 'gabee_reviews_catalog_v1';
 const REVIEWED_TARGETS_STORAGE_KEY = 'gabee_reviewed_target_ids_v1';
 const LIBRO_RECLAMACIONES_STORAGE_KEY = 'gabee_libro_reclamaciones_v1';
@@ -1346,6 +1363,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [selectedPromoForDetails, setSelectedPromoForDetails] = useState<PromoDesign | null>(null);
 
+  const [cardOrders, setCardOrders] = useState<CardOrders>(() =>
+    normalizeCardOrders(safeGetLocalStorage<unknown>(CARD_ORDERS_STORAGE_KEY, null))
+  );
+
+  const reorderCards = useCallback((section: CardOrderSection, orderedIds: string[]) => {
+    setCardOrders((prev) => {
+      const next: CardOrders = { ...prev, [section]: [...orderedIds] };
+      safeSetLocalStorage(CARD_ORDERS_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
   const [appointments, setAppointments] = useState<Appointment[]>(() => {
     try {
       const saved = localStorage.getItem(APPOINTMENTS_STORAGE_KEY);
@@ -2176,6 +2205,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     coursesList,
     catbeeConfig,
     catbeeKnowledge,
+    cardOrders,
   });
 
   /**
@@ -2453,6 +2483,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (Array.isArray(remote.coursesList) && remote.coursesList.length > 0) {
             setCoursesList(remote.coursesList);
             safeSetLocalStorage(COURSES_STORAGE_KEY, JSON.stringify(remote.coursesList));
+          }
+          // El orden local siempre gana; el remoto solo siembra una instalación nueva.
+          if (remote.cardOrders && typeof remote.cardOrders === 'object') {
+            const localOrders = normalizeCardOrders(
+              safeGetLocalStorage<unknown>(CARD_ORDERS_STORAGE_KEY, null)
+            );
+            if (!hasAnyCardOrder(localOrders)) {
+              const remoteOrders = normalizeCardOrders(remote.cardOrders);
+              setCardOrders(remoteOrders);
+              safeSetLocalStorage(CARD_ORDERS_STORAGE_KEY, JSON.stringify(remoteOrders));
+            }
           }
           if (remote.catbeeConfig && typeof remote.catbeeConfig === 'object') {
             setCatbeeConfig((prev) => {
@@ -3166,13 +3207,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const linkedPromo = appointment.promoDesignId
       ? promoDesigns.find((p) => p.id === appointment.promoDesignId)
       : undefined;
-    const isPromoTwoForOne =
+    const promoIsTwoForOne =
       appointment.serviceType === 'promotion' &&
-      (appointment.promoType || linkedPromo?.promoType) === '2x1' &&
-      !!appointment.promoCompanion;
+      (appointment.promoType || linkedPromo?.promoType) === '2x1';
     const companion = appointment.promoCompanion;
-    const cliente2 = isPromoTwoForOne ? (companion?.name || '').trim() : '';
-    const whatsapp2 = isPromoTwoForOne ? (companion?.phone || '').trim() : '';
+    const hasCompanion = !!companion;
+    const cliente2 = promoIsTwoForOne && hasCompanion ? (companion?.name || '').trim() : '';
+    const whatsapp2 = promoIsTwoForOne && hasCompanion ? (companion?.phone || '').trim() : '';
 
     const allowedLevelKeys = new Set<string>();
     const companionLevelFlags = linkedPromo?.companionAllowedLevels || linkedPromo?.allowedLevels;
@@ -3182,7 +3223,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (companionLevelFlags.complejo) allowedLevelKeys.add('complejo');
     }
     const nivel2 =
-      isPromoTwoForOne && allowedLevelKeys.size >= 2 && companion?.level
+      promoIsTwoForOne && hasCompanion && allowedLevelKeys.size >= 2 && companion?.level
         ? formatLevelLabel(companion.level)
         : '';
 
@@ -3304,8 +3345,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Determinar flujo para seleccionar plantilla
     let flow = 'nuestros_servicios';
     if (appointment.serviceType === 'removal' || appointment.removalDetails) flow = 'retiro';
-    else if (appointment.customDetails?.system === 'esmaltado_gel' || (appointment.promoDesignTitle || '').toLowerCase().includes('esmaltado')) flow = 'esmaltado';
-    else if (appointment.serviceType === 'promotion') flow = 'promo_sistemas';
+    else if (appointment.serviceType === 'promotion') {
+      // Las promociones (incluso las de esmaltado) usan su plantilla promocional;
+      // la variante 2x1 tiene plantilla propia.
+      flow = promoIsTwoForOne ? 'promo_sistemas_2x1' : 'promo_sistemas';
+    } else if (appointment.customDetails?.system === 'esmaltado_gel') flow = 'esmaltado';
 
     const SERVICE_SYSTEM_LABELS: Record<string, string> = {
       esmaltado_gel: 'Esmaltado en Gel',
@@ -3381,7 +3425,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const rendered = renderWhatsAppTemplate(
       tmpl,
       vars,
-      flow === 'promo_sistemas' ? ['cliente_2', 'whatsapp_2', 'nivel_2'] : []
+      isTwoForOneWhatsAppFlow(flow) ? TWO_FOR_ONE_WHATSAPP_VARIABLES : []
     );
     if (rendered) {
       return `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(rendered)}`;
@@ -3493,6 +3537,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addPromoDesign,
         updatePromoDesign,
         deletePromoDesign,
+
+        cardOrders,
+        reorderCards,
 
         customConfig,
         setCustomConfig,
