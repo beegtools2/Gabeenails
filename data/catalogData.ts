@@ -1,4 +1,4 @@
-import { PromoDesign, NailShape, NailLength, NailSystem, StudioSettings, Appointment, PressOnItem, ServiceItem, InventoryItem, CourseItem, CatbeeKnowledgeItem, CatbeeConfig, RemovalType, RemovalServiceOption, PromoDetailBlock } from '../types';
+import { PromoDesign, NailShape, NailLength, NailSystem, StudioSettings, PressOnItem, ServiceItem, InventoryItem, CourseItem, CatbeeKnowledgeItem, CatbeeConfig, RemovalType, RemovalServiceOption, PromoDetailBlock } from '../types';
 
 export const INITIAL_SETTINGS: StudioSettings = {
   studioName: "GABEE STUDIO",
@@ -650,49 +650,6 @@ export const TERMS_AND_CONDITIONS = [
     title: "Separación de Cita con Adelanto (50% Obligatorio)",
     description: "La cita se separa formalmente con un adelanto del 50% del valor del servicio o promoción elegida vía Yape, Plin o Transferencia BCP. El 50% restante se abona el día de tu atención en el estudio o a domicilio. En caso de que requieras reprogramar o cancelar tu cita, debes avisar con anticipación mínima de 24 horas para reprogramar la fecha, de lo contrario se perderá el adelanto.",
     badge: "Adelanto 50%",
-  },
-];
-
-export const INITIAL_SAMPLE_APPOINTMENTS: Appointment[] = [
-  {
-    id: "apt-101",
-    code: "GNB-2026-881",
-    createdAt: new Date().toISOString(),
-    clientName: "Valeria Mendoza",
-    clientPhone: "+51 984 552 110",
-    clientInstagram: "@valeriamdz",
-    serviceType: "promotion",
-    promoDesignId: "promo-01",
-    promoDesignTitle: "Velvet Cat-Eye con Lazos 3D y Cromo Líquido",
-    date: new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0],
-    timeSlot: "02:30 PM",
-    locationType: "studio",
-    status: "confirmed",
-    totalPrice: 60,
-    depositRequired: 20,
-    depositPaid: true,
-    paymentMethod: "yape",
-    notes: "Cliente puntual. Solicita sistema Polygel por uñas quebradizas.",
-  },
-  {
-    id: "apt-102",
-    code: "GNB-2026-882",
-    createdAt: new Date().toISOString(),
-    clientName: "Camila Torres",
-    clientPhone: "+51 977 123 456",
-    clientInstagram: "@cami.nailslove",
-    serviceType: "promotion",
-    promoDesignId: "promo-02",
-    promoDesignTitle: "Jardín Silvestre & Margaritas Micro",
-    date: new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0],
-    timeSlot: "11:30 AM",
-    locationType: "studio",
-    status: "pending_deposit",
-    totalPrice: 60,
-    depositRequired: 20,
-    depositPaid: false,
-    paymentMethod: "plin",
-    notes: "Esperando comprobante de adelanto en WhatsApp.",
   },
 ];
 
