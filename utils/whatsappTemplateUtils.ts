@@ -24,7 +24,8 @@ export function renderWhatsAppTemplate(
     const val = vars[key] ?? '';
     out = out.split(`{${key}}`).join(val);
   }
-  return out;
+  // Cualquier etiqueta no provista se deja vacía en vez de mostrarse literal.
+  return out.replace(/\{[a-zA-Z0-9_]+\}/g, '');
 }
 
 /**
@@ -57,6 +58,9 @@ export function getWhatsAppTemplate(settings: any, flow: string): string | undef
 
 /** Variables exclusivas de la segunda clienta en plantillas 2x1. */
 export const TWO_FOR_ONE_WHATSAPP_VARIABLES = ['cliente_2', 'whatsapp_2', 'nivel_2'];
+
+/** Variables del segundo set en plantillas Press On Duo 2x1. */
+export const PRESS_ON_DUO_WHATSAPP_VARIABLES = ['servicio_2', 'talla_2'];
 
 /** Indica si el flujo corresponde a una promoción 2x1 (sistemas o Press On). */
 export function isTwoForOneWhatsAppFlow(flow: string): boolean {
