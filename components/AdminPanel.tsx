@@ -4835,7 +4835,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                 </p>
                 <div className="p-3 rounded-xl bg-white/80 border border-[#D4AF37]/40 text-[10.5px] text-[#5D3704] font-['Marcellus'] leading-relaxed">
                   <strong className="font-['Cinzel'] text-[#8C6B1C]">Etiquetas disponibles:</strong>{' '}
-                  {['{codigo}','{cliente}','{whatsapp}','{servicio}','{nivel}','{forma}','{largo}','{detalles}','{talla}','{kit}','{medidas_der}','{medidas_izq}','{anatomia}','{fecha}','{hora}','{modalidad}','{direccion}','{referencia}','{cumpleanos}','{instagram}','{adicionales}','{total}','{adelanto}','{saldo}','{metodo_pago}','{operacion}'].join('  ')}
+                  {['{codigo}','{cliente}','{cliente_2}','{whatsapp}','{whatsapp_2}','{servicio}','{nivel}','{nivel_2}','{forma}','{largo}','{detalles}','{talla}','{kit}','{medidas_der}','{medidas_izq}','{anatomia}','{fecha}','{hora}','{modalidad}','{direccion}','{referencia}','{cumpleanos}','{instagram}','{adicionales}','{total}','{adelanto}','{saldo}','{metodo_pago}','{operacion}'].join('  ')}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
