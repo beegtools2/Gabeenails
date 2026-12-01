@@ -479,9 +479,22 @@ export function getTelegramService(): TelegramService {
 
   const ensureWebhook = async (): Promise<void> => {
     if (!token || webhookReady) return;
-    webhookReady = true;
-    const appUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
-    if (!appUrl || /localhost|127\.0\.0\.1/i.test(appUrl)) return;
+    const rawAppUrl = (
+      process.env.APP_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+      process.env.VERCEL_URL ||
+      ''
+    ).trim().replace(/\/+$/, '');
+    const appUrl = rawAppUrl
+      ? /^https?:\/\//i.test(rawAppUrl)
+        ? rawAppUrl
+        : `https://${rawAppUrl}`
+      : '';
+    if (!appUrl || /localhost|127\.0\.0\.1/i.test(appUrl)) {
+      webhookReady = true; // entorno local: no registrar webhook
+      return;
+    }
     const expectedUrl = `${appUrl}/api/telegram/webhook`;
     try {
       const info: any = await callTelegram('getWebhookInfo');
@@ -493,9 +506,11 @@ export function getTelegramService(): TelegramService {
         });
         webhookActive = true;
       }
+      webhookReady = true;
       console.log('[Telegram] Webhook activo:', expectedUrl);
     } catch (err: any) {
       webhookActive = false;
+      // No marcar webhookReady en fallo transitorio: permitir reintento en próxima invocación.
       console.warn('[Telegram] No se pudo configurar el webhook:', err?.message || err);
     }
   };
@@ -879,6 +894,7 @@ export function getTelegramService(): TelegramService {
 
   const notifyStoreOrder = async (req: ApiRequest, res: ApiResponse): Promise<void> => {
         try {
+          await ensureWebhook();
           const { data: parsed } = await readJsonBody(req);
           const order: OrderPayload = parsed?.order;
           if (!order?.id) {
@@ -910,6 +926,7 @@ export function getTelegramService(): TelegramService {
 
   const notifyRecharge = async (req: ApiRequest, res: ApiResponse): Promise<void> => {
         try {
+          await ensureWebhook();
           const { data: parsed } = await readJsonBody(req);
           const recharge: RechargePayload = parsed?.recharge;
           if (!recharge?.id) {
@@ -941,6 +958,7 @@ export function getTelegramService(): TelegramService {
 
   const notifyAppointment = async (req: ApiRequest, res: ApiResponse): Promise<void> => {
         try {
+          await ensureWebhook();
           const { data: parsed } = await readJsonBody(req);
           const appointment: AppointmentPayload = parsed?.appointment;
           if (!appointment?.id) {
