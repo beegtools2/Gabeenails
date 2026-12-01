@@ -132,8 +132,7 @@ import {
 import {
   renderWhatsAppTemplate,
   getWhatsAppTemplate,
-  isTwoForOneWhatsAppFlow,
-  TWO_FOR_ONE_WHATSAPP_VARIABLES,
+  getDuoOmitVariables,
 } from '../utils/whatsappTemplateUtils';
 import {
   mergeRechargeLists,
@@ -383,8 +382,31 @@ const PASSWORD_RESET_TOKENS_STORAGE_KEY = 'gabee_reset_tokens_v1';
 const CONSUMED_VERIFICATION_TOKENS_STORAGE_KEY = 'gabee_consumed_verification_tokens_v1';
 const DELETED_APPOINTMENT_IDS_STORAGE_KEY = 'gabee_deleted_appointment_ids_v1';
 const DELETED_STORE_ORDER_IDS_STORAGE_KEY = 'gabee_deleted_store_order_ids_v1';
+const DELETED_SERVICE_IDS_STORAGE_KEY = 'gabee_deleted_service_ids_v1';
+const DELETED_PRESS_ON_IDS_STORAGE_KEY = 'gabee_deleted_press_on_ids_v1';
+const DELETED_INVENTORY_IDS_STORAGE_KEY = 'gabee_deleted_inventory_ids_v1';
+const DELETED_COURSE_IDS_STORAGE_KEY = 'gabee_deleted_course_ids_v1';
+const DELETED_ADDITIONAL_IDS_STORAGE_KEY = 'gabee_deleted_additional_ids_v1';
 
 /** IDs/códigos de las antiguas citas y pedidos de ejemplo. Nunca deben reaparecer. */
+/**
+ * Fusiona settings guardados con los valores iniciales SOLO para llaves ausentes.
+ * Una cadena vacía guardada se respeta: nunca se reemplaza por el valor por defecto.
+ */
+const mergeSettingsWithDefaults = (saved?: Partial<StudioSettings> | null): StudioSettings => {
+  const base: StudioSettings = { ...INITIAL_SETTINGS };
+  if (!saved || typeof saved !== 'object') return base;
+  const clean = Object.fromEntries(
+    Object.entries(saved).filter(([, value]) => value !== undefined)
+  ) as Partial<StudioSettings>;
+  return { ...base, ...clean, adminPassword: clean.adminPassword || DEFAULT_ADMIN_PASSWORD };
+};
+
+const settingsTimestamp = (value?: Partial<StudioSettings> | null): number =>
+  typeof value?.settingsUpdatedAt === 'number' && Number.isFinite(value.settingsUpdatedAt)
+    ? value.settingsUpdatedAt
+    : 0;
+
 const LEGACY_SAMPLE_SALES_IDS = ['apt-101', 'apt-102', 'ord-sample-5245'];
 const LEGACY_SAMPLE_SALES_CODES = ['GNB-2026-881', 'GNB-2026-882', 'TG26_5245'];
 
@@ -544,9 +566,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isVip: visits >= 4,
     });
 
-    // Always update active currentUser state & localStorage
-    setCurrentUser(synchronizedUser);
-    safeSetLocalStorage(USER_ACCOUNT_STORAGE_KEY, JSON.stringify(synchronizedUser));
+    // Solo actualiza la sesión activa si el perfil editado es el de la sesión actual.
+    // Esto evita que el admin, al editar una clienta, herede su sesión en el navegador.
+    const activeSession = safeGetLocalStorage<UserProfile | null>(USER_ACCOUNT_STORAGE_KEY, null);
+    const isActiveSessionUser = !!activeSession && activeSession.id === synchronizedUser.id;
+    if (isActiveSessionUser) {
+      setCurrentUser(synchronizedUser);
+      safeSetLocalStorage(USER_ACCOUNT_STORAGE_KEY, JSON.stringify(synchronizedUser));
+    }
 
     // Always update allUsers list & localStorage
     setAllUsers((prev) => {
@@ -1062,6 +1089,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     deletedStoreOrderIdsRef.current = deletedStoreOrderIds;
   }, [deletedStoreOrderIds]);
 
+  // Tombstones de catálogos: borrado definitivo sin reaparición por sync remoto.
+  const [deletedServiceIds, setDeletedServiceIds] = useState<string[]>(() =>
+    safeGetLocalStorage<string[]>(DELETED_SERVICE_IDS_STORAGE_KEY, [])
+  );
+  const [deletedPressOnIds, setDeletedPressOnIds] = useState<string[]>(() =>
+    safeGetLocalStorage<string[]>(DELETED_PRESS_ON_IDS_STORAGE_KEY, [])
+  );
+  const [deletedInventoryIds, setDeletedInventoryIds] = useState<string[]>(() =>
+    safeGetLocalStorage<string[]>(DELETED_INVENTORY_IDS_STORAGE_KEY, [])
+  );
+  const [deletedCourseIds, setDeletedCourseIds] = useState<string[]>(() =>
+    safeGetLocalStorage<string[]>(DELETED_COURSE_IDS_STORAGE_KEY, [])
+  );
+  const [deletedAdditionalIds, setDeletedAdditionalIds] = useState<string[]>(() =>
+    safeGetLocalStorage<string[]>(DELETED_ADDITIONAL_IDS_STORAGE_KEY, [])
+  );
+  const deletedServiceIdsRef = useRef(deletedServiceIds);
+  const deletedPressOnIdsRef = useRef(deletedPressOnIds);
+  const deletedInventoryIdsRef = useRef(deletedInventoryIds);
+  const deletedCourseIdsRef = useRef(deletedCourseIds);
+  const deletedAdditionalIdsRef = useRef(deletedAdditionalIds);
+
+  useEffect(() => { deletedServiceIdsRef.current = deletedServiceIds; }, [deletedServiceIds]);
+  useEffect(() => { deletedPressOnIdsRef.current = deletedPressOnIds; }, [deletedPressOnIds]);
+  useEffect(() => { deletedInventoryIdsRef.current = deletedInventoryIds; }, [deletedInventoryIds]);
+  useEffect(() => { deletedCourseIdsRef.current = deletedCourseIds; }, [deletedCourseIds]);
+  useEffect(() => { deletedAdditionalIdsRef.current = deletedAdditionalIds; }, [deletedAdditionalIds]);
+
+  const filterByDeletedIds = <T extends { id: string }>(items: T[], deletedIds: string[]): T[] =>
+    items.filter((item) => item?.id && !deletedIds.includes(item.id));
+
+  const clearDeletedCatalogIds = (
+    ref: React.MutableRefObject<string[]>,
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    storageKey: string
+  ) => {
+    ref.current = [];
+    safeSetLocalStorage(storageKey, JSON.stringify([]));
+    setter([]);
+  };
+
   const appendDeletedIds = (
     ref: React.MutableRefObject<string[]>,
     setter: React.Dispatch<React.SetStateAction<string[]>>,
@@ -1318,34 +1386,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
   const [isSyncingSheets, setIsSyncingSheets] = useState(false);
 
-  /** Migra solo la plantilla promocional guardada para incluir los marcadores de la 2.ª clienta. */
-  const normalizePromoSistemasTemplate = (value: StudioSettings): StudioSettings => {
-    const current = value.waTemplatePromoSistemas;
-    if (typeof current !== 'string' || current.includes('{cliente_2}')) return value;
-    const withClients = current.replace(
-      '*✧ WhatsApp:* {whatsapp}',
-      '*✧ WhatsApp:* {whatsapp}\n*✧ Cliente 2:* {cliente_2}\n*✧ WhatsApp 2:* {whatsapp_2}'
-    );
-    const updated = withClients.replace(
-      '*✧ Nivel del Diseño:* Moderado (M) - Incluido en Promoción',
-      '*✧ Nivel del Diseño:* {nivel}\n*✧ Nivel del Diseño 2:* {nivel_2}'
-    );
-    if (updated === current) return value;
-    return { ...value, waTemplatePromoSistemas: updated };
-  };
-
   const [settings, setSettings] = useState<StudioSettings>(() => {
     try {
       const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
-      if (!saved) return INITIAL_SETTINGS;
-      const parsed = JSON.parse(saved);
-      return normalizePromoSistemasTemplate({
-        ...INITIAL_SETTINGS,
-        ...parsed,
-        adminPassword: parsed.adminPassword || DEFAULT_ADMIN_PASSWORD,
-      });
+      return mergeSettingsWithDefaults(saved ? JSON.parse(saved) : null);
     } catch {
-      return INITIAL_SETTINGS;
+      return mergeSettingsWithDefaults(null);
     }
   });
 
@@ -1451,6 +1497,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteAdditionalItem = (id: string) => {
+    appendDeletedIds(deletedAdditionalIdsRef, setDeletedAdditionalIds, DELETED_ADDITIONAL_IDS_STORAGE_KEY, [id]);
     setAdditionalsList((prev) => {
       const updated = prev.filter((item) => item.id !== id);
       safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(updated));
@@ -1460,6 +1507,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resetAdditionalsList = () => {
+    clearDeletedCatalogIds(deletedAdditionalIdsRef, setDeletedAdditionalIds, DELETED_ADDITIONAL_IDS_STORAGE_KEY);
     setAdditionalsList(ADDITIONALS_DATA);
     safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(ADDITIONALS_DATA));
     batchSaveInitialAdditionals(ADDITIONALS_DATA);
@@ -1502,40 +1550,55 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const unsubs: (() => void)[] = [];
 
+    const shouldApplyCatalogSnapshot = <T extends { id: string }>(incoming: T[] | undefined, filtered: T[], deletedIds: string[], local: T[]) => {
+      if (filtered.length > 0) return true;
+      if ((incoming || []).length > 0) return true; // all filtered by tombstones => legit empty
+      if (deletedIds.length > 0) return true; // explicit deletions happened
+      return local.length === 0; // both empty
+    };
+
     unsubs.push(
       subscribeToInventoryItems((items) => {
-        if (items && items.length > 0) {
-          const normalized = normalizeInventoryList(items);
-          setInventoryList(normalized);
+        const filtered = filterByDeletedIds(items || [], deletedInventoryIdsRef.current);
+        const normalized = normalizeInventoryList(filtered);
+        setInventoryList((prev) => {
+          if (!shouldApplyCatalogSnapshot(items, normalized, deletedInventoryIdsRef.current, prev)) return prev;
           safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(normalized));
-        }
+          return normalized;
+        });
       })
     );
 
     unsubs.push(
       subscribeToServicesCatalog((services) => {
-        if (services && services.length > 0) {
-          setServicesCatalog(services);
-          safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(services));
-        }
+        const filtered = filterByDeletedIds(services || [], deletedServiceIdsRef.current);
+        setServicesCatalog((prev) => {
+          if (!shouldApplyCatalogSnapshot(services, filtered, deletedServiceIdsRef.current, prev)) return prev;
+          safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(filtered));
+          return filtered;
+        });
       })
     );
 
     unsubs.push(
       subscribeToPressOnCatalog((items) => {
-        if (items && items.length > 0) {
-          setPressOnCatalog(items);
-          safeSetLocalStorage(PRESS_ON_STORAGE_KEY, JSON.stringify(items));
-        }
+        const filtered = filterByDeletedIds(items || [], deletedPressOnIdsRef.current);
+        setPressOnCatalog((prev) => {
+          if (!shouldApplyCatalogSnapshot(items, filtered, deletedPressOnIdsRef.current, prev)) return prev;
+          safeSetLocalStorage(PRESS_ON_STORAGE_KEY, JSON.stringify(filtered));
+          return filtered;
+        });
       })
     );
 
     unsubs.push(
       subscribeToAdditionals((items) => {
-        if (items && items.length > 0) {
-          setAdditionalsList(items);
-          safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(items));
-        }
+        const filtered = filterByDeletedIds(items || [], deletedAdditionalIdsRef.current);
+        setAdditionalsList((prev) => {
+          if (!shouldApplyCatalogSnapshot(items, filtered, deletedAdditionalIdsRef.current, prev)) return prev;
+          safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(filtered));
+          return filtered;
+        });
       })
     );
 
@@ -1571,15 +1634,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     unsubs.push(
       subscribeToSettings((stg) => {
-        if (stg) {
-          const merged: StudioSettings = normalizePromoSistemasTemplate({
-            ...INITIAL_SETTINGS,
-            ...stg,
-            adminPassword: stg.adminPassword || DEFAULT_ADMIN_PASSWORD,
-          });
-          setSettings(merged);
+        if (!stg || typeof stg !== 'object') return;
+        setSettings((prev) => {
+          // Un remoto más viejo (o sin marca de tiempo) NUNCA sobrescribe lo guardado.
+          if (settingsTimestamp(stg) <= settingsTimestamp(prev)) return prev;
+          const merged = mergeSettingsWithDefaults(stg);
           safeSetLocalStorage(SETTINGS_STORAGE_KEY, JSON.stringify(merged));
-        }
+          return merged;
+        });
       })
     );
 
@@ -1657,17 +1719,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     unsubs.push(
       subscribeToCourses((items) => {
         setCoursesList((prevLocal) => {
-          const storedLocal = safeGetLocalStorage<CourseItem[]>(COURSES_STORAGE_KEY, prevLocal);
-          if (!items || items.length === 0) {
+          const storedLocal = filterByDeletedIds(
+            safeGetLocalStorage<CourseItem[]>(COURSES_STORAGE_KEY, prevLocal),
+            deletedCourseIdsRef.current
+          );
+          const remote = filterByDeletedIds(items || [], deletedCourseIdsRef.current);
+          if (remote.length === 0) {
+            safeSetLocalStorage(COURSES_STORAGE_KEY, JSON.stringify(storedLocal));
             return storedLocal;
           }
           const itemMap = new Map<string, CourseItem>();
-          items.forEach((item) => itemMap.set(item.id, item));
+          remote.forEach((item) => itemMap.set(item.id, item));
           storedLocal.forEach((item) => {
             const existing = itemMap.get(item.id);
             itemMap.set(item.id, existing ? { ...existing, ...item } : item);
           });
-          const merged = Array.from(itemMap.values());
+          const merged = filterByDeletedIds(Array.from(itemMap.values()), deletedCourseIdsRef.current);
           safeSetLocalStorage(COURSES_STORAGE_KEY, JSON.stringify(merged));
           return merged;
         });
@@ -1751,6 +1818,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteInventoryItem = (id: string) => {
+    appendDeletedIds(deletedInventoryIdsRef, setDeletedInventoryIds, DELETED_INVENTORY_IDS_STORAGE_KEY, [id]);
     setInventoryList((prev) => {
       const updated = prev.filter((item) => item.id !== id);
       safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(updated));
@@ -1760,6 +1828,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resetInventoryList = () => {
+    clearDeletedCatalogIds(deletedInventoryIdsRef, setDeletedInventoryIds, DELETED_INVENTORY_IDS_STORAGE_KEY);
     setInventoryList(normalizeInventoryList(INITIAL_INVENTORY_DATA));
     safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(INITIAL_INVENTORY_DATA));
     batchSaveInitialInventory(INITIAL_INVENTORY_DATA);
@@ -1828,6 +1897,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteCourseItem = (id: string) => {
+    appendDeletedIds(deletedCourseIdsRef, setDeletedCourseIds, DELETED_COURSE_IDS_STORAGE_KEY, [id]);
     setCoursesList((prev) => {
       const updated = prev.filter((item) => item.id !== id);
       safeSetLocalStorage(COURSES_STORAGE_KEY, JSON.stringify(updated));
@@ -1837,6 +1907,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resetCoursesList = () => {
+    clearDeletedCatalogIds(deletedCourseIdsRef, setDeletedCourseIds, DELETED_COURSE_IDS_STORAGE_KEY);
     setCoursesList(INITIAL_COURSES_DATA);
     safeSetLocalStorage(COURSES_STORAGE_KEY, JSON.stringify(INITIAL_COURSES_DATA));
     batchSaveInitialCourses(INITIAL_COURSES_DATA);
@@ -2102,6 +2173,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deletePressOnItem = (id: string) => {
+    appendDeletedIds(deletedPressOnIdsRef, setDeletedPressOnIds, DELETED_PRESS_ON_IDS_STORAGE_KEY, [id]);
     setPressOnCatalog((prev) => {
       const updated = prev.filter((item) => item.id !== id);
       safeSetLocalStorage(PRESS_ON_STORAGE_KEY, JSON.stringify(updated));
@@ -2111,6 +2183,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resetPressOnCatalog = () => {
+    clearDeletedCatalogIds(deletedPressOnIdsRef, setDeletedPressOnIds, DELETED_PRESS_ON_IDS_STORAGE_KEY);
     setPressOnCatalog(INITIAL_PRESS_ON_ITEMS);
     safeSetLocalStorage(PRESS_ON_STORAGE_KEY, JSON.stringify(INITIAL_PRESS_ON_ITEMS));
     batchSaveInitialPressOn(INITIAL_PRESS_ON_ITEMS);
@@ -2160,6 +2233,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteServiceItem = (id: string) => {
+    appendDeletedIds(deletedServiceIdsRef, setDeletedServiceIds, DELETED_SERVICE_IDS_STORAGE_KEY, [id]);
     setServicesCatalog((prev) => {
       const updated = prev.filter((item) => item.id !== id);
       safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(updated));
@@ -2169,6 +2243,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resetServicesCatalog = () => {
+    clearDeletedCatalogIds(deletedServiceIdsRef, setDeletedServiceIds, DELETED_SERVICE_IDS_STORAGE_KEY);
     setServicesCatalog(INITIAL_SERVICES_CATALOG);
     safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(INITIAL_SERVICES_CATALOG));
     batchSaveInitialServices(INITIAL_SERVICES_CATALOG);
@@ -2202,6 +2277,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     deletedUserIds: safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []),
     deletedAppointmentIds: deletedAppointmentIdsRef.current,
     deletedStoreOrderIds: deletedStoreOrderIdsRef.current,
+    deletedServiceIds: deletedServiceIdsRef.current,
+    deletedPressOnIds: deletedPressOnIdsRef.current,
+    deletedInventoryIds: deletedInventoryIdsRef.current,
+    deletedCourseIds: deletedCourseIdsRef.current,
+    deletedAdditionalIds: deletedAdditionalIdsRef.current,
     coursesList,
     catbeeConfig,
     catbeeKnowledge,
@@ -2224,22 +2304,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       : [];
     const deletedIds = Array.from(new Set([...localDeleted, ...remoteDeleted]));
 
-    const mergedDeletedAppointmentIds = Array.from(
-      new Set([
-        ...deletedAppointmentIdsRef.current,
-        ...(Array.isArray(remoteRecord.deletedAppointmentIds)
-          ? remoteRecord.deletedAppointmentIds.filter((id): id is string => typeof id === 'string' && !!id)
-          : []),
-      ])
-    );
-    const mergedDeletedStoreOrderIds = Array.from(
-      new Set([
-        ...deletedStoreOrderIdsRef.current,
-        ...(Array.isArray(remoteRecord.deletedStoreOrderIds)
-          ? remoteRecord.deletedStoreOrderIds.filter((id): id is string => typeof id === 'string' && !!id)
-          : []),
-      ])
-    );
+    const mergeDeletedIdList = (local: string[], remoteVal: unknown) =>
+      Array.from(new Set([...local, ...(Array.isArray(remoteVal) ? remoteVal.filter((id): id is string => typeof id === 'string' && !!id) : [])]));
+    const mergedDeletedAppointmentIds = mergeDeletedIdList(deletedAppointmentIdsRef.current, remoteRecord.deletedAppointmentIds);
+    const mergedDeletedStoreOrderIds = mergeDeletedIdList(deletedStoreOrderIdsRef.current, remoteRecord.deletedStoreOrderIds);
+    const mergedDeletedServiceIds = mergeDeletedIdList(deletedServiceIdsRef.current, remoteRecord.deletedServiceIds);
+    const mergedDeletedPressOnIds = mergeDeletedIdList(deletedPressOnIdsRef.current, remoteRecord.deletedPressOnIds);
+    const mergedDeletedInventoryIds = mergeDeletedIdList(deletedInventoryIdsRef.current, remoteRecord.deletedInventoryIds);
+    const mergedDeletedCourseIds = mergeDeletedIdList(deletedCourseIdsRef.current, remoteRecord.deletedCourseIds);
+    const mergedDeletedAdditionalIds = mergeDeletedIdList(deletedAdditionalIdsRef.current, remoteRecord.deletedAdditionalIds);
 
     const remoteUsers: UserProfile[] = Array.isArray(remoteRecord.allUsers)
       ? (remoteRecord.allUsers as UserProfile[])
@@ -2307,9 +2380,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       : [];
     const mergedLibro = mergeRecordsById<LibroReclamacion>(remoteLibro, libroReclamaciones);
 
+    // Persistir tombstones fusionados para que no se pierdan entre dispositivos.
+    if (mergedDeletedServiceIds.length !== deletedServiceIdsRef.current.length) { deletedServiceIdsRef.current = mergedDeletedServiceIds; safeSetLocalStorage(DELETED_SERVICE_IDS_STORAGE_KEY, JSON.stringify(mergedDeletedServiceIds)); setDeletedServiceIds(mergedDeletedServiceIds); }
+    if (mergedDeletedPressOnIds.length !== deletedPressOnIdsRef.current.length) { deletedPressOnIdsRef.current = mergedDeletedPressOnIds; safeSetLocalStorage(DELETED_PRESS_ON_IDS_STORAGE_KEY, JSON.stringify(mergedDeletedPressOnIds)); setDeletedPressOnIds(mergedDeletedPressOnIds); }
+    if (mergedDeletedInventoryIds.length !== deletedInventoryIdsRef.current.length) { deletedInventoryIdsRef.current = mergedDeletedInventoryIds; safeSetLocalStorage(DELETED_INVENTORY_IDS_STORAGE_KEY, JSON.stringify(mergedDeletedInventoryIds)); setDeletedInventoryIds(mergedDeletedInventoryIds); }
+    if (mergedDeletedCourseIds.length !== deletedCourseIdsRef.current.length) { deletedCourseIdsRef.current = mergedDeletedCourseIds; safeSetLocalStorage(DELETED_COURSE_IDS_STORAGE_KEY, JSON.stringify(mergedDeletedCourseIds)); setDeletedCourseIds(mergedDeletedCourseIds); }
+    if (mergedDeletedAdditionalIds.length !== deletedAdditionalIdsRef.current.length) { deletedAdditionalIdsRef.current = mergedDeletedAdditionalIds; safeSetLocalStorage(DELETED_ADDITIONAL_IDS_STORAGE_KEY, JSON.stringify(mergedDeletedAdditionalIds)); setDeletedAdditionalIds(mergedDeletedAdditionalIds); }
+
     return {
       ...remoteRecord,
       ...localSnapshot,
+      pressOnCatalog: filterByDeletedIds(localSnapshot.pressOnCatalog, mergedDeletedPressOnIds),
+      servicesCatalog: filterByDeletedIds(localSnapshot.servicesCatalog, mergedDeletedServiceIds),
+      additionalsList: filterByDeletedIds(localSnapshot.additionalsList, mergedDeletedAdditionalIds),
+      inventoryList: filterByDeletedIds(localSnapshot.inventoryList, mergedDeletedInventoryIds),
+      coursesList: filterByDeletedIds(localSnapshot.coursesList, mergedDeletedCourseIds),
       allUsers: mergedUsers,
       rechargeRequests: mergedRecharges,
       appointments: mergedAppointments,
@@ -2322,6 +2407,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       deletedUserIds: deletedIds,
       deletedAppointmentIds: mergedDeletedAppointmentIds,
       deletedStoreOrderIds: mergedDeletedStoreOrderIds,
+      deletedServiceIds: mergedDeletedServiceIds,
+      deletedPressOnIds: mergedDeletedPressOnIds,
+      deletedInventoryIds: mergedDeletedInventoryIds,
+      deletedCourseIds: mergedDeletedCourseIds,
+      deletedAdditionalIds: mergedDeletedAdditionalIds,
     };
   };
 
@@ -2340,7 +2430,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (remote && typeof remote === 'object') {
           if (remote.settings && typeof remote.settings === 'object') {
             setSettings((prev) => {
-              const merged = normalizePromoSistemasTemplate({ ...prev, ...remote.settings });
+              // Igual que Firestore: solo gana la copia con timestamp más reciente.
+              if (settingsTimestamp(remote.settings) <= settingsTimestamp(prev)) return prev;
+              const merged = mergeSettingsWithDefaults(remote.settings);
               safeSetLocalStorage(SETTINGS_STORAGE_KEY, JSON.stringify(merged));
               return merged;
             });
@@ -2351,22 +2443,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             safeSetLocalStorage(PROMOS_STORAGE_KEY, JSON.stringify(mergedPromos));
             setPromoDesigns(mergedPromos);
           }
-          if (Array.isArray(remote.pressOnCatalog) && remote.pressOnCatalog.length > 0) {
-            setPressOnCatalog(remote.pressOnCatalog);
-            safeSetLocalStorage(PRESS_ON_STORAGE_KEY, JSON.stringify(remote.pressOnCatalog));
+          // Merge tombstones de catálogos antes de aplicar listas remotas.
+          mergeRemoteDeletedIds(deletedServiceIdsRef, setDeletedServiceIds, DELETED_SERVICE_IDS_STORAGE_KEY, remote.deletedServiceIds);
+          mergeRemoteDeletedIds(deletedPressOnIdsRef, setDeletedPressOnIds, DELETED_PRESS_ON_IDS_STORAGE_KEY, remote.deletedPressOnIds);
+          mergeRemoteDeletedIds(deletedInventoryIdsRef, setDeletedInventoryIds, DELETED_INVENTORY_IDS_STORAGE_KEY, remote.deletedInventoryIds);
+          mergeRemoteDeletedIds(deletedCourseIdsRef, setDeletedCourseIds, DELETED_COURSE_IDS_STORAGE_KEY, remote.deletedCourseIds);
+          mergeRemoteDeletedIds(deletedAdditionalIdsRef, setDeletedAdditionalIds, DELETED_ADDITIONAL_IDS_STORAGE_KEY, remote.deletedAdditionalIds);
+
+          const canApplyRemoteCatalog = <T extends { id: string }>(remoteList: T[], filtered: T[], deletedIds: string[], storageKey: string) => {
+            if (filtered.length > 0) return true;
+            if (remoteList.length > 0) return true;
+            if (deletedIds.length > 0) return true;
+            const local = safeGetLocalStorage<T[]>(storageKey, []);
+            return local.length === 0;
+          };
+
+          if (Array.isArray(remote.pressOnCatalog)) {
+            const filtered = filterByDeletedIds(remote.pressOnCatalog, deletedPressOnIdsRef.current);
+            if (canApplyRemoteCatalog(remote.pressOnCatalog, filtered, deletedPressOnIdsRef.current, PRESS_ON_STORAGE_KEY)) {
+              setPressOnCatalog(filtered);
+              safeSetLocalStorage(PRESS_ON_STORAGE_KEY, JSON.stringify(filtered));
+            }
           }
-          if (Array.isArray(remote.servicesCatalog) && remote.servicesCatalog.length > 0) {
-            setServicesCatalog(remote.servicesCatalog);
-            safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(remote.servicesCatalog));
+          if (Array.isArray(remote.servicesCatalog)) {
+            const filtered = filterByDeletedIds(remote.servicesCatalog, deletedServiceIdsRef.current);
+            if (canApplyRemoteCatalog(remote.servicesCatalog, filtered, deletedServiceIdsRef.current, SERVICES_CATALOG_STORAGE_KEY)) {
+              setServicesCatalog(filtered);
+              safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(filtered));
+            }
           }
-          if (Array.isArray(remote.additionalsList) && remote.additionalsList.length > 0) {
-            setAdditionalsList(remote.additionalsList);
-            safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(remote.additionalsList));
+          if (Array.isArray(remote.additionalsList)) {
+            const filtered = filterByDeletedIds(remote.additionalsList, deletedAdditionalIdsRef.current);
+            if (canApplyRemoteCatalog(remote.additionalsList, filtered, deletedAdditionalIdsRef.current, ADDITIONALS_STORAGE_KEY)) {
+              setAdditionalsList(filtered);
+              safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(filtered));
+            }
           }
-          if (Array.isArray(remote.inventoryList) && remote.inventoryList.length > 0) {
-            const normalizedInventory = normalizeInventoryList(remote.inventoryList);
-            setInventoryList(normalizedInventory);
-            safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(normalizedInventory));
+          if (Array.isArray(remote.inventoryList)) {
+            const normalizedInventory = normalizeInventoryList(filterByDeletedIds(remote.inventoryList, deletedInventoryIdsRef.current));
+            if (canApplyRemoteCatalog(remote.inventoryList, normalizedInventory, deletedInventoryIdsRef.current, GABEE_STUDIO_INVENTORY_KEY)) {
+              setInventoryList(normalizedInventory);
+              safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(normalizedInventory));
+            }
           }
           if (Array.isArray(remote.deletedUserIds)) {
             const mergedDeleted = Array.from(
@@ -2480,9 +2598,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             safeSetLocalStorage(LIBRO_RECLAMACIONES_STORAGE_KEY, JSON.stringify(mergedLibro));
             setLibroReclamaciones(mergedLibro);
           }
-          if (Array.isArray(remote.coursesList) && remote.coursesList.length > 0) {
-            setCoursesList(remote.coursesList);
-            safeSetLocalStorage(COURSES_STORAGE_KEY, JSON.stringify(remote.coursesList));
+          if (Array.isArray(remote.coursesList)) {
+            const filtered = filterByDeletedIds(remote.coursesList, deletedCourseIdsRef.current);
+            if (canApplyRemoteCatalog(remote.coursesList, filtered, deletedCourseIdsRef.current, COURSES_STORAGE_KEY)) {
+              setCoursesList(filtered);
+              safeSetLocalStorage(COURSES_STORAGE_KEY, JSON.stringify(filtered));
+            }
           }
           // El orden local siempre gana; el remoto solo siembra una instalación nueva.
           if (remote.cardOrders && typeof remote.cardOrders === 'object') {
@@ -3081,10 +3202,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const updateSettings = (newSettings: Partial<StudioSettings>) => {
+    // Los valores undefined no deben borrar lo ya guardado; las cadenas vacías sí se respetan.
+    const clean = Object.fromEntries(
+      Object.entries(newSettings).filter(([, value]) => value !== undefined)
+    ) as Partial<StudioSettings>;
     const normalized: Partial<StudioSettings> =
-      typeof newSettings.adminPassword === 'string'
-        ? { ...newSettings, adminPassword: newSettings.adminPassword.trim() }
-        : newSettings;
+      typeof clean.adminPassword === 'string'
+        ? { ...clean, adminPassword: clean.adminPassword.trim() }
+        : clean;
 
     // La contraseña se escribe primero en la clave dedicada: así el login la
     // ve de inmediato aunque Firestore falle o responda tarde.
@@ -3093,7 +3218,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     setSettings((prev) => {
-      const updated = { ...prev, ...normalized };
+      const updated: StudioSettings = {
+        ...prev,
+        ...normalized,
+        settingsUpdatedAt: Date.now(),
+      };
       safeSetLocalStorage(SETTINGS_STORAGE_KEY, JSON.stringify(updated));
       saveSettingsToFirestore(updated);
       return updated;
@@ -3101,10 +3230,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resetSettings = () => {
+    const restored: StudioSettings = { ...INITIAL_SETTINGS, settingsUpdatedAt: Date.now() };
     persistAdminPassword(DEFAULT_ADMIN_PASSWORD);
-    setSettings(INITIAL_SETTINGS);
-    safeSetLocalStorage(SETTINGS_STORAGE_KEY, JSON.stringify(INITIAL_SETTINGS));
-    saveSettingsToFirestore(INITIAL_SETTINGS);
+    setSettings(restored);
+    safeSetLocalStorage(SETTINGS_STORAGE_KEY, JSON.stringify(restored));
+    saveSettingsToFirestore(restored);
   };
 
   const resetCustomConfig = () => {
@@ -3186,7 +3316,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ? 'Complejo (C)'
       : 'Moderado (M)';
 
-    const detallesDiseno = appointment.notes?.trim() || appointment.promoDesignTitle || 'Diseño según catálogo / referencia';
+    // {detalles} es SOLO lo escrito en "Detalles del Diseño"; nunca el título de la promoción.
+    const detallesDiseno = appointment.notes?.trim() || 'N/A';
 
     const formatSystemLabel = (value?: string): string => {
       const labels: Record<string, string> = {
@@ -3226,6 +3357,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       promoIsTwoForOne && hasCompanion && allowedLevelKeys.size >= 2 && companion?.level
         ? formatLevelLabel(companion.level)
         : '';
+
+    // {servicio}/{servicio_2} son los SISTEMAS elegidos, jamás el título de la promoción.
+    const promoSistemaLabel = formatSystemLabel(appointment.customDetails?.system);
+    const promoSistema2Label =
+      promoIsTwoForOne && hasCompanion ? formatSystemLabel(companion?.system) : '';
 
     let lines: string[] = [];
 
@@ -3277,7 +3413,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         `*✧ WhatsApp:* ${clientPhone}`,
         ...(cliente2 ? [`*✧ Cliente 2:* ${cliente2}`] : []),
         ...(whatsapp2 ? [`*✧ WhatsApp 2:* ${whatsapp2}`] : []),
-        `*✧ Sistema Clienta 1:* ${formatSystemLabel(appointment.customDetails?.system)}`,
+        `*✧ Sistema Clienta 1:* ${promoSistemaLabel}`,
+        ...(promoSistema2Label ? [`*✧ Sistema Clienta 2:* ${promoSistema2Label}`] : []),
         `*✧ Nivel del Diseño:* ${levelText}`,
         ...(nivel2 ? [`*✧ Nivel del Diseño 2:* ${nivel2}`] : []),
         ...(['rubber', 'esmaltado_gel'].includes(String(appointment.customDetails?.system || ''))
@@ -3365,7 +3502,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const removalCatalog = removalServiceOverride?.removalOptions?.length ? removalServiceOverride.removalOptions : REMOVAL_SERVICE_OPTIONS;
     const removalOptionTitle = removalCatalog.find((opt) => opt.id === appointment.removalDetails?.type)?.title;
 
-    let servicioLabel = appointment.promoDesignTitle || '';
+    let servicioLabel = appointment.serviceType === 'promotion'
+      ? promoSistemaLabel
+      : appointment.promoDesignTitle || '';
     if (!servicioLabel) {
       if (appointment.serviceType === 'removal' || appointment.removalDetails) {
         servicioLabel = removalOptionTitle || appointment.serviceName || 'Retiro de Sistema';
@@ -3395,6 +3534,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       whatsapp: clientPhone,
       whatsapp_2: whatsapp2,
       servicio: servicioLabel,
+      servicio_2: promoSistema2Label,
       nivel: levelText,
       nivel_2: nivel2,
       forma: formaText,
@@ -3422,11 +3562,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     const tmpl = getWhatsAppTemplate(settings, flow);
-    const rendered = renderWhatsAppTemplate(
-      tmpl,
-      vars,
-      isTwoForOneWhatsAppFlow(flow) ? TWO_FOR_ONE_WHATSAPP_VARIABLES : []
-    );
+    const rendered = renderWhatsAppTemplate(tmpl, vars, getDuoOmitVariables(flow));
     if (rendered) {
       return `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(rendered)}`;
     }
