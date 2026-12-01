@@ -167,11 +167,14 @@ async function applyDecisionToSiteState(
     return { ok: false, error: 'Supabase no está configurado en el servidor.' };
   }
   const updatedAt = new Date().toISOString();
+  const normalizedTargetId = String(targetId || '').trim().toLowerCase();
   const result = await mutateSiteState((state) => {
-    const matches = (record: any): boolean =>
-      Boolean(record) &&
-      (String(record.id) === targetId ||
-        (record.code !== undefined && String(record.code) === targetId));
+    const matches = (record: any): boolean => {
+      if (!record) return false;
+      const id = String(record.id ?? '').trim().toLowerCase();
+      const code = record.code !== undefined ? String(record.code).trim().toLowerCase() : '';
+      return Boolean(normalizedTargetId) && (id === normalizedTargetId || (code && code === normalizedTargetId));
+    };
 
     if (type === 'store') {
       const list = Array.isArray(state.storeOrders) ? state.storeOrders : [];
@@ -647,69 +650,90 @@ export function getTelegramService(): TelegramService {
   };
 
   const handleCallback = async (callbackQuery: any) => {
+    const callbackQueryId = String(callbackQuery?.id || '');
     const data = String(callbackQuery?.data || '');
-    const parsed = parseCallbackData(data);
+    let answered = false;
+    const safeAnswer = async (text: string) => {
+      if (!callbackQueryId || answered) return;
+      answered = true;
+      await answerCallback(callbackQueryId, text);
+    };
 
-    if (!parsed) {
-      await answerCallback(callbackQuery.id, 'Acción no válida.');
-      return;
-    }
+    try {
+      const parsed = parseCallbackData(data);
 
-    const { type: targetType, decision: targetDecision, targetId } = parsed;
-    const stored = state.messages[`${targetType}:${targetId}`];
-    const kind = resolveTelegramKind(targetType, targetId, stored?.text);
-    console.log(
-      `[Telegram] Callback ${targetDecision === 'accept' ? 'Confirmar' : 'Rechazar'} · ${kind} (${targetType}) · ${targetId}`
-    );
-    const actionId = `${targetType}:${targetDecision}:${targetId}`;
-    // Incluye las decisiones guardadas por otras instancias serverless antes de
-    // decidir si el clic ya fue procesado.
-    const remoteActions = await loadRemoteActions();
-    const knownActions = normalizeActions([...remoteActions, ...state.actions]);
-    const alreadyProcessed = knownActions.some((action) => action.id === actionId);
-    if (alreadyProcessed) {
-      await answerCallback(callbackQuery.id, 'Esta acción ya fue procesada.');
-      return;
-    }
+      if (!parsed) {
+        await safeAnswer('Acción no válida.');
+        return;
+      }
 
-    state.actions = normalizeActions([
-      ...knownActions,
-      {
-        id: actionId,
-        type: targetType,
-        targetId,
-        decision: targetDecision,
-        at: Date.now(),
-      },
-    ]);
-    saveState();
-    await persistRemoteActions(state.actions);
-    // El estado del registro se actualiza en Supabase desde el servidor; el
-    // frontend también lo aplicará por idempotencia al consultar /actions.
-    const applied = await applyDecisionToSiteState(targetType, targetId, targetDecision);
-    if (!applied.ok) {
-      console.warn('[Telegram] Decisión guardada, pero no se pudo actualizar el registro:', applied.error);
-    }
+      const { type: targetType, decision: targetDecision, targetId } = parsed;
+      const stored = state.messages[`${targetType}:${targetId}`];
+      const kind = resolveTelegramKind(targetType, targetId, stored?.text);
+      console.log(
+        `[Telegram] Callback ${targetDecision === 'accept' ? 'Confirmar' : 'Rechazar'} · ${kind} (${targetType}) · ${targetId}`
+      );
 
-    // Respuesta inmediata a Telegram para que el botón deje de cargar,
-    // con el texto exacto según sea cita o pedido.
-    await answerCallback(callbackQuery.id, buildDecisionLine(kind, targetDecision));
+      const actionId = `${targetType}:${targetDecision}:${targetId}`;
+      // Incluye las decisiones guardadas por otras instancias serverless antes de
+      // decidir si el clic ya fue procesado.
+      const remoteActions = await loadRemoteActions();
+      const knownActions = normalizeActions([...remoteActions, ...state.actions]);
+      const alreadyProcessed = knownActions.some((action) => action.id === actionId);
+      if (alreadyProcessed) {
+        await safeAnswer('Esta acción ya fue procesada.');
+        return;
+      }
 
-    if (stored) {
-      const updatedText = `${stored.text}\n\n${buildDecisionLine(kind, targetDecision)}`;
+      // Registra la acción primero para que el frontend pueda aplicarla por idempotencia.
+      state.actions = normalizeActions([
+        ...knownActions,
+        {
+          id: actionId,
+          type: targetType,
+          targetId,
+          decision: targetDecision,
+          at: Date.now(),
+        },
+      ]);
+      saveState();
+      await persistRemoteActions(state.actions);
+
+      // Actualiza el registro real en Supabase (Gestión de citas/pedidos).
+      const applied = await applyDecisionToSiteState(targetType, targetId, targetDecision);
+      if (!applied.ok) {
+        console.warn('[Telegram] Decisión guardada, pero no se pudo actualizar el registro:', applied.error);
+      }
+
+      // Responde siempre al callback para que Telegram no deje el botón cargando.
+      await safeAnswer(buildDecisionLine(kind, targetDecision));
+
+      if (stored) {
+        const decisionLine = buildDecisionLine(kind, targetDecision);
+        const updatedText = stored.text.includes(decisionLine)
+          ? stored.text
+          : `${stored.text}\n\n${decisionLine}`;
+        try {
+          await callTelegram('editMessageText', {
+            chat_id: stored.chatId,
+            message_id: stored.messageId,
+            text: updatedText,
+            parse_mode: 'HTML',
+            disable_web_page_preview: true,
+            reply_markup: { inline_keyboard: [] },
+          });
+          stored.text = updatedText;
+          saveState();
+        } catch (err: any) {
+          console.warn('[Telegram] No se pudo actualizar el mensaje:', err?.message || err);
+        }
+      }
+    } catch (err: any) {
+      console.error('[Telegram] Error procesando callback:', err?.message || err);
       try {
-        await callTelegram('editMessageText', {
-          chat_id: stored.chatId,
-          message_id: stored.messageId,
-          text: updatedText,
-          parse_mode: 'HTML',
-          disable_web_page_preview: true,
-          reply_markup: { inline_keyboard: [] },
-        });
-        stored.text = updatedText;
-        saveState();
-      } catch (err: any) {
-        console.warn('[Telegram] No se pudo actualizar el mensaje:', err?.message || err);
+        await safeAnswer('Error al procesar la acción. Intenta de nuevo.');
+      } catch {
+        // Último intento: evitar excepción no controlada.
       }
     }
   };
