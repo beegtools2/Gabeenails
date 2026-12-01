@@ -56,8 +56,11 @@ export function getWhatsAppTemplate(settings: any, flow: string): string | undef
   }
 }
 
-/** Variables exclusivas de la segunda clienta en plantillas 2x1. */
+/** Variables exclusivas de la segunda clienta en plantillas 2x1 de sistemas. */
 export const TWO_FOR_ONE_WHATSAPP_VARIABLES = ['cliente_2', 'whatsapp_2', 'nivel_2'];
+
+/** En sistemas 2x1 la línea del sistema de la Clienta 2 también se omite si está vacía. */
+export const SYSTEMS_DUO_WHATSAPP_VARIABLES = [...TWO_FOR_ONE_WHATSAPP_VARIABLES, 'servicio_2'];
 
 /** Variables del segundo set en plantillas Press On Duo 2x1. */
 export const PRESS_ON_DUO_WHATSAPP_VARIABLES = ['servicio_2', 'talla_2'];
@@ -65,4 +68,11 @@ export const PRESS_ON_DUO_WHATSAPP_VARIABLES = ['servicio_2', 'talla_2'];
 /** Indica si el flujo corresponde a una promoción 2x1 (sistemas o Press On). */
 export function isTwoForOneWhatsAppFlow(flow: string): boolean {
   return flow === 'promo_sistemas_2x1' || flow === 'promo_presson_2x1';
+}
+
+/** Variables opcionales cuyas líneas se omiten según el flujo 2x1. */
+export function getDuoOmitVariables(flow: string): string[] {
+  if (flow === 'promo_sistemas_2x1') return SYSTEMS_DUO_WHATSAPP_VARIABLES;
+  if (flow === 'promo_presson_2x1') return PRESS_ON_DUO_WHATSAPP_VARIABLES;
+  return [];
 }
