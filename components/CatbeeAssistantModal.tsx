@@ -37,8 +37,14 @@ export const CatbeeAssistantModal: React.FC = () => {
   // El asistente se detiene justo por encima del borde superior del footer
   // cuando este entra en pantalla, sin invadir nunca la zona de derechos.
   const [bubbleBottom, setBubbleBottom] = useState(24);
-  const catbeeSize = 110;
+  const [catbeeSize, setCatbeeSize] = useState(() => (window.innerWidth < 640 ? 82 : window.innerWidth < 1024 ? 94 : 110));
   const chatBottom = bubbleBottom + catbeeSize + 8;
+
+  useEffect(() => {
+    const onResize = () => setCatbeeSize(window.innerWidth < 640 ? 82 : window.innerWidth < 1024 ? 94 : 110);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     const updateBottomLimit = () => {

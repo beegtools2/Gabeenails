@@ -218,7 +218,7 @@ export const Navbar: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openAccountModal('profile')}
-                  className="flex items-center gap-1.5 pl-1.5 pr-2.5 py-1.5 hover:bg-[#D4AF37]/10 transition-colors cursor-pointer"
+                  className="flex items-center gap-1 sm:gap-1.5 pl-1 sm:pl-1.5 pr-1.5 sm:pr-2.5 py-1.5 hover:bg-[#D4AF37]/10 transition-colors cursor-pointer"
                   title="Mi Perfil & Tarjeta VIP"
                 >
                   {currentUser.avatarUrl ? (
@@ -237,21 +237,22 @@ export const Navbar: React.FC = () => {
                       />
                     </div>
                   )}
-                  <span className="text-[11px] sm:text-xs font-['Cinzel'] font-bold text-[#5D3704] max-w-[72px] sm:max-w-[110px] truncate">
+                  <span className="text-[10px] sm:text-xs font-['Cinzel'] font-bold text-[#5D3704] max-w-[56px] sm:max-w-[110px] truncate">
                     {currentUser.firstName}
                   </span>
-                  <span className="text-[#C46A6A] text-[11px] leading-none">❤</span>
+                  <span className="text-[#C46A6A] text-[11px] leading-none hidden min-[380px]:inline">❤</span>
                 </button>
                 <span className="w-px self-stretch my-1.5 bg-[#D4AF37]/40" aria-hidden="true" />
                 <button
                   type="button"
                   onClick={() => openAccountModal('wallet')}
-                  className="flex items-center gap-1.5 pl-2 pr-3 py-1.5 hover:bg-[#D4AF37]/10 transition-colors cursor-pointer"
+                  className="flex items-center gap-1 sm:gap-1.5 pl-1.5 sm:pl-2 pr-2 sm:pr-3 py-1.5 hover:bg-[#D4AF37]/10 transition-colors cursor-pointer"
                   title="Monedero & Recargas BeeCoins"
                 >
                   <BeeCoinIcon className="w-4 h-4 shrink-0" />
-                  <span className="font-mono text-[11px] sm:text-xs font-bold text-[#5D3704] whitespace-nowrap">
-                    {currentUser.beeCoins.toLocaleString()} BeeCoins
+                  <span className="font-mono text-[10px] sm:text-xs font-bold text-[#5D3704] whitespace-nowrap">
+                    {currentUser.beeCoins.toLocaleString()}
+                    <span className="hidden sm:inline"> BeeCoins</span>
                   </span>
                 </button>
               </div>
