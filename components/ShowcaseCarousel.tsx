@@ -97,14 +97,6 @@ export const ShowcaseCarousel: React.FC = () => {
   });
   const dragDistanceRef = useRef(0);
   const inertiaFrameRef = useRef<number | null>(null);
-  const resumeTimeoutRef = useRef<number | null>(null);
-  const [autoScrollEnabled, setAutoScrollEnabled] = useState(true);
-  const pausedAtRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    pausedAtRef.current = autoScrollEnabled ? null : Date.now();
-  }, [autoScrollEnabled]);
-
   const stopInertia = () => {
     if (inertiaFrameRef.current !== null) {
       cancelAnimationFrame(inertiaFrameRef.current);
@@ -113,21 +105,9 @@ export const ShowcaseCarousel: React.FC = () => {
     setIsInertia(false);
   };
 
-  const pauseAutoScrollTemporarily = (ms = 900) => {
-    setAutoScrollEnabled(false);
-    if (resumeTimeoutRef.current !== null) {
-      window.clearTimeout(resumeTimeoutRef.current);
-    }
-    resumeTimeoutRef.current = window.setTimeout(() => {
-      setAutoScrollEnabled(true);
-      resumeTimeoutRef.current = null;
-    }, ms);
-  };
-
   useEffect(() => {
     return () => {
       if (inertiaFrameRef.current !== null) cancelAnimationFrame(inertiaFrameRef.current);
-      if (resumeTimeoutRef.current !== null) window.clearTimeout(resumeTimeoutRef.current);
     };
   }, []);
 
@@ -265,7 +245,6 @@ export const ShowcaseCarousel: React.FC = () => {
 
     let velocity = initialVelocity;
     if (Math.abs(velocity) < 0.02) {
-      pauseAutoScrollTemporarily(700);
       return;
     }
 
@@ -286,7 +265,6 @@ export const ShowcaseCarousel: React.FC = () => {
       if (Math.abs(velocity) < minVelocity) {
         setIsInertia(false);
         inertiaFrameRef.current = null;
-        pauseAutoScrollTemporarily(700);
         return;
       }
       inertiaFrameRef.current = requestAnimationFrame(step);
@@ -306,26 +284,18 @@ export const ShowcaseCarousel: React.FC = () => {
 
     const animate = (ts: number) => {
       const el = containerRef.current;
-      const dt = Math.min(ts - lastTs, 48); // cap para evitar saltos tras tab inactiva
+      const dt = Math.min(ts - lastTs, 48);
       lastTs = ts;
-      if (el) {
-        if (!isDragging && !isInertia && !isHovered && !autoScrollEnabled) {
-          const pausedAt = pausedAtRef.current;
-          if (pausedAt && Date.now() - pausedAt > 1800) {
-            setAutoScrollEnabled(true);
-          }
-        }
-        if (autoScrollEnabled && !isHovered && !isDragging && !isInertia) {
-          el.scrollLeft += (pixelsPerSecond * dt) / 1000;
-          normalizeLoop(el);
-        }
+      if (el && !isDragging && !isInertia && !isHovered) {
+        el.scrollLeft += (pixelsPerSecond * dt) / 1000;
+        normalizeLoop(el);
       }
       animationFrameId = requestAnimationFrame(animate);
     };
 
     animationFrameId = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [autoScrollEnabled, isHovered, isDragging, isInertia, displayItems.length]);
+  }, [isHovered, isDragging, isInertia, displayItems.length]);
 
   // Initial scroll position to the middle third for smooth bidirectional wrapping
   useEffect(() => {
@@ -342,11 +312,6 @@ export const ShowcaseCarousel: React.FC = () => {
     const container = containerRef.current;
     if (!container) return;
     stopInertia();
-    if (resumeTimeoutRef.current !== null) {
-      window.clearTimeout(resumeTimeoutRef.current);
-      resumeTimeoutRef.current = null;
-    }
-    setAutoScrollEnabled(false);
     setIsDragging(true);
     dragDistanceRef.current = 0;
     dragStateRef.current = {
@@ -377,7 +342,6 @@ export const ShowcaseCarousel: React.FC = () => {
         state.axisLock = 'y';
         setIsDragging(false);
         dragDistanceRef.current = 0;
-        pauseAutoScrollTemporarily(400);
         return;
       }
       state.axisLock = 'x';
@@ -389,7 +353,7 @@ export const ShowcaseCarousel: React.FC = () => {
     container.scrollLeft = state.startScrollLeft - walk;
 
     const dt = Math.max(now - state.lastTime, 1);
-    const instantVelocity = (clientX - state.lastX) / dt; // px/ms
+    const instantVelocity = (clientX - state.lastX) / dt;
     state.velocity = state.velocity * 0.75 + instantVelocity * 0.25;
     state.lastX = clientX;
     state.lastTime = now;
@@ -397,7 +361,6 @@ export const ShowcaseCarousel: React.FC = () => {
     dragDistanceRef.current = state.totalDistance;
 
     normalizeLoop(container);
-    // Keep drag reference aligned after loop normalization to avoid jumps
     const oneThird = container.scrollWidth / 3;
     if (oneThird > 0) {
       const expected = state.startScrollLeft - walk;
@@ -409,16 +372,11 @@ export const ShowcaseCarousel: React.FC = () => {
   };
 
   const endDrag = () => {
-    if (!isDragging) {
-      pauseAutoScrollTemporarily(300);
-      return;
-    }
+    if (!isDragging) return;
     setIsDragging(false);
     const velocity = dragStateRef.current.velocity;
     if (dragStateRef.current.axisLock === 'x') {
       startInertia(velocity);
-    } else {
-      pauseAutoScrollTemporarily(300);
     }
   };
 
@@ -467,7 +425,6 @@ export const ShowcaseCarousel: React.FC = () => {
   const scrollStep = (direction: 'left' | 'right') => {
     if (!containerRef.current) return;
     stopInertia();
-    pauseAutoScrollTemporarily(1200);
     const offset = direction === 'left' ? -320 : 320;
     containerRef.current.scrollBy({ left: offset, behavior: 'smooth' });
   };
