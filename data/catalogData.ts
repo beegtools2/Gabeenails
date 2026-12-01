@@ -174,10 +174,8 @@ export const INITIAL_SETTINGS: StudioSettings = {
 ──────────────────────────
 *✧ Cliente:* {cliente}
 *✧ WhatsApp:* {whatsapp}
-*✧ Cliente 2:* {cliente_2}
-*✧ WhatsApp 2:* {whatsapp_2}
+*✧ Sistema:* {servicio}
 *✧ Nivel del Diseño:* {nivel}
-*✧ Nivel del Diseño 2:* {nivel_2}
 *✧ Forma de la punta:* {forma}
 *✧ Largo de la Uña:* {largo}
 *✧ Detalles del Diseño:* {detalles}
@@ -216,43 +214,58 @@ export const INITIAL_SETTINGS: StudioSettings = {
 *✧ N° de Operación:* {operacion}
 ──────────────────────────
 *¡Hola Gaby! Te adjunto mi comprobante de pago para confirmar mi pedido. ¡Muchas gracias! ♡*`,
+  waTemplatePromoSistemas2x1: `*✦ CONFIRMACIÓN DE CITA PROMOCIONAL 2x1 | GABEE STUDIO ✦*
+*✧ Reserva:* {codigo}
+──────────────────────────
+*✧ Cliente:* {cliente}
+*✧ WhatsApp:* {whatsapp}
+*✧ Cliente 2:* {cliente_2}
+*✧ WhatsApp 2:* {whatsapp_2}
+*✧ Sistema Clienta 1:* {servicio}
+*✧ Sistema Clienta 2:* {servicio_2}
+*✧ Nivel del Diseño:* {nivel}
+*✧ Nivel del Diseño 2:* {nivel_2}
+*✧ Forma de la punta:* {forma}
+*✧ Largo de la Uña:* {largo}
+*✧ Detalles del Diseño:* {detalles}
+*✧ Fecha:* {fecha}
+*✧ Hora:* {hora}
+*✧ Modalidad:* {modalidad}
+*✧ Dirección:* {direccion}
+*✧ Referencia:* {referencia}
+*✧ Cumpleaños:* {cumpleanos}
+*✧ Instagram:* {instagram}
+*✧ Adicionales:* {adicionales}
+──────────────────────────
+*✧ Monto Total:* {total}
+*✧ Adelanto para separar:* {adelanto}
+*✧ Saldo pendiente:* {saldo}
+*✧ Método de pago:* {metodo_pago}
+*✧ N° de Operación:* {operacion}
+──────────────────────────
+*¡Hola Gaby! Ya realicé mi pago correspondiente para agendar la cita de las dos clientas. ¡Muchas gracias! ♡*`,
+  waTemplatePromoPressOn2x1: `*✦ CONFIRMACIÓN DE PEDIDO PROMOCIONAL 2x1 | GABEE STUDIO ✦*
+*✧ Reserva:* {codigo}
+──────────────────────────
+*✧ Cliente:* {cliente}
+*✧ WhatsApp:* {whatsapp}
+*✧ Nombre del set:* {servicio}
+*✧ Talla:* {talla}
+*✧ Nombre del set 2:* {servicio_2}
+*✧ Talla 2:* {talla_2}
+*✧ Kit Incluido:* {kit}
+*✧ Entrega:* {modalidad}
+*✧ Dirección:* {direccion}
+*✧ Cumpleaños:* {cumpleanos}
+*✧ Instagram:* {instagram}
+*✧ Adicionales:* {adicionales}
+──────────────────────────
+*✧ Monto Total:* {total}
+*✧ Método de pago:* {metodo_pago}
+*✧ N° de Operación:* {operacion}
+──────────────────────────
+*¡Hola Gaby! Te adjunto mi comprobante de pago para confirmar el Pack Duo. ¡Muchas gracias! ♡*`,
 };
-
-/**
- * Deriva la plantilla 2x1 de una promoción insertando únicamente las líneas de la
- * segunda clienta. Si la plantilla ya las tiene, se respeta tal cual.
- */
-const buildTwoForOneTemplate = (template: string): string => {
-  let out = template;
-  if (!out.includes('{cliente_2}')) {
-    out = out.replace(
-      '*✧ WhatsApp:* {whatsapp}',
-      '*✧ WhatsApp:* {whatsapp}\n*✧ Cliente 2:* {cliente_2}\n*✧ WhatsApp 2:* {whatsapp_2}'
-    );
-  }
-  if (!out.includes('{nivel_2}')) {
-    out = out.includes('*✧ Nivel del Diseño:* {nivel}')
-      ? out.replace(
-          '*✧ Nivel del Diseño:* {nivel}',
-          '*✧ Nivel del Diseño:* {nivel}\n*✧ Nivel del Diseño 2:* {nivel_2}'
-        )
-      : out.replace(
-          '*✧ WhatsApp 2:* {whatsapp_2}',
-          '*✧ WhatsApp 2:* {whatsapp_2}\n*✧ Nivel del Diseño 2:* {nivel_2}'
-        );
-  }
-  return out;
-};
-
-INITIAL_SETTINGS.waTemplatePromoSistemas2x1 = buildTwoForOneTemplate(
-  INITIAL_SETTINGS.waTemplatePromoSistemas || ''
-);
-INITIAL_SETTINGS.waTemplatePromoPressOn2x1 = buildTwoForOneTemplate(
-  INITIAL_SETTINGS.waTemplatePromoPressOn || ''
-).replace(
-  '*✧ Talla:* {talla}',
-  '*✧ Talla:* {talla}\n*✧ Nombre del set 2:* {servicio_2}\n*✧ Talla 2:* {talla_2}'
-);
 
 export const NAIL_SHAPES: NailShape[] = [
   {
@@ -515,7 +528,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 105,
     price: 60,
-    image: "/src/assets/images/nail_chrome_cateye_1792392507727.jpg",
+    image: "/assets/aistudio/LUXURY NAILS.jpeg",
     tags: ["Cat-Eye", "Cromo 3D", "Lazos", "Tendencia 2026", "Elegante"],
     featured: true,
     active: true,
@@ -534,7 +547,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 90,
     price: 60,
-    image: "/src/assets/images/nail_floral_botanical_1792392507089.jpg",
+    image: "/assets/aistudio/SKY BLUE FLOWERS.jpeg",
     tags: ["Margaritas", "Milky Nude", "Botánico", "Primavera", "Almendra"],
     featured: true,
     active: true,
@@ -553,7 +566,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 100,
     price: 60,
-    image: "/src/assets/images/nail_celestial_stars_1792392507735.jpg",
+    image: "/assets/aistudio/2K NAILS.jpeg",
     tags: ["Y2K", "Estrellas", "Destellos", "Plata", "Aesthetic"],
     featured: true,
     active: true,
@@ -572,7 +585,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 100,
     price: 60,
-    image: "https://images.unsplash.com/photo-1632345031435-8727f6897d53?auto=format&fit=crop&w=800&q=80",
+    image: "/assets/aistudio/FAIRY MAGICAL NAILS.jpeg",
     tags: ["Limones", "Amalfi", "Verano", "Frutas", "Fresca"],
     featured: false,
     active: true,
@@ -610,7 +623,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 110,
     price: 60,
-    image: "https://images.unsplash.com/photo-1519014816548-bf785122c2a2?auto=format&fit=crop&w=800&q=80",
+    image: "/assets/aistudio/SKY BLUE FLOWERS.jpeg",
     tags: ["Sirena", "Seashell", "Perlas", "3D Texture", "Océano"],
     featured: true,
     active: true,
@@ -629,7 +642,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 45,
     price: 50,
-    image: "/assets/aistudio/PO_2_4dd05dab.JPG",
+    image: "/assets/aistudio/PRESS ON NAILS.jpeg",
     tags: ["Press On", "Coquette", "Lazos", "Reutilizable"],
     featured: true,
     active: true,
@@ -645,7 +658,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 45,
     price: 50,
-    image: "/assets/aistudio/PO_3_401fe5ea.JPG",
+    image: "/assets/aistudio/PRESS ON NAILS.jpeg",
     tags: ["Press On", "Glazed Donut", "Estrellas", "Cromo"],
     featured: true,
     active: true,
@@ -700,10 +713,10 @@ export const INITIAL_PRESS_ON_ITEMS: PressOnItem[] = [
     shortDesc: 'Diseño magnético aterciopelado con reflejos dorados y relieves 3D...',
     fullDesc:
       'Diseño magnético aterciopelado con reflejos dorados y relieves 3D cromados hechos a mano con gel de alta densidad, cruz gótica y base nude translúcida.',
-    image: '/assets/aistudio/PO_2_4dd05dab.JPG',
+    image: '/assets/aistudio/PRESS ON NAILS.jpeg',
     gallery: [
-      '/assets/aistudio/PO_2_4dd05dab.JPG',
-      '/src/assets/images/nail_chrome_cateye_1792392507727.jpg',
+      '/assets/aistudio/PRESS ON NAILS.jpeg',
+      '/assets/aistudio/LUXURY NAILS.jpeg',
     ],
     defaultTip: 'almendra',
     includedKit: 'premium',
@@ -718,10 +731,10 @@ export const INITIAL_PRESS_ON_ITEMS: PressOnItem[] = [
     shortDesc: 'Figuras en relieve esculpidas, estrellas de 4 puntas plateadas, micro gemas...',
     fullDesc:
       'Pétalos florales 3D turquesa esculpidos en relief con micro destellos aqua esmeralda, delicados lazos cromados, estrellas plateadas y acabado vitrificado anti-rayaduras.',
-    image: '/assets/aistudio/PO_3_401fe5ea.JPG',
+    image: '/assets/aistudio/PRESS ON NAILS.jpeg',
     gallery: [
-      '/assets/aistudio/PO_3_401fe5ea.JPG',
-      '/src/assets/images/nail_celestial_stars_1792392507735.jpg',
+      '/assets/aistudio/PRESS ON NAILS.jpeg',
+      '/assets/aistudio/2K NAILS.jpeg',
     ],
     defaultTip: 'almendra',
     includedKit: 'standard',
@@ -736,10 +749,10 @@ export const INITIAL_PRESS_ON_ITEMS: PressOnItem[] = [
     shortDesc: 'Efecto perla satinada ultra brillante inspirado en Hailey Bieber con borde...',
     fullDesc:
       'Efecto perla cromada ultra brillante inspirado en Hailey Bieber con bordes franceses micro delineados en oro y delicados acentos botánicos satinados.',
-    image: '/assets/aistudio/PO_glazed_rose.jpg',
+    image: '/assets/aistudio/PRESS ON NAILS.jpeg',
     gallery: [
-      '/assets/aistudio/PO_glazed_rose.jpg',
-      '/src/assets/images/nail_floral_botanical_1792392507089.jpg',
+      '/assets/aistudio/PRESS ON NAILS.jpeg',
+      '/assets/aistudio/SKY BLUE FLOWERS.jpeg',
     ],
     defaultTip: 'almendra',
     includedKit: 'standard',
@@ -754,7 +767,7 @@ export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
     title: 'Softgel',
     tag: 'Tips Completos de Gel',
     priceLabel: 'Desde S/. 60',
-    image: '/src/assets/images/nail_chrome_cateye_1792392507727.jpg',
+    image: '/assets/aistudio/LUXURY NAILS.jpeg',
     description:
       'Tips de gel flexible prensado y adherido con base coat curado en cabina UV. Máxima ligereza, flexibilidad y acabado ultranatural sin olor a monómero.',
     active: true,
@@ -774,7 +787,7 @@ export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
     title: 'Polygel',
     tag: 'Híbrido de Alta Resistencia',
     priceLabel: 'Desde S/. 60',
-    image: '/src/assets/images/nail_floral_botanical_1792392507089.jpg',
+    image: '/assets/aistudio/SKY BLUE FLOWERS.jpeg',
     description:
       'Fórmula híbrida que une la durabilidad del acrílico con la flexibilidad del gel. Esculpido perfecto con dual forms o molde sin dañar la lámina ungueal.',
     active: true,
@@ -794,7 +807,7 @@ export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
     title: 'Builder Gel',
     tag: 'Gel de Construcción & Capping',
     priceLabel: 'Desde S/. 60',
-    image: '/src/assets/images/nail_celestial_stars_1792392507735.jpg',
+    image: '/assets/aistudio/2K NAILS.jpeg',
     description:
       'Gel autonivelante de alta densidad ideal para aportar estructura, alineación de placa ungueal, capping fortalecedor y extensiones sutiles.',
     active: true,
@@ -814,7 +827,7 @@ export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
     title: 'Uñas Acrílicas',
     tag: 'Esculpido Estructural',
     priceLabel: 'Desde S/. 80',
-    image: '/assets/aistudio/PO_3_401fe5ea.JPG',
+    image: '/assets/aistudio/PRESS ON NAILS.jpeg',
     description:
       'Esculpido tradicional con monómero y polvo polímero de alta gama. Máxima dureza y resistencia para longitudes pronunciadas o uñas quebradizas.',
     active: true,
@@ -877,9 +890,9 @@ export const INVENTORY_FALLBACK_IMAGE = '/assets/aistudio/CREMAS.jpg';
 /** Rutas antiguas que nunca existieron en el repositorio y dejaban la tarjeta sin foto. */
 const LEGACY_INVENTORY_IMAGES = new Set([
   '/assets/aistudio/PO_1_f5e6a392.JPG',
-  '/assets/aistudio/PO_2_4dd05dab.JPG',
-  '/assets/aistudio/PO_3_401fe5ea.JPG',
-  '/assets/aistudio/PO_glazed_rose.jpg',
+  '/assets/aistudio/PRESS ON NAILS.jpeg',
+  '/assets/aistudio/PRESS ON NAILS.jpeg',
+  '/assets/aistudio/PRESS ON NAILS.jpeg',
 ]);
 
 /**
@@ -951,7 +964,7 @@ export const INITIAL_COURSES_DATA: CourseItem[] = [
     title: 'Masterclass de Softgel & Técnicas Avanzadas 2026',
     price: 120.00,
     priceLabel: 'S/. 120.00',
-    image: '/src/assets/images/nail_chrome_cateye_1792392507727.jpg',
+    image: '/assets/aistudio/LUXURY NAILS.jpeg',
     whatYouWillLearn: [
       'Preparación perfecta de placa ungueal sin desprendimientos',
       'Técnica avanzada de aplicación de Tips Softgel',
@@ -968,7 +981,7 @@ export const INITIAL_COURSES_DATA: CourseItem[] = [
     title: 'Especialización en Nail Art a Mano Alzada & 3D',
     price: 150.00,
     priceLabel: 'S/. 150.00',
-    image: '/src/assets/images/nail_floral_botanical_1792392507089.jpg',
+    image: '/assets/aistudio/SKY BLUE FLOWERS.jpeg',
     whatYouWillLearn: [
       'Manejo de micropinceles y painting gels',
       'Creación de flores botánicas, lazos y texturas',
