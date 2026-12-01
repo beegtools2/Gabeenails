@@ -83,7 +83,11 @@ export const ShowcaseCarousel: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isHovered, setIsHovered] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [isInertia, setIsInertia] = useState(false);
+
+  const isDraggingRef = useRef(false);
+  const isInertiaRef = useRef(false);
+  const isHoveredRef = useRef(false);
+  const smoothScrollUntilRef = useRef(0);
 
   const dragStateRef = useRef({
     startX: 0,
@@ -94,16 +98,22 @@ export const ShowcaseCarousel: React.FC = () => {
     velocity: 0,
     totalDistance: 0,
     axisLock: '' as '' | 'x' | 'y',
+    pointerId: -1,
   });
   const dragDistanceRef = useRef(0);
   const inertiaFrameRef = useRef<number | null>(null);
+
   const stopInertia = () => {
     if (inertiaFrameRef.current !== null) {
       cancelAnimationFrame(inertiaFrameRef.current);
       inertiaFrameRef.current = null;
     }
-    setIsInertia(false);
+    isInertiaRef.current = false;
   };
+
+  useEffect(() => {
+    isHoveredRef.current = isHovered;
+  }, [isHovered]);
 
   useEffect(() => {
     return () => {
@@ -244,26 +254,26 @@ export const ShowcaseCarousel: React.FC = () => {
     stopInertia();
 
     let velocity = initialVelocity;
-    if (Math.abs(velocity) < 0.02) {
-      return;
-    }
+    if (Math.abs(velocity) < 0.015) return;
 
-    setIsInertia(true);
-    const decay = 0.95;
-    const minVelocity = 0.02;
+    isInertiaRef.current = true;
+    const minVelocity = 0.015;
+    let lastTs = performance.now();
 
-    const step = () => {
+    const step = (ts: number) => {
       const el = containerRef.current;
       if (!el) {
-        setIsInertia(false);
+        isInertiaRef.current = false;
         inertiaFrameRef.current = null;
         return;
       }
-      el.scrollLeft -= velocity * 16;
+      const dt = Math.min(ts - lastTs, 48);
+      lastTs = ts;
+      el.scrollLeft -= velocity * dt;
       normalizeLoop(el);
-      velocity *= decay;
+      velocity *= Math.pow(0.94, dt / 16);
       if (Math.abs(velocity) < minVelocity) {
-        setIsInertia(false);
+        isInertiaRef.current = false;
         inertiaFrameRef.current = null;
         return;
       }
@@ -273,20 +283,26 @@ export const ShowcaseCarousel: React.FC = () => {
     inertiaFrameRef.current = requestAnimationFrame(step);
   };
 
-  // Continuous auto-scroll animation frame (paused on hover/drag/inertia/manual pause)
+  // Continuous auto-scroll animation frame (paused on hover/drag/inertia/smooth-scroll)
   useEffect(() => {
     const container = containerRef.current;
     if (!container || displayItems.length === 0) return;
 
     let animationFrameId: number;
     let lastTs = performance.now();
-    const pixelsPerSecond = 32; // lento y continuo, igual en móvil/tablet/PC
+    const pixelsPerSecond = 32;
 
     const animate = (ts: number) => {
       const el = containerRef.current;
       const dt = Math.min(ts - lastTs, 48);
       lastTs = ts;
-      if (el && !isDragging && !isInertia && !isHovered) {
+      if (
+        el &&
+        !isDraggingRef.current &&
+        !isInertiaRef.current &&
+        !isHoveredRef.current &&
+        ts >= smoothScrollUntilRef.current
+      ) {
         el.scrollLeft += (pixelsPerSecond * dt) / 1000;
         normalizeLoop(el);
       }
@@ -295,7 +311,7 @@ export const ShowcaseCarousel: React.FC = () => {
 
     animationFrameId = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [isHovered, isDragging, isInertia, displayItems.length]);
+  }, [displayItems.length]);
 
   // Initial scroll position to the middle third for smooth bidirectional wrapping
   useEffect(() => {
@@ -308,10 +324,12 @@ export const ShowcaseCarousel: React.FC = () => {
     }
   }, [displayItems.length]);
 
-  const beginDrag = (clientX: number, clientY: number) => {
+  const beginDrag = (clientX: number, clientY: number, pointerId = -1) => {
     const container = containerRef.current;
     if (!container) return;
     stopInertia();
+    smoothScrollUntilRef.current = 0;
+    isDraggingRef.current = true;
     setIsDragging(true);
     dragDistanceRef.current = 0;
     dragStateRef.current = {
@@ -323,12 +341,13 @@ export const ShowcaseCarousel: React.FC = () => {
       velocity: 0,
       totalDistance: 0,
       axisLock: '',
+      pointerId,
     };
   };
 
   const moveDrag = (clientX: number, clientY: number) => {
     const container = containerRef.current;
-    if (!container || !isDragging) return;
+    if (!container || !isDraggingRef.current) return;
     const now = performance.now();
     const state = dragStateRef.current;
     const deltaX = clientX - state.startX;
@@ -337,9 +356,10 @@ export const ShowcaseCarousel: React.FC = () => {
     if (!state.axisLock) {
       const absX = Math.abs(deltaX);
       const absY = Math.abs(deltaY);
-      if (absX < 4 && absY < 4) return;
-      if (absY > absX * 1.1) {
+      if (absX < 3 && absY < 3) return;
+      if (absY > absX * 1.15) {
         state.axisLock = 'y';
+        isDraggingRef.current = false;
         setIsDragging(false);
         dragDistanceRef.current = 0;
         return;
@@ -354,7 +374,7 @@ export const ShowcaseCarousel: React.FC = () => {
 
     const dt = Math.max(now - state.lastTime, 1);
     const instantVelocity = (clientX - state.lastX) / dt;
-    state.velocity = state.velocity * 0.75 + instantVelocity * 0.25;
+    state.velocity = state.velocity * 0.8 + instantVelocity * 0.2;
     state.lastX = clientX;
     state.lastTime = now;
     state.totalDistance = Math.abs(deltaX);
@@ -372,7 +392,8 @@ export const ShowcaseCarousel: React.FC = () => {
   };
 
   const endDrag = () => {
-    if (!isDragging) return;
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
     setIsDragging(false);
     const velocity = dragStateRef.current.velocity;
     if (dragStateRef.current.axisLock === 'x') {
@@ -383,41 +404,50 @@ export const ShowcaseCarousel: React.FC = () => {
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (!containerRef.current) return;
+    if (isDraggingRef.current) return;
+    beginDrag(e.clientX, e.clientY, e.pointerId);
     try {
       containerRef.current.setPointerCapture(e.pointerId);
     } catch {
       // Ignore if capture is not supported
     }
-    beginDrag(e.clientX, e.clientY);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDragging) return;
+    if (!isDraggingRef.current) return;
+    if (dragStateRef.current.pointerId !== -1 && e.pointerId !== dragStateRef.current.pointerId) return;
     moveDrag(e.clientX, e.clientY);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse' && containerRef.current?.hasPointerCapture(e.pointerId)) {
-      containerRef.current.releasePointerCapture(e.pointerId);
+    if (dragStateRef.current.pointerId !== -1 && e.pointerId !== dragStateRef.current.pointerId) return;
+    if (containerRef.current?.hasPointerCapture(e.pointerId)) {
+      try { containerRef.current.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
     }
     endDrag();
   };
 
   const handlePointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse' && containerRef.current?.hasPointerCapture(e.pointerId)) {
-      containerRef.current.releasePointerCapture(e.pointerId);
+    if (dragStateRef.current.pointerId !== -1 && e.pointerId !== dragStateRef.current.pointerId) return;
+    if (containerRef.current?.hasPointerCapture(e.pointerId)) {
+      try { containerRef.current.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
     }
     endDrag();
   };
 
-  const handleMouseEnter = (e: React.MouseEvent<HTMLDivElement>) => {
-    if ((e.nativeEvent as PointerEvent).pointerType === 'touch') return;
-    if (window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;
+  const handleLostPointerCapture = () => {
+    if (isDraggingRef.current) endDrag();
+  };
+
+  const handleMouseEnter = () => {
+    if (typeof window !== 'undefined' && window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;
+    isHoveredRef.current = true;
     setIsHovered(true);
   };
 
   const handleMouseLeave = () => {
-    if (isDragging) endDrag();
+    if (isDraggingRef.current) endDrag();
+    isHoveredRef.current = false;
     setIsHovered(false);
   };
 
@@ -425,6 +455,7 @@ export const ShowcaseCarousel: React.FC = () => {
   const scrollStep = (direction: 'left' | 'right') => {
     if (!containerRef.current) return;
     stopInertia();
+    smoothScrollUntilRef.current = performance.now() + 450;
     const offset = direction === 'left' ? -320 : 320;
     containerRef.current.scrollBy({ left: offset, behavior: 'smooth' });
   };
@@ -466,7 +497,7 @@ export const ShowcaseCarousel: React.FC = () => {
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerCancel}
-          onPointerLeave={() => { if (isDragging) endDrag(); }}
+          onLostPointerCapture={handleLostPointerCapture}
           className="flex gap-4 sm:gap-5 overflow-x-hidden scrollbar-none select-none cursor-grab active:cursor-grabbing px-4 sm:px-6 py-2"
           style={{
             scrollbarWidth: 'none',
