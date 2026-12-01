@@ -766,11 +766,11 @@ export const BookingModal: React.FC = () => {
         type="button"
         disabled={isDisabled}
         onClick={() => !isDisabled && setSelectedSlot(slot)}
-        className={`${isSpecial ? 'p-3' : 'w-full h-full py-3 px-1.5 sm:px-2'} rounded-xl border text-center transition-all backdrop-blur-xs relative flex flex-col items-center justify-center ${containerStyle}`}
+        className={`${isSpecial ? 'p-3' : 'w-full h-full py-3 px-2 sm:px-2'} rounded-xl border text-center transition-all backdrop-blur-xs relative flex flex-col items-center justify-center ${containerStyle}`}
       >
-        <span className="block w-full text-center font-mono text-xs font-bold">{slot}</span>
+        <span className="block w-full text-center font-mono text-xs font-bold whitespace-nowrap">{slot}</span>
         <span
-          className={`block w-full text-center text-[9px] sm:text-[9.5px] font-['Cinzel'] font-bold mt-0.5 uppercase tracking-tight ${
+          className={`block w-full text-center text-[9px] sm:text-[9.5px] font-['Cinzel'] font-bold mt-1 uppercase tracking-normal leading-snug [overflow-wrap:normal] [word-break:normal] hyphens-none ${
             isOccupied
               ? matchingApt?.status === 'confirmed' || matchingApt?.status === 'completed'
                 ? 'text-[#5D3704]'
@@ -1782,7 +1782,7 @@ export const BookingModal: React.FC = () => {
                     9:30 AM A 7:30 PM
                   </span>
                 </div>
-                <div className="grid grid-cols-5 gap-2.5 sm:gap-3">
+                <div className="grid grid-cols-2 min-[420px]:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-3">
                   {REGULAR_TIME_SLOTS.map((slot) => renderTimeSlotButton(slot, false))}
                 </div>
               </div>

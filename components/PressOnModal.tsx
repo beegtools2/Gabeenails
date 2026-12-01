@@ -2719,53 +2719,87 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
 
             {activeTabMode === 'catalog' && step === 2 && (
               <>
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  className="py-2.5 px-4 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Atrás</span>
-                </button>
-
-                <div className="flex items-center gap-2">
-                  {currentUser?.roulettePrize && (
-                    <BirthdayDiscountButton
-                      isApplied={applyBirthdayDiscount}
-                      onToggle={() => setApplyBirthdayDiscount(!applyBirthdayDiscount)}
-                      discountAmount={birthdayDiscount.discountAmount}
-                    />
-                  )}
-                  <BeeCoinsFooterBadge totalEstimated={pressOnFinalTotal} isPromo={isPromoFlow} />
-                  <div className="px-3.5 py-1.5 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 shadow-2xs text-right">
-                    <span className="text-[9px] uppercase font-['Cinzel'] font-bold text-[#5D3704]/80 block">
-                      TOTAL ESTIMADO:
-                    </span>
-                    {(applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) || clientDiscountAmount > 0 ? (
-                      <div className="flex items-center justify-end gap-1">
-                        {clientDiscountAmount > 0 && (
-                          <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C]">
-                            {clientDiscountPercent}% descuento:
-                          </span>
-                        )}
-                        <span className="text-[10px] text-[#A3485E] line-through font-sans">
-                          S/. {calculatedTotal.toFixed(2)}
-                        </span>
-                      </div>
-                    ) : null}
-                    <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
-                      S/. {pressOnFinalTotal.toFixed(2)}
-                    </span>
+                <div className="flex flex-col gap-2.5 w-full md:hidden">
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 px-3 py-2 shadow-2xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {currentUser?.roulettePrize && (
+                        <BirthdayDiscountButton
+                          isApplied={applyBirthdayDiscount}
+                          onToggle={() => setApplyBirthdayDiscount(!applyBirthdayDiscount)}
+                          discountAmount={birthdayDiscount.discountAmount}
+                        />
+                      )}
+                      <span className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704]/80 uppercase tracking-wider whitespace-nowrap">TOTAL ESTIMADO:</span>
+                    </div>
+                    <div className="text-right shrink-0">
+                      {(applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) || clientDiscountAmount > 0 ? (
+                        <span className="text-[10px] text-[#A3485E] line-through font-sans block whitespace-nowrap">S/. {calculatedTotal.toFixed(2)}</span>
+                      ) : null}
+                      <span className="text-sm font-['Cinzel'] font-bold text-[#5D3704] whitespace-nowrap">S/. {pressOnFinalTotal.toFixed(2)}</span>
+                    </div>
                   </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <button type="button" onClick={() => setStep(1)} className="py-2.5 px-3 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1 whitespace-nowrap">
+                      <ArrowLeft className="w-3.5 h-3.5" /><span>Atrás</span>
+                    </button>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <BeeCoinsFooterBadge totalEstimated={pressOnFinalTotal} isPromo={isPromoFlow} />
+                      <button type="button" onClick={handleCatalogSizeKitContinue} className="py-2.5 px-4 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                        <span>Continuar</span><ArrowRight className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
 
+                <div className="hidden md:flex items-center justify-between w-full gap-3">
                   <button
                     type="button"
-                    onClick={handleCatalogSizeKitContinue}
-                    className="py-2.5 px-5 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                    onClick={() => setStep(1)}
+                    className="py-2.5 px-4 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1"
                   >
-                    <span>Continuar</span>
-                    <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Atrás</span>
                   </button>
+
+                  <div className="flex items-center gap-2">
+                    {currentUser?.roulettePrize && (
+                      <BirthdayDiscountButton
+                        isApplied={applyBirthdayDiscount}
+                        onToggle={() => setApplyBirthdayDiscount(!applyBirthdayDiscount)}
+                        discountAmount={birthdayDiscount.discountAmount}
+                      />
+                    )}
+                    <BeeCoinsFooterBadge totalEstimated={pressOnFinalTotal} isPromo={isPromoFlow} />
+                    <div className="px-3.5 py-1.5 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 shadow-2xs text-right">
+                      <span className="text-[9px] uppercase font-['Cinzel'] font-bold text-[#5D3704]/80 block">
+                        TOTAL ESTIMADO:
+                      </span>
+                      {(applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) || clientDiscountAmount > 0 ? (
+                        <div className="flex items-center justify-end gap-1">
+                          {clientDiscountAmount > 0 && (
+                            <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C]">
+                              {clientDiscountPercent}% descuento:
+                            </span>
+                          )}
+                          <span className="text-[10px] text-[#A3485E] line-through font-sans">
+                            S/. {calculatedTotal.toFixed(2)}
+                          </span>
+                        </div>
+                      ) : null}
+                      <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
+                        S/. {pressOnFinalTotal.toFixed(2)}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleCatalogSizeKitContinue}
+                      className="py-2.5 px-5 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Continuar</span>
+                      <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                    </button>
+                  </div>
                 </div>
               </>
             )}
@@ -2773,105 +2807,171 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
             {/* Custom Mode Bottom Buttons */}
             {activeTabMode === 'custom' && customStep === 1 && step < 3 && (
               <>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="py-2.5 px-5 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer"
-                >
-                  Cancelar
-                </button>
-
-                <div className="flex items-center gap-2">
-                  {currentUser?.roulettePrize && (
-                    <BirthdayDiscountButton
-                      isApplied={applyBirthdayDiscount}
-                      onToggle={() => setApplyBirthdayDiscount(!applyBirthdayDiscount)}
-                      discountAmount={birthdayDiscount.discountAmount}
-                    />
-                  )}
-                  <BeeCoinsFooterBadge totalEstimated={pressOnFinalTotal} isPromo={isPromoFlow} />
-                  <div className="px-3.5 py-1.5 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 shadow-2xs text-right">
-                    <span className="text-[9px] uppercase font-['Cinzel'] font-bold text-[#5D3704]/80 block">
-                      TOTAL ESTIMADO:
-                    </span>
-                    {(applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) || clientDiscountAmount > 0 ? (
-                      <div className="flex items-center justify-end gap-1">
-                        {clientDiscountAmount > 0 && (
-                          <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C]">
-                            {clientDiscountPercent}% descuento:
-                          </span>
-                        )}
-                        <span className="text-[10px] text-[#A3485E] line-through font-sans">
-                          S/. {calculatedTotal.toFixed(2)}
-                        </span>
-                      </div>
-                    ) : null}
-                    <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
-                      S/. {pressOnFinalTotal.toFixed(2)}
-                    </span>
+                <div className="flex flex-col gap-2.5 w-full md:hidden">
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 px-3 py-2 shadow-2xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {currentUser?.roulettePrize && (
+                        <BirthdayDiscountButton
+                          isApplied={applyBirthdayDiscount}
+                          onToggle={() => setApplyBirthdayDiscount(!applyBirthdayDiscount)}
+                          discountAmount={birthdayDiscount.discountAmount}
+                        />
+                      )}
+                      <span className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704]/80 uppercase tracking-wider whitespace-nowrap">TOTAL ESTIMADO:</span>
+                    </div>
+                    <div className="text-right shrink-0">
+                      {(applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) || clientDiscountAmount > 0 ? (
+                        <span className="text-[10px] text-[#A3485E] line-through font-sans block whitespace-nowrap">S/. {calculatedTotal.toFixed(2)}</span>
+                      ) : null}
+                      <span className="text-sm font-['Cinzel'] font-bold text-[#5D3704] whitespace-nowrap">S/. {pressOnFinalTotal.toFixed(2)}</span>
+                    </div>
                   </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <button type="button" onClick={onClose} className="py-2.5 px-3 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap">Cancelar</button>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <BeeCoinsFooterBadge totalEstimated={pressOnFinalTotal} isPromo={isPromoFlow} />
+                      <button type="button" onClick={handleCustomMeasurementsContinue} className="py-2.5 px-4 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                        <span>Continuar</span><ArrowRight className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
 
+                <div className="hidden md:flex items-center justify-between w-full gap-3">
                   <button
                     type="button"
-                    onClick={handleCustomMeasurementsContinue}
-                    className="py-2.5 px-6 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                    onClick={onClose}
+                    className="py-2.5 px-5 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer"
                   >
-                    <span>Continuar</span>
-                    <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                    Cancelar
                   </button>
+
+                  <div className="flex items-center gap-2">
+                    {currentUser?.roulettePrize && (
+                      <BirthdayDiscountButton
+                        isApplied={applyBirthdayDiscount}
+                        onToggle={() => setApplyBirthdayDiscount(!applyBirthdayDiscount)}
+                        discountAmount={birthdayDiscount.discountAmount}
+                      />
+                    )}
+                    <BeeCoinsFooterBadge totalEstimated={pressOnFinalTotal} isPromo={isPromoFlow} />
+                    <div className="px-3.5 py-1.5 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 shadow-2xs text-right">
+                      <span className="text-[9px] uppercase font-['Cinzel'] font-bold text-[#5D3704]/80 block">
+                        TOTAL ESTIMADO:
+                      </span>
+                      {(applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) || clientDiscountAmount > 0 ? (
+                        <div className="flex items-center justify-end gap-1">
+                          {clientDiscountAmount > 0 && (
+                            <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C]">
+                              {clientDiscountPercent}% descuento:
+                            </span>
+                          )}
+                          <span className="text-[10px] text-[#A3485E] line-through font-sans">
+                            S/. {calculatedTotal.toFixed(2)}
+                          </span>
+                        </div>
+                      ) : null}
+                      <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
+                        S/. {pressOnFinalTotal.toFixed(2)}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleCustomMeasurementsContinue}
+                      className="py-2.5 px-6 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Continuar</span>
+                      <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                    </button>
+                  </div>
                 </div>
               </>
             )}
 
             {activeTabMode === 'custom' && customStep === 2 && step < 3 && (
               <>
-                <button
-                  type="button"
-                  onClick={() => setCustomStep(1)}
-                  className="py-2.5 px-4 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Atrás</span>
-                </button>
-
-                <div className="flex items-center gap-2">
-                  {currentUser?.roulettePrize && (
-                    <BirthdayDiscountButton
-                      isApplied={applyBirthdayDiscount}
-                      onToggle={() => setApplyBirthdayDiscount(!applyBirthdayDiscount)}
-                      discountAmount={birthdayDiscount.discountAmount}
-                    />
-                  )}
-                  <BeeCoinsFooterBadge totalEstimated={pressOnFinalTotal} isPromo={isPromoFlow} />
-                  <div className="px-3.5 py-1.5 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 shadow-2xs text-right">
-                    <span className="text-[9px] uppercase font-['Cinzel'] font-bold text-[#5D3704]/80 block">
-                      TOTAL ESTIMADO:
-                    </span>
-                    {(applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) || clientDiscountAmount > 0 ? (
-                      <div className="flex items-center justify-end gap-1">
-                        {clientDiscountAmount > 0 && (
-                          <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C]">
-                            {clientDiscountPercent}% descuento:
-                          </span>
-                        )}
-                        <span className="text-[10px] text-[#A3485E] line-through font-sans">
-                          S/. {calculatedTotal.toFixed(2)}
-                        </span>
-                      </div>
-                    ) : null}
-                    <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
-                      S/. {pressOnFinalTotal.toFixed(2)}
-                    </span>
+                <div className="flex flex-col gap-2.5 w-full md:hidden">
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 px-3 py-2 shadow-2xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {currentUser?.roulettePrize && (
+                        <BirthdayDiscountButton
+                          isApplied={applyBirthdayDiscount}
+                          onToggle={() => setApplyBirthdayDiscount(!applyBirthdayDiscount)}
+                          discountAmount={birthdayDiscount.discountAmount}
+                        />
+                      )}
+                      <span className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704]/80 uppercase tracking-wider whitespace-nowrap">TOTAL ESTIMADO:</span>
+                    </div>
+                    <div className="text-right shrink-0">
+                      {(applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) || clientDiscountAmount > 0 ? (
+                        <span className="text-[10px] text-[#A3485E] line-through font-sans block whitespace-nowrap">S/. {calculatedTotal.toFixed(2)}</span>
+                      ) : null}
+                      <span className="text-sm font-['Cinzel'] font-bold text-[#5D3704] whitespace-nowrap">S/. {pressOnFinalTotal.toFixed(2)}</span>
+                    </div>
                   </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <button type="button" onClick={() => setCustomStep(1)} className="py-2.5 px-3 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1 whitespace-nowrap">
+                      <ArrowLeft className="w-3.5 h-3.5" /><span>Atrás</span>
+                    </button>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <BeeCoinsFooterBadge totalEstimated={pressOnFinalTotal} isPromo={isPromoFlow} />
+                      <button type="button" onClick={() => setStep(3)} className="py-2.5 px-4 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                        <span>Continuar</span><ArrowRight className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
 
+                <div className="hidden md:flex items-center justify-between w-full gap-3">
                   <button
                     type="button"
-                    onClick={() => setStep(3)}
-                    className="py-2.5 px-5 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                    onClick={() => setCustomStep(1)}
+                    className="py-2.5 px-4 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1"
                   >
-                    <span>Continuar</span>
-                    <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Atrás</span>
                   </button>
+
+                  <div className="flex items-center gap-2">
+                    {currentUser?.roulettePrize && (
+                      <BirthdayDiscountButton
+                        isApplied={applyBirthdayDiscount}
+                        onToggle={() => setApplyBirthdayDiscount(!applyBirthdayDiscount)}
+                        discountAmount={birthdayDiscount.discountAmount}
+                      />
+                    )}
+                    <BeeCoinsFooterBadge totalEstimated={pressOnFinalTotal} isPromo={isPromoFlow} />
+                    <div className="px-3.5 py-1.5 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 shadow-2xs text-right">
+                      <span className="text-[9px] uppercase font-['Cinzel'] font-bold text-[#5D3704]/80 block">
+                        TOTAL ESTIMADO:
+                      </span>
+                      {(applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) || clientDiscountAmount > 0 ? (
+                        <div className="flex items-center justify-end gap-1">
+                          {clientDiscountAmount > 0 && (
+                            <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C]">
+                              {clientDiscountPercent}% descuento:
+                            </span>
+                          )}
+                          <span className="text-[10px] text-[#A3485E] line-through font-sans">
+                            S/. {calculatedTotal.toFixed(2)}
+                          </span>
+                        </div>
+                      ) : null}
+                      <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
+                        S/. {pressOnFinalTotal.toFixed(2)}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setStep(3)}
+                      className="py-2.5 px-5 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Continuar</span>
+                      <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                    </button>
+                  </div>
                 </div>
               </>
             )}
