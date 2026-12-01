@@ -48,7 +48,6 @@ import { BirthdayDiscountButton } from './BirthdayDiscountButton';
 import { OperationCodeInput } from './OperationCodeInput';
 import { validateOperationCode } from '../utils/validationUtils';
 import { compressImage } from '../utils/imageUtils';
-import gatobejaImg from '../assets/images/gatobeja_mascot_transparent.png';
 
 interface PressOnModalProps {
   isOpen: boolean;

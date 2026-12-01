@@ -17,10 +17,10 @@ export const CoursesSection: React.FC = () => {
       <div id="cursos" className="scroll-mt-24 rounded-3xl bg-white border border-[#E8DEC9] hover:border-[#D4AF37] hover:shadow-[0_0_18px_rgba(212,175,55,0.35)] p-5 sm:p-6 shadow-xs transition-all duration-300 flex flex-col justify-between">
         <div className="text-center">
           <div className="mb-3">
-            <h2 className="text-lg sm:text-xl md:text-2xl font-['Cinzel'] font-bold text-[#5D3704] tracking-tight flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap">
-              <span className="text-xs sm:text-sm text-[#D4AF37] drop-shadow-[0_0_6px_rgba(212,175,55,0.6)] leading-none select-none">✦</span>
-              <span>ESPECIALIZACIONES & CURSOS</span>
-              <span className="text-xs sm:text-sm text-[#D4AF37] drop-shadow-[0_0_6px_rgba(212,175,55,0.6)] leading-none select-none">✦</span>
+            <h2 className="text-lg sm:text-xl md:text-2xl font-['Cinzel'] font-bold text-[#5D3704] tracking-tight flex items-center justify-center gap-1.5 sm:gap-2 text-center">
+              <span className="text-xs sm:text-sm text-[#D4AF37] drop-shadow-[0_0_6px_rgba(212,175,55,0.6)] leading-none select-none shrink-0">✦</span>
+              <span className="leading-tight">ESPECIALIZACIONES &amp; CURSOS</span>
+              <span className="text-xs sm:text-sm text-[#D4AF37] drop-shadow-[0_0_6px_rgba(212,175,55,0.6)] leading-none select-none shrink-0">✦</span>
             </h2>
             <p className="text-xs sm:text-sm font-['Marcellus'] text-[#5D3704] mt-1 leading-relaxed text-center">
               Capacítate con nuestras masterclasses y especializaciones profesionales ♥
@@ -38,10 +38,10 @@ export const CoursesSection: React.FC = () => {
     <div id="cursos" className="scroll-mt-24 rounded-3xl bg-white border border-[#E8DEC9] hover:border-[#D4AF37] hover:shadow-[0_0_18px_rgba(212,175,55,0.35)] p-5 sm:p-6 shadow-xs transition-all duration-300 flex flex-col justify-between">
       <div>
         <div className="text-center mb-4">
-          <h2 className="text-lg sm:text-xl md:text-2xl font-['Cinzel'] font-bold text-[#5D3704] tracking-tight flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap">
-            <span className="text-xs sm:text-sm text-[#D4AF37] drop-shadow-[0_0_6px_rgba(212,175,55,0.6)] leading-none select-none">✦</span>
-            <span>ESPECIALIZACIONES & CURSOS</span>
-            <span className="text-xs sm:text-sm text-[#D4AF37] drop-shadow-[0_0_6px_rgba(212,175,55,0.6)] leading-none select-none">✦</span>
+          <h2 className="text-lg sm:text-xl md:text-2xl font-['Cinzel'] font-bold text-[#5D3704] tracking-tight flex items-center justify-center gap-1.5 sm:gap-2 text-center">
+            <span className="text-xs sm:text-sm text-[#D4AF37] drop-shadow-[0_0_6px_rgba(212,175,55,0.6)] leading-none select-none shrink-0">✦</span>
+            <span className="leading-tight">ESPECIALIZACIONES &amp; CURSOS</span>
+            <span className="text-xs sm:text-sm text-[#D4AF37] drop-shadow-[0_0_6px_rgba(212,175,55,0.6)] leading-none select-none shrink-0">✦</span>
           </h2>
 
           <p className="text-xs sm:text-sm font-['Marcellus'] text-[#5D3704] mt-1 leading-relaxed text-center">

@@ -140,7 +140,10 @@ export const ReviewsSection: React.FC = () => {
                     </h4>
                     <span className="text-[10px] font-['Marcellus'] text-emerald-800 font-semibold flex items-center gap-1 mt-0.5">
                       <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
-                      <span>Clienta Verificada 👑</span>
+                      <span className="inline-flex items-center gap-1 leading-none">
+                        <span>Clienta Verificada</span>
+                        <span aria-hidden="true" className="leading-none">👑</span>
+                      </span>
                     </span>
                   </div>
                 </div>

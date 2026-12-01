@@ -99,6 +99,11 @@ export const ShowcaseCarousel: React.FC = () => {
   const inertiaFrameRef = useRef<number | null>(null);
   const resumeTimeoutRef = useRef<number | null>(null);
   const [autoScrollEnabled, setAutoScrollEnabled] = useState(true);
+  const pausedAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    pausedAtRef.current = autoScrollEnabled ? null : Date.now();
+  }, [autoScrollEnabled]);
 
   const stopInertia = () => {
     if (inertiaFrameRef.current !== null) {
@@ -300,9 +305,17 @@ export const ShowcaseCarousel: React.FC = () => {
 
     const animate = () => {
       const el = containerRef.current;
-      if (el && autoScrollEnabled && !isHovered && !isDragging && !isInertia) {
-        el.scrollLeft += speed;
-        normalizeLoop(el);
+      if (el) {
+        if (!isDragging && !isInertia && !isHovered && !autoScrollEnabled) {
+          const pausedAt = pausedAtRef.current;
+          if (pausedAt && Date.now() - pausedAt > 2200) {
+            setAutoScrollEnabled(true);
+          }
+        }
+        if (autoScrollEnabled && !isHovered && !isDragging && !isInertia) {
+          el.scrollLeft += speed;
+          normalizeLoop(el);
+        }
       }
       animationFrameId = requestAnimationFrame(animate);
     };
@@ -409,15 +422,19 @@ export const ShowcaseCarousel: React.FC = () => {
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (!containerRef.current) return;
-    if (e.pointerType === 'mouse') {
+    try {
       containerRef.current.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if capture is not supported
     }
     beginDrag(e.clientX, e.clientY);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDragging) return;
-    if (e.pointerType === 'mouse') e.preventDefault();
+    if (dragStateRef.current.axisLock === 'x') {
+      e.preventDefault();
+    }
     moveDrag(e.clientX, e.clientY);
   };
 
@@ -497,10 +514,11 @@ export const ShowcaseCarousel: React.FC = () => {
           style={{
             scrollbarWidth: 'none',
             msOverflowStyle: 'none',
-            WebkitOverflowScrolling: 'touch',
+            WebkitOverflowScrolling: 'auto',
             touchAction: 'pan-y',
             overscrollBehaviorX: 'contain',
-            scrollBehavior: isDragging || isInertia ? 'auto' : 'auto',
+            scrollBehavior: 'auto',
+            willChange: 'scroll-position',
           }}
         >
           {displayItems.map((card, index) => (

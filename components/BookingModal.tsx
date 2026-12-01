@@ -39,8 +39,7 @@ import { calculateBirthdayDiscount } from '../utils/birthdayDiscountUtils';
 import { BirthdayDiscountButton } from './BirthdayDiscountButton';
 import { OperationCodeInput } from './OperationCodeInput';
 import { validateOperationCode } from '../utils/validationUtils';
-import { compressImage } from '../utils/imageUtils';
-import gatobejaImg from '../assets/images/gatobeja_mascot_transparent.png';
+import { compressImage } from '../utils/imageUtils';
 
 const REGULAR_TIME_SLOTS = [
   '09:30 AM',
