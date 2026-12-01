@@ -841,6 +841,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
   const [settingsForm, setSettingsForm] = useState<StudioSettings>({ ...settings });
   const [showAdminPassword, setShowAdminPassword] = useState(false);
 
+  // Firestore/Supabase pueden hidratar después de montar el panel. Refrescar el
+  // formulario evita que un guardado sobrescriba esas plantillas con copias viejas.
+  useEffect(() => {
+    setSettingsForm({ ...settings });
+  }, [settings]);
+
   // Show Toast
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
@@ -1396,7 +1402,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         collection: 'Sistema Profesional',
         description: 'Elegante sistema promocional con manicura combinada rusa y acabado vitrificado.',
         price: 60,
-        image: '/src/assets/images/nail_chrome_cateye_1792392507727.jpg',
+        image: '/assets/aistudio/LUXURY NAILS.jpeg',
         recommendedSystem: 'Softgel o Polygel',
         featured: false,
         active: true,
@@ -1946,7 +1952,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       title: courseForm.title.trim(),
       price: Number(courseForm.price) || 0,
       priceLabel: courseForm.priceLabel.trim() || `S/. ${Number(courseForm.price || 0).toFixed(2)}`,
-      image: courseForm.image && courseForm.image.trim() !== '' ? courseForm.image.trim() : '/src/assets/images/nail_chrome_cateye_1792392507727.jpg',
+      image: courseForm.image && courseForm.image.trim() !== '' ? courseForm.image.trim() : '/assets/aistudio/LUXURY NAILS.jpeg',
       whatYouWillLearn: whatArr,
       description: courseForm.description.trim(),
       hotmartUrl: courseForm.hotmartUrl.trim() || 'https://hotmart.com',
@@ -2129,7 +2135,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         title: '',
         tag: 'Sistema Profesional',
         priceLabel: 'Desde S/. 60',
-        image: '/src/assets/images/nail_chrome_cateye_1792392507727.jpg',
+        image: '/assets/aistudio/LUXURY NAILS.jpeg',
         description: 'Descripción detallada del servicio y beneficios...',
         active: true,
         featuredInCarousel: true,
@@ -3303,12 +3309,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                         {/* Course Image Preview */}
                         <div className="relative aspect-4/3 bg-[#F0E6D8] overflow-hidden">
                           <img
-                            src={course.image || '/src/assets/images/nail_chrome_cateye_1792392507727.jpg'}
+                            src={course.image || '/assets/aistudio/LUXURY NAILS.jpeg'}
                             alt={course.title}
                             draggable={false}
                             onError={(e) => {
                               e.currentTarget.onerror = null;
-                              e.currentTarget.src = '/src/assets/images/nail_chrome_cateye_1792392507727.jpg';
+                              e.currentTarget.src = '/assets/aistudio/LUXURY NAILS.jpeg';
                             }}
                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                           />
@@ -4985,10 +4991,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
 
               {/* Plantillas de Mensajes de WhatsApp */}
               <div className="p-5 rounded-2xl bg-[#FAF7F2] border border-[#E5DAC8] space-y-4">
-                <h4 className="text-sm font-bold text-[#5D3704] flex items-center gap-2">
-                  <MessageCircle className="w-4 h-4 text-[#C89D3C]" />
-                  <span>Plantillas de Mensajes de WhatsApp</span>
-                </h4>
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <h4 className="text-sm font-bold text-[#5D3704] flex items-center gap-2">
+                    <MessageCircle className="w-4 h-4 text-[#C89D3C]" />
+                    <span>Plantillas de Mensajes de WhatsApp</span>
+                  </h4>
+                  <button
+                    type="submit"
+                    className="py-2 px-4 rounded-xl bg-[#FDFBF7] border border-[#C5A059] hover:bg-[#F2E5D5] text-[#5D3704] text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all"
+                  >
+                    <Save className="w-3.5 h-3.5 text-[#C89D3C]" />
+                    <span>Guardar Cambios (Grabar)</span>
+                  </button>
+                </div>
                 <p className="text-xs text-[#7A6655]">
                   Edita libremente el texto, emojis y estructura de cada plantilla. Usa las etiquetas dinámicas para que el sistema inyecte los datos automáticamente.
                 </p>
@@ -9026,7 +9041,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                         alt="Preview"
                         onError={(e) => {
                           e.currentTarget.onerror = null;
-                          e.currentTarget.src = '/src/assets/images/nail_chrome_cateye_1792392507727.jpg';
+                          e.currentTarget.src = '/assets/aistudio/LUXURY NAILS.jpeg';
                         }}
                         className="w-full h-full object-cover"
                       />

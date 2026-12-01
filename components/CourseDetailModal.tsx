@@ -40,11 +40,11 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({ isOpen, on
           {/* Featured Large Cover Photo */}
           <div className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden border border-[#E6DBC9] shadow-md bg-[#F0E6D8]">
             <img
-              src={selectedCourseItem.image || '/src/assets/images/nail_chrome_cateye_1792392507727.jpg'}
+              src={selectedCourseItem.image || '/assets/aistudio/LUXURY NAILS.jpeg'}
               alt={selectedCourseItem.title}
               onError={(e) => {
                 e.currentTarget.onerror = null;
-                e.currentTarget.src = '/src/assets/images/nail_chrome_cateye_1792392507727.jpg';
+                e.currentTarget.src = '/assets/aistudio/LUXURY NAILS.jpeg';
               }}
               className="w-full h-full object-cover object-center"
             />

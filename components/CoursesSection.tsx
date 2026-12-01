@@ -60,11 +60,11 @@ export const CoursesSection: React.FC = () => {
               {/* Left Thumbnail */}
               <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-[#DDD1BF] bg-[#F0E6D8] shrink-0 shadow-2xs">
                 <img
-                  src={course.image || '/src/assets/images/nail_chrome_cateye_1792392507727.jpg'}
+                  src={course.image || '/assets/aistudio/LUXURY NAILS.jpeg'}
                   alt={course.title}
                   onError={(e) => {
                     e.currentTarget.onerror = null;
-                    e.currentTarget.src = '/src/assets/images/nail_chrome_cateye_1792392507727.jpg';
+                    e.currentTarget.src = '/assets/aistudio/LUXURY NAILS.jpeg';
                   }}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
