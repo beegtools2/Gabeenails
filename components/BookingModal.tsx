@@ -2279,7 +2279,7 @@ export const BookingModal: React.FC = () => {
         {/* Modal Bottom Controls for Steps 1, 2, 3, 4 (Franja inferior con patrón de abejas) */}
         {!confirmedApt && (
           <div
-            className="relative z-10 p-4 border-t border-[#5D3704]/20 flex items-center justify-between gap-3"
+            className="relative z-10 p-3 sm:p-4 border-t border-[#5D3704]/20"
             style={{
               backgroundColor: '#FAF7F2',
               backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
@@ -2288,186 +2288,326 @@ export const BookingModal: React.FC = () => {
               backgroundRepeat: 'repeat',
             }}
           >
-            {step > 1 ? (
-              <button
-                type="button"
-                onClick={() => setStep((s) => (s - 1) as any)}
-                className="py-2.5 px-4 rounded-xl border border-[#5D3704]/30 bg-[#F5EBE1] text-xs font-['Cinzel'] font-bold text-[#5D3704] hover:bg-[#ebdccf] flex items-center gap-1 cursor-pointer transition-all"
-              >
-                <ChevronLeft className="w-4 h-4 text-[#5D3704]" />
-                <span>Atrás</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleResetAndClose}
-                className="py-2.5 px-4 rounded-xl border border-[#5D3704]/30 bg-[#F5EBE1] text-xs font-['Cinzel'] font-bold text-[#5D3704] hover:bg-[#ebdccf] cursor-pointer transition-all"
-              >
-                Cancelar
-              </button>
-            )}
-
-            <div className="flex items-center gap-2.5">
-              {/* Recuadro Total Estimado con Botón Mágico 🎂 y Descuento de Cumpleaños */}
+            {/* Móvil/tablet: TOTAL ESTIMADO en fila propia; botones debajo. Escritorio intacto. */}
+            <div className="flex flex-col gap-2.5 md:hidden">
               {step === 1 && (
-                <div className="flex items-center gap-2">
-                  <BirthdayDiscountButton
-                    isApplied={applyBirthdayDiscount}
-                    onToggle={() => setApplyBirthdayDiscount((prev) => !prev)}
-                    discountAmount={birthdayDiscount.discountAmount}
-                  />
-                  <BeeCoinsFooterBadge totalEstimated={finalPrice} isPromo={bookingServiceType === 'promotion'} />
-                  <div className="px-3.5 py-1.5 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 shadow-2xs text-right animate-fadeIn">
-                    <span className="text-[9px] font-['Cinzel'] font-bold text-[#5D3704]/80 uppercase tracking-wider block">
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 px-3 py-2 shadow-2xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <BirthdayDiscountButton
+                      isApplied={applyBirthdayDiscount}
+                      onToggle={() => setApplyBirthdayDiscount((prev) => !prev)}
+                      discountAmount={birthdayDiscount.discountAmount}
+                    />
+                    <span className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704]/80 uppercase tracking-wider whitespace-nowrap">
                       TOTAL ESTIMADO:
                     </span>
+                  </div>
+                  <div className="text-right shrink-0">
                     {birthdayDiscount.discountAmount > 0 || clientDiscountAmount > 0 ? (
-                      <div className="text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          {clientDiscountAmount > 0 && (
-                            <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C]">
-                              {clientDiscountPercent}% descuento:
-                            </span>
-                          )}
-                          <span className="text-[10px] line-through text-gray-500 font-mono">
-                            S/. {totalPrice.toFixed(2)}
-                          </span>
-                        </div>
-                        {birthdayDiscount.discountAmount > 0 && (
-                          <span className="text-[9px] font-['Marcellus'] text-[#A3485E] block">
-                            🎂 Cumpleaños: -S/. {birthdayDiscount.discountAmount.toFixed(2)}
-                          </span>
-                        )}
-                        <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
-                          S/. {finalPrice.toFixed(2)}
-                        </span>
-                      </div>
+                      <>
+                        <span className="text-[10px] line-through text-gray-500 font-mono block whitespace-nowrap">S/. {totalPrice.toFixed(2)}</span>
+                        <span className="text-sm font-['Cinzel'] font-bold text-[#5D3704] whitespace-nowrap">S/. {finalPrice.toFixed(2)}</span>
+                      </>
                     ) : (
-                      <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
-                        S/. {totalPrice.toFixed(2)}
-                      </span>
+                      <span className="text-sm font-['Cinzel'] font-bold text-[#5D3704] whitespace-nowrap">S/. {totalPrice.toFixed(2)}</span>
                     )}
                   </div>
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  if (step === 1) {
-                    setStep(2);
-                  } else if (step === 2) {
-                    // Check if current selectedSlot is occupied by another booking
-                    const isOccupied = appointments.some(
-                      (a) => a.date === selectedDate && a.timeSlot === selectedSlot && a.status !== 'cancelled' && a.id !== pendingAptId
-                    );
-                    if (isOccupied) {
-                      alert(`El horario ${selectedSlot} ya se encuentra reservado. Por favor elige otro casillero libre.`);
-                      return;
-                    }
+              <div className="flex items-center justify-between gap-2">
+                {step > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setStep((s) => (s - 1) as any)}
+                    className="py-2.5 px-3 rounded-xl border border-[#5D3704]/30 bg-[#F5EBE1] text-xs font-['Cinzel'] font-bold text-[#5D3704] hover:bg-[#ebdccf] flex items-center gap-1 cursor-pointer transition-all whitespace-nowrap"
+                  >
+                    <ChevronLeft className="w-4 h-4 text-[#5D3704]" />
+                    <span>Atrás</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleResetAndClose}
+                    className="py-2.5 px-3 rounded-xl border border-[#5D3704]/30 bg-[#F5EBE1] text-xs font-['Cinzel'] font-bold text-[#5D3704] hover:bg-[#ebdccf] cursor-pointer transition-all whitespace-nowrap"
+                  >
+                    Cancelar
+                  </button>
+                )}
 
-                    // Bloqueo Inmediato al Continuar: registrar de inmediato en estado 'En espera de confirmación' (pending_deposit)
-                    // y notificar a Telegram desde la reserva. Si después llega el número de
-                    // operación, el servidor edita el mismo mensaje (no envía otro).
-                    if (!pendingAptId) {
-                      const newApt = createAppointment({
-                        clientName: clientName.trim() || (currentUser ? `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() : 'Clienta en reserva'),
-                        clientPhone: clientPhone.trim() || currentUser?.phone || '',
-                        clientInstagram: clientInstagram.trim() || currentUser?.instagram || undefined,
-                        birthDate: clientBirthDate.trim() || currentUser?.birthDate || undefined,
-                        serviceType: bookingServiceType,
-                        promoDesignId: bookingServiceType === 'promotion' ? activePromo?.id : undefined,
-                        promoDesignTitle: bookingServiceType === 'promotion' ? activePromo?.title : undefined,
-                        promoType: bookingServiceType === 'promotion' ? promoType : undefined,
-                        promoCompanion: isTwoForOne
-                          ? { name: companionName.trim(), phone: companionPhone.trim(), system: companionSystem, level: companionLevel, price: activePromo?.price }
-                          : undefined,
-                        customDetails: customConfig,
-                        removalDetails: bookingServiceType === 'removal' ? { type: removalType, spaManicure: false } : undefined,
-                        date: selectedDate,
-                        timeSlot: selectedSlot,
-                        isSpecialSchedule,
-                        specialScheduleFee,
-                        locationType,
-                        homeAddress: locationType === 'home' ? homeAddress.trim() : undefined,
-                        homeReference: locationType === 'home' ? homeReference.trim() : undefined,
-                        status: 'pending_deposit',
-                        totalPrice: finalPrice,
-                        depositRequired,
-                        depositPaid: false,
-                        paymentMethod,
-                        paymentOperationNumber: '',
-                        additionals: selectedAdditionals,
-                        notes: notes.trim() || undefined,
-                      });
-                      setPendingAptId(newApt.id);
-                    } else {
-                      updateAppointment(pendingAptId, {
-                        date: selectedDate,
-                        timeSlot: selectedSlot,
-                        isSpecialSchedule,
-                        specialScheduleFee,
-                        totalPrice: finalPrice,
-                        depositRequired,
-                        additionals: selectedAdditionals,
-                        notes: notes.trim() || undefined,
-                      });
-                    }
+                <div className="flex items-center gap-2 min-w-0">
+                  {step === 1 && <BeeCoinsFooterBadge totalEstimated={finalPrice} isPromo={bookingServiceType === 'promotion'} />}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (step === 1) {
+                        setStep(2);
+                      } else if (step === 2) {
+                        const isOccupied = appointments.some(
+                          (a) => a.date === selectedDate && a.timeSlot === selectedSlot && a.status !== 'cancelled' && a.id !== pendingAptId
+                        );
+                        if (isOccupied) {
+                          alert(`El horario ${selectedSlot} ya se encuentra reservado. Por favor elige otro casillero libre.`);
+                          return;
+                        }
+                        if (!pendingAptId) {
+                          const newApt = createAppointment({
+                            clientName: clientName.trim() || (currentUser ? `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() : 'Clienta en reserva'),
+                            clientPhone: clientPhone.trim() || currentUser?.phone || '',
+                            clientInstagram: clientInstagram.trim() || currentUser?.instagram || undefined,
+                            birthDate: clientBirthDate.trim() || currentUser?.birthDate || undefined,
+                            serviceType: bookingServiceType,
+                            promoDesignId: bookingServiceType === 'promotion' ? activePromo?.id : undefined,
+                            promoDesignTitle: bookingServiceType === 'promotion' ? activePromo?.title : undefined,
+                            promoType: bookingServiceType === 'promotion' ? promoType : undefined,
+                            promoCompanion: isTwoForOne
+                              ? { name: companionName.trim(), phone: companionPhone.trim(), system: companionSystem, level: companionLevel, price: activePromo?.price }
+                              : undefined,
+                            customDetails: customConfig,
+                            removalDetails: bookingServiceType === 'removal' ? { type: removalType, spaManicure: false } : undefined,
+                            date: selectedDate,
+                            timeSlot: selectedSlot,
+                            isSpecialSchedule,
+                            specialScheduleFee,
+                            locationType,
+                            homeAddress: locationType === 'home' ? homeAddress.trim() : undefined,
+                            homeReference: locationType === 'home' ? homeReference.trim() : undefined,
+                            status: 'pending_deposit',
+                            totalPrice: finalPrice,
+                            depositRequired,
+                            depositPaid: false,
+                            paymentMethod,
+                            paymentOperationNumber: '',
+                            additionals: selectedAdditionals,
+                            notes: notes.trim() || undefined,
+                          });
+                          setPendingAptId(newApt.id);
+                        } else {
+                          updateAppointment(pendingAptId, {
+                            date: selectedDate,
+                            timeSlot: selectedSlot,
+                            isSpecialSchedule,
+                            specialScheduleFee,
+                            totalPrice: finalPrice,
+                            depositRequired,
+                            additionals: selectedAdditionals,
+                            notes: notes.trim() || undefined,
+                          });
+                        }
+                        setStep(3);
+                      } else if (step === 3) {
+                        const trimmedFirstName = clientFirstName.trim();
+                        const trimmedLastName = clientLastName.trim();
+                        const effectiveClientName = `${trimmedFirstName} ${trimmedLastName}`.trim() || clientName.trim();
+                        const trimmedPhone = clientPhone.trim();
+                        const trimmedInstagram = clientInstagram.trim();
+                        const trimmedBirthDate = clientBirthDate.trim();
+                        const trimmedCompanionName = companionName.trim();
+                        const trimmedCompanionPhone = companionPhone.trim();
+                        if (!effectiveClientName || !trimmedPhone) {
+                          alert('Por favor completa tu nombre y número de WhatsApp para continuar.');
+                          return;
+                        }
+                        if (isTwoForOne && !trimmedCompanionName) {
+                          alert('Por favor ingresa el nombre de la Clienta 2 para continuar con la promo 2x1.');
+                          return;
+                        }
+                        if (isTwoForOne && !trimmedCompanionPhone) {
+                          alert('Por favor ingresa el WhatsApp de la Clienta 2 para continuar con la promo 2x1.');
+                          return;
+                        }
+                        if (effectiveClientName !== clientName) setClientName(effectiveClientName);
+                        if (pendingAptId) {
+                          updateAppointment(pendingAptId, {
+                            clientName: effectiveClientName,
+                            clientPhone: trimmedPhone,
+                            clientInstagram: trimmedInstagram || undefined,
+                            birthDate: trimmedBirthDate || undefined,
+                            promoCompanion: isTwoForOne
+                              ? { name: trimmedCompanionName, phone: trimmedCompanionPhone, system: companionSystem, level: companionLevel, price: activePromo?.price }
+                              : undefined,
+                          });
+                        }
+                        setStep(4);
+                      } else if (step === 4) {
+                        handleFinalSubmit();
+                      }
+                    }}
+                    className="py-2.5 px-4 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-xs font-['Cinzel'] font-bold text-[#5D3704] shadow-xs flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap"
+                  >
+                    <span>{step === 4 ? 'Reservar tu cita' : 'Continuar'}</span>
+                    <ArrowRight className="w-4 h-4 text-[#5D3704] shrink-0" />
+                  </button>
+                </div>
+              </div>
+            </div>
 
-                    setStep(3);
-                  } else if (step === 3) {
-                    const trimmedFirstName = clientFirstName.trim();
-                    const trimmedLastName = clientLastName.trim();
-                    const effectiveClientName = `${trimmedFirstName} ${trimmedLastName}`.trim() || clientName.trim();
-                    const trimmedPhone = clientPhone.trim();
-                    const trimmedInstagram = clientInstagram.trim();
-                    const trimmedBirthDate = clientBirthDate.trim();
-                    const trimmedCompanionName = companionName.trim();
-                    const trimmedCompanionPhone = companionPhone.trim();
+            {/* Escritorio: diseño original intacto */}
+            <div className="hidden md:flex items-center justify-between gap-3">
+              {step > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setStep((s) => (s - 1) as any)}
+                  className="py-2.5 px-4 rounded-xl border border-[#5D3704]/30 bg-[#F5EBE1] text-xs font-['Cinzel'] font-bold text-[#5D3704] hover:bg-[#ebdccf] flex items-center gap-1 cursor-pointer transition-all"
+                >
+                  <ChevronLeft className="w-4 h-4 text-[#5D3704]" />
+                  <span>Atrás</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleResetAndClose}
+                  className="py-2.5 px-4 rounded-xl border border-[#5D3704]/30 bg-[#F5EBE1] text-xs font-['Cinzel'] font-bold text-[#5D3704] hover:bg-[#ebdccf] cursor-pointer transition-all"
+                >
+                  Cancelar
+                </button>
+              )}
 
-                    if (!effectiveClientName || !trimmedPhone) {
-                      alert('Por favor completa tu nombre y número de WhatsApp para continuar.');
-                      return;
-                    }
-                    if (isTwoForOne && !trimmedCompanionName) {
-                      alert('Por favor ingresa el nombre de la Clienta 2 para continuar con la promo 2x1.');
-                      return;
-                    }
-                    if (isTwoForOne && !trimmedCompanionPhone) {
-                      alert('Por favor ingresa el WhatsApp de la Clienta 2 para continuar con la promo 2x1.');
-                      return;
-                    }
+              <div className="flex items-center gap-2.5">
+                {step === 1 && (
+                  <div className="flex items-center gap-2">
+                    <BirthdayDiscountButton
+                      isApplied={applyBirthdayDiscount}
+                      onToggle={() => setApplyBirthdayDiscount((prev) => !prev)}
+                      discountAmount={birthdayDiscount.discountAmount}
+                    />
+                    <BeeCoinsFooterBadge totalEstimated={finalPrice} isPromo={bookingServiceType === 'promotion'} />
+                    <div className="px-3.5 py-1.5 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 shadow-2xs text-right animate-fadeIn">
+                      <span className="text-[9px] font-['Cinzel'] font-bold text-[#5D3704]/80 uppercase tracking-wider block">
+                        TOTAL ESTIMADO:
+                      </span>
+                      {birthdayDiscount.discountAmount > 0 || clientDiscountAmount > 0 ? (
+                        <div className="text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            {clientDiscountAmount > 0 && (
+                              <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C]">
+                                {clientDiscountPercent}% descuento:
+                              </span>
+                            )}
+                            <span className="text-[10px] line-through text-gray-500 font-mono">
+                              S/. {totalPrice.toFixed(2)}
+                            </span>
+                          </div>
+                          {birthdayDiscount.discountAmount > 0 && (
+                            <span className="text-[9px] font-['Marcellus'] text-[#A3485E] block">
+                              🎂 Cumpleaños: -S/. {birthdayDiscount.discountAmount.toFixed(2)}
+                            </span>
+                          )}
+                          <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
+                            S/. {finalPrice.toFixed(2)}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
+                          S/. {totalPrice.toFixed(2)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
 
-                    if (effectiveClientName !== clientName) setClientName(effectiveClientName);
-
-                    if (pendingAptId) {
-                      updateAppointment(pendingAptId, {
-                        clientName: effectiveClientName,
-                        clientPhone: trimmedPhone,
-                        clientInstagram: trimmedInstagram || undefined,
-                        birthDate: trimmedBirthDate || undefined,
-                        promoCompanion: isTwoForOne
-                          ? {
-                              name: trimmedCompanionName,
-                              phone: trimmedCompanionPhone,
-                              system: companionSystem,
-                              level: companionLevel,
-                              price: activePromo?.price,
-                            }
-                          : undefined,
-                      });
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (step === 1) {
+                      setStep(2);
+                    } else if (step === 2) {
+                      const isOccupied = appointments.some(
+                        (a) => a.date === selectedDate && a.timeSlot === selectedSlot && a.status !== 'cancelled' && a.id !== pendingAptId
+                      );
+                      if (isOccupied) {
+                        alert(`El horario ${selectedSlot} ya se encuentra reservado. Por favor elige otro casillero libre.`);
+                        return;
+                      }
+                      if (!pendingAptId) {
+                        const newApt = createAppointment({
+                          clientName: clientName.trim() || (currentUser ? `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() : 'Clienta en reserva'),
+                          clientPhone: clientPhone.trim() || currentUser?.phone || '',
+                          clientInstagram: clientInstagram.trim() || currentUser?.instagram || undefined,
+                          birthDate: clientBirthDate.trim() || currentUser?.birthDate || undefined,
+                          serviceType: bookingServiceType,
+                          promoDesignId: bookingServiceType === 'promotion' ? activePromo?.id : undefined,
+                          promoDesignTitle: bookingServiceType === 'promotion' ? activePromo?.title : undefined,
+                          promoType: bookingServiceType === 'promotion' ? promoType : undefined,
+                          promoCompanion: isTwoForOne
+                            ? { name: companionName.trim(), phone: companionPhone.trim(), system: companionSystem, level: companionLevel, price: activePromo?.price }
+                            : undefined,
+                          customDetails: customConfig,
+                          removalDetails: bookingServiceType === 'removal' ? { type: removalType, spaManicure: false } : undefined,
+                          date: selectedDate,
+                          timeSlot: selectedSlot,
+                          isSpecialSchedule,
+                          specialScheduleFee,
+                          locationType,
+                          homeAddress: locationType === 'home' ? homeAddress.trim() : undefined,
+                          homeReference: locationType === 'home' ? homeReference.trim() : undefined,
+                          status: 'pending_deposit',
+                          totalPrice: finalPrice,
+                          depositRequired,
+                          depositPaid: false,
+                          paymentMethod,
+                          paymentOperationNumber: '',
+                          additionals: selectedAdditionals,
+                          notes: notes.trim() || undefined,
+                        });
+                        setPendingAptId(newApt.id);
+                      } else {
+                        updateAppointment(pendingAptId, {
+                          date: selectedDate,
+                          timeSlot: selectedSlot,
+                          isSpecialSchedule,
+                          specialScheduleFee,
+                          totalPrice: finalPrice,
+                          depositRequired,
+                          additionals: selectedAdditionals,
+                          notes: notes.trim() || undefined,
+                        });
+                      }
+                      setStep(3);
+                    } else if (step === 3) {
+                      const trimmedFirstName = clientFirstName.trim();
+                      const trimmedLastName = clientLastName.trim();
+                      const effectiveClientName = `${trimmedFirstName} ${trimmedLastName}`.trim() || clientName.trim();
+                      const trimmedPhone = clientPhone.trim();
+                      const trimmedInstagram = clientInstagram.trim();
+                      const trimmedBirthDate = clientBirthDate.trim();
+                      const trimmedCompanionName = companionName.trim();
+                      const trimmedCompanionPhone = companionPhone.trim();
+                      if (!effectiveClientName || !trimmedPhone) {
+                        alert('Por favor completa tu nombre y número de WhatsApp para continuar.');
+                        return;
+                      }
+                      if (isTwoForOne && !trimmedCompanionName) {
+                        alert('Por favor ingresa el nombre de la Clienta 2 para continuar con la promo 2x1.');
+                        return;
+                      }
+                      if (isTwoForOne && !trimmedCompanionPhone) {
+                        alert('Por favor ingresa el WhatsApp de la Clienta 2 para continuar con la promo 2x1.');
+                        return;
+                      }
+                      if (effectiveClientName !== clientName) setClientName(effectiveClientName);
+                      if (pendingAptId) {
+                        updateAppointment(pendingAptId, {
+                          clientName: effectiveClientName,
+                          clientPhone: trimmedPhone,
+                          clientInstagram: trimmedInstagram || undefined,
+                          birthDate: trimmedBirthDate || undefined,
+                          promoCompanion: isTwoForOne
+                            ? { name: trimmedCompanionName, phone: trimmedCompanionPhone, system: companionSystem, level: companionLevel, price: activePromo?.price }
+                            : undefined,
+                        });
+                      }
+                      setStep(4);
+                    } else if (step === 4) {
+                      handleFinalSubmit();
                     }
-
-                    setStep(4);
-                  } else if (step === 4) {
-                    handleFinalSubmit();
-                  }
-                }}
-                className="py-2.5 px-5 sm:px-6 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-xs font-['Cinzel'] font-bold text-[#5D3704] shadow-xs flex items-center gap-1.5 cursor-pointer transition-all"
-              >
-                <span>{step === 4 ? 'Reservar tu cita' : 'Continuar'}</span>
-                <ArrowRight className="w-4 h-4 text-[#5D3704]" />
-              </button>
+                  }}
+                  className="py-2.5 px-5 sm:px-6 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-xs font-['Cinzel'] font-bold text-[#5D3704] shadow-xs flex items-center gap-1.5 cursor-pointer transition-all"
+                >
+                  <span>{step === 4 ? 'Reservar tu cita' : 'Continuar'}</span>
+                  <ArrowRight className="w-4 h-4 text-[#5D3704]" />
+                </button>
+              </div>
             </div>
           </div>
         )}
