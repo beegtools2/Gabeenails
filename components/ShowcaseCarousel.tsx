@@ -301,19 +301,22 @@ export const ShowcaseCarousel: React.FC = () => {
     if (!container || displayItems.length === 0) return;
 
     let animationFrameId: number;
-    const speed = 0.55;
+    let lastTs = performance.now();
+    const pixelsPerSecond = 32; // lento y continuo, igual en móvil/tablet/PC
 
-    const animate = () => {
+    const animate = (ts: number) => {
       const el = containerRef.current;
+      const dt = Math.min(ts - lastTs, 48); // cap para evitar saltos tras tab inactiva
+      lastTs = ts;
       if (el) {
         if (!isDragging && !isInertia && !isHovered && !autoScrollEnabled) {
           const pausedAt = pausedAtRef.current;
-          if (pausedAt && Date.now() - pausedAt > 2200) {
+          if (pausedAt && Date.now() - pausedAt > 1800) {
             setAutoScrollEnabled(true);
           }
         }
         if (autoScrollEnabled && !isHovered && !isDragging && !isInertia) {
-          el.scrollLeft += speed;
+          el.scrollLeft += (pixelsPerSecond * dt) / 1000;
           normalizeLoop(el);
         }
       }
@@ -432,9 +435,6 @@ export const ShowcaseCarousel: React.FC = () => {
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDragging) return;
-    if (dragStateRef.current.axisLock === 'x') {
-      e.preventDefault();
-    }
     moveDrag(e.clientX, e.clientY);
   };
 
@@ -480,12 +480,12 @@ export const ShowcaseCarousel: React.FC = () => {
     <div className="mb-14 sm:mb-16">
       {/* Header clean and despejado */}
       <div className="mb-6 px-4 sm:px-2 max-w-3xl">
-        <div className="flex items-center gap-2.5 mb-2">
-          <span className="text-xs sm:text-sm text-[#D4AF37] drop-shadow-[0_0_6px_rgba(212,175,55,0.6)] leading-none select-none">✦</span>
-          <h2 className="text-2xl sm:text-3xl font-['Cinzel'] font-bold text-[#5D3704] tracking-tight">
-            TENDENCIAS & NAIL ART
+        <div className="flex items-center gap-1.5 sm:gap-2.5 mb-2 flex-nowrap">
+          <span className="text-[11px] sm:text-sm text-[#D4AF37] drop-shadow-[0_0_6px_rgba(212,175,55,0.6)] leading-none select-none shrink-0">✦</span>
+          <h2 className="text-[1.2rem] min-[390px]:text-[1.45rem] sm:text-[1.75rem] md:text-3xl font-['Cinzel'] font-bold text-[#5D3704] tracking-tight whitespace-nowrap leading-none">
+            TENDENCIAS &amp; NAIL ART
           </h2>
-          <span className="text-xs sm:text-sm text-[#D4AF37] drop-shadow-[0_0_6px_rgba(212,175,55,0.6)] leading-none select-none">✦</span>
+          <span className="text-[11px] sm:text-sm text-[#D4AF37] drop-shadow-[0_0_6px_rgba(212,175,55,0.6)] leading-none select-none shrink-0">✦</span>
         </div>
         <p className="text-xs sm:text-sm font-['Marcellus'] text-[#7A6655] leading-relaxed">
           Explora nuestras últimas tendencias, sets exclusivos y el cuidado de tu belleza a un solo paso.<br />
@@ -510,7 +510,7 @@ export const ShowcaseCarousel: React.FC = () => {
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerCancel}
           onPointerLeave={() => { if (isDragging) endDrag(); }}
-          className="flex gap-4 sm:gap-5 overflow-x-auto scrollbar-none select-none cursor-grab active:cursor-grabbing px-4 sm:px-6 py-2"
+          className="flex gap-4 sm:gap-5 overflow-x-hidden scrollbar-none select-none cursor-grab active:cursor-grabbing px-4 sm:px-6 py-2"
           style={{
             scrollbarWidth: 'none',
             msOverflowStyle: 'none',
