@@ -351,11 +351,14 @@ function buildAppointmentMessage(apt: AppointmentPayload): string {
       `🧾 Código: ${apt.code ? `<code>${escapeHtml(apt.code)}</code>` : 'No registrado'}`,
       `💅 Pedido: ${escapeHtml(detail)}`,
     ];
+    const isPressOnPromo = apt.serviceType === 'promotion' || (apt.promoDesignTitle || '').toLowerCase().includes('promo');
     if (apt.pressOnDetails?.deliveryType) {
       lines.push(`📦 Modalidad: ${escapeHtml(apt.pressOnDetails.deliveryType === 'studio' ? 'Recojo en Studio' : 'Envío a domicilio')}`);
     }
     lines.push(`💵 Total: ${formatSoles(apt.totalPrice)}`);
-    lines.push(`💰 Adelanto: ${apt.depositRequired != null ? formatSoles(apt.depositRequired) : 'No registrado'}`);
+    if (!isPressOnPromo) {
+      lines.push(`💰 Adelanto: ${apt.depositRequired != null ? formatSoles(apt.depositRequired) : 'No registrado'}`);
+    }
     lines.push(`💳 Método de pago: ${escapeHtml(formatPaymentMethod(apt.paymentMethod))}`);
     lines.push(`🔢 N° de operación: ${apt.operationNumber ? `<code>${escapeHtml(apt.operationNumber)}</code>` : 'No registrado'}`);
     lines.push(`📌 Estado: ${escapeHtml(formatAppointmentStatus(apt.status))}`);
@@ -372,11 +375,27 @@ function buildAppointmentMessage(apt: AppointmentPayload): string {
   const serviceLabel = apt.promoDesignTitle || apt.serviceName || 'Servicio';
   const systemLabel = apt.serviceType === 'removal' ? 'Retiro de Sistema' : formatSystem(apt.system);
   const location = apt.locationType === 'home' ? 'Domicilio' : 'Studio';
+  const isPromoAppointment = apt.serviceType === 'promotion';
+  const client1Name = String(apt.clientName || '').trim() || 'Clienta Gabee';
+  const client1Phone = String(apt.clientPhone || '').trim();
+  const client1Line = client1Phone ? `${client1Name} / ${client1Phone}` : client1Name;
 
   const lines = [
     title,
     '',
-    `👤 Cliente: ${escapeHtml(client)}`,
+    ...(isPromoAppointment
+      ? [`👤 Cliente 1: ${escapeHtml(client1Line)}`]
+      : [`👤 Cliente: ${escapeHtml(client)}`]),
+  ];
+
+  if (isPromoAppointment && apt.promoType === '2x1' && apt.promoCompanion) {
+    const client2Name = String(apt.promoCompanion.name || '').trim() || 'Sin nombre';
+    const client2Phone = String(apt.promoCompanion.phone || '').trim();
+    const client2Line = client2Phone ? `${client2Name} / ${client2Phone}` : client2Name;
+    lines.push(`👤 Cliente 2: ${escapeHtml(client2Line)}`);
+  }
+
+  lines.push(
     `🧾 Código de reserva: ${apt.code ? `<code>${escapeHtml(apt.code)}</code>` : 'No registrado'}`,
     `💅 Servicio: ${escapeHtml(serviceLabel)}`,
     `🧩 Sistema: ${escapeHtml(systemLabel)}`,
@@ -388,19 +407,7 @@ function buildAppointmentMessage(apt: AppointmentPayload): string {
     `💳 Método de pago: ${escapeHtml(formatPaymentMethod(apt.paymentMethod))}`,
     `🔢 N° de operación: ${apt.operationNumber ? `<code>${escapeHtml(apt.operationNumber)}</code>` : 'No registrado'}`,
     `📌 Estado: ${escapeHtml(formatAppointmentStatus(apt.status))}`,
-  ];
-
-  // Promoción 2x1: se informa la elección de ambas clientas en el mismo mensaje.
-  if (apt.promoType === '2x1' && apt.promoCompanion) {
-    lines.push(
-      `👩 Clienta 1: ${escapeHtml(systemLabel)} · ${formatLevel(apt.level)}`
-    );
-    lines.push(
-      `👩 Clienta 2 (2x1): ${escapeHtml(apt.promoCompanion.name || 'Sin nombre')} · ` +
-        `${escapeHtml(apt.promoCompanion.phone || 'Sin WhatsApp')} · ` +
-        `${escapeHtml(formatSystem(apt.promoCompanion.system))} · ${formatLevel(apt.promoCompanion.level)}`
-    );
-  }
+  );
 
   return lines.join('\n');
 }
