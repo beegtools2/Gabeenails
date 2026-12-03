@@ -121,19 +121,6 @@ export const ShowcaseCarousel: React.FC = () => {
     };
   }, []);
 
-  // iOS/Safari: evita que el scroll vertical de la página compita con el arrastre horizontal.
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const onTouchMove = (e: TouchEvent) => {
-      if (isDraggingRef.current && dragStateRef.current.axisLock === 'x') {
-        e.preventDefault();
-      }
-    };
-    el.addEventListener('touchmove', onTouchMove, { passive: false });
-    return () => el.removeEventListener('touchmove', onTouchMove);
-  }, [displayItems.length]);
-
   // Collect all items configured to be featured in the carousel (orden determinista inicial)
   const buildFeaturedCards = (): ShowcaseCardData[] => {
     const cards: ShowcaseCardData[] = [];
@@ -217,6 +204,19 @@ export const ShowcaseCarousel: React.FC = () => {
 
   // Triple items for continuous infinite scroll loop
   const displayItems = activeItems.length > 0 ? [...activeItems, ...activeItems, ...activeItems] : [];
+
+  // iOS/Safari: evita que el scroll vertical de la página compita con el arrastre horizontal.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onTouchMove = (e: TouchEvent) => {
+      if (isDraggingRef.current && dragStateRef.current.axisLock === 'x') {
+        e.preventDefault();
+      }
+    };
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    return () => el.removeEventListener('touchmove', onTouchMove);
+  }, [displayItems.length]);
 
   // Handle card click according to item type
   const handleCardClick = (card: ShowcaseCardData) => {
