@@ -1622,6 +1622,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     unsubs.push(
       subscribeToInventoryItems((items) => {
+        if (isSupabaseStateConfigured()) return;
         const filtered = filterByDeletedIds(items || [], deletedInventoryIdsRef.current);
         const normalized = normalizeInventoryList(filtered);
         setInventoryList((prev) => {
@@ -1634,6 +1635,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     unsubs.push(
       subscribeToServicesCatalog((services) => {
+        if (isSupabaseStateConfigured()) return;
         const filtered = filterByDeletedIds((services || []).map(sanitizeServiceItem), deletedServiceIdsRef.current);
         setServicesCatalog((prev) => {
           if (!shouldApplyCatalogSnapshot(services, filtered, deletedServiceIdsRef.current, prev)) return prev;
@@ -1645,6 +1647,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     unsubs.push(
       subscribeToPressOnCatalog((items) => {
+        if (isSupabaseStateConfigured()) return;
         const filtered = filterByDeletedIds((items || []).map(sanitizePressOnItem), deletedPressOnIdsRef.current);
         setPressOnCatalog((prev) => {
           if (!shouldApplyCatalogSnapshot(items, filtered, deletedPressOnIdsRef.current, prev)) return prev;
@@ -1656,6 +1659,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     unsubs.push(
       subscribeToAdditionals((items) => {
+        if (isSupabaseStateConfigured()) return;
         const filtered = filterByDeletedIds(items || [], deletedAdditionalIdsRef.current);
         setAdditionalsList((prev) => {
           if (!shouldApplyCatalogSnapshot(items, filtered, deletedAdditionalIdsRef.current, prev)) return prev;
@@ -1667,6 +1671,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     unsubs.push(
       subscribeToPromoDesigns((designs) => {
+        if (isSupabaseStateConfigured()) return;
         const incoming = designs || [];
         const filteredRemote = filterByDeletedIds(incoming.map(sanitizePromoDesign), deletedPromoDesignIdsRef.current);
         setPromoDesigns((prev) => {
@@ -1686,6 +1691,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     unsubs.push(
       subscribeToAppointments((apts) => {
+        if (isSupabaseStateConfigured()) return;
         if (apts && apts.length > 0) {
           setAppointments((prev) => {
             // Firestore no debe revertir decisiones de Telegram ni traer borrados.
@@ -1703,6 +1709,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     unsubs.push(
       subscribeToSettings((stg) => {
         if (!stg || typeof stg !== 'object') return;
+        if (isSupabaseStateConfigured()) return;
         setSettings((prev) => {
           // Un remoto más viejo (o sin marca de tiempo) NUNCA sobrescribe lo guardado.
           if (settingsTimestamp(stg) <= settingsTimestamp(prev)) return prev;
@@ -1715,6 +1722,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     unsubs.push(
       subscribeToStoreOrders((orders) => {
+        if (isSupabaseStateConfigured()) return;
         if (orders && orders.length > 0) {
           setStoreOrders((prevLocal) => {
             const merged = filterActiveSalesRecords(
@@ -1731,6 +1739,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     unsubs.push(
       subscribeToUsers((users) => {
+        if (isSupabaseStateConfigured()) return;
         if (users && users.length > 0) {
           const deletedIds = safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []);
           const activeUsers = users.filter((u) => !deletedIds.includes(u.id));
@@ -1774,6 +1783,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     unsubs.push(
       subscribeToRecharges((reqs) => {
+        if (isSupabaseStateConfigured()) return;
         if (reqs && reqs.length > 0) {
           setRechargeRequests((prev) => {
             const merged = mergeRechargeLists(prev, reqs);
@@ -1786,6 +1796,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     unsubs.push(
       subscribeToCourses((items) => {
+        if (isSupabaseStateConfigured()) return;
         setCoursesList((prevLocal) => {
           const storedLocal = filterByDeletedIds(
             safeGetLocalStorage<CourseItem[]>(COURSES_STORAGE_KEY, prevLocal).map(sanitizeCourseItem),
@@ -1816,6 +1827,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     unsubs.push(
       subscribeToReviews((items) => {
+        if (isSupabaseStateConfigured()) return;
         setReviewsList((prevLocal) => {
           const storedLocal = safeGetLocalStorage<ReviewItem[]>(REVIEWS_STORAGE_KEY, prevLocal);
           // El snapshot remoto manda: un ID eliminado nunca se reincorpora,
@@ -2367,6 +2379,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     catbeeConfig,
     catbeeKnowledge,
     cardOrders,
+    reviewsList,
+    reviewedTargetIds,
   });
 
   /**
@@ -2462,6 +2476,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       : [];
     const mergedLibro = mergeRecordsById<LibroReclamacion>(remoteLibro, libroReclamaciones);
 
+    const remoteReviews: ReviewItem[] = Array.isArray(remoteRecord.reviewsList)
+      ? sanitizeReviews<ReviewItem>(remoteRecord.reviewsList as ReviewItem[])
+      : [];
+    const localReviews = sanitizeReviews<ReviewItem>(reviewsList);
+    const mergedReviews = mergeRecordsById<ReviewItem>(remoteReviews, localReviews);
+
+    const remoteReviewedTargetIds = Array.isArray(remoteRecord.reviewedTargetIds)
+      ? remoteRecord.reviewedTargetIds.filter((id): id is string => typeof id === 'string')
+      : [];
+    const mergedReviewedTargetIds = Array.from(new Set([...remoteReviewedTargetIds, ...reviewedTargetIds]));
+
     // Persistir tombstones fusionados para que no se pierdan entre dispositivos.
     if (mergedDeletedServiceIds.length !== deletedServiceIdsRef.current.length) { deletedServiceIdsRef.current = mergedDeletedServiceIds; safeSetLocalStorage(DELETED_SERVICE_IDS_STORAGE_KEY, JSON.stringify(mergedDeletedServiceIds)); setDeletedServiceIds(mergedDeletedServiceIds); }
     if (mergedDeletedPressOnIds.length !== deletedPressOnIdsRef.current.length) { deletedPressOnIdsRef.current = mergedDeletedPressOnIds; safeSetLocalStorage(DELETED_PRESS_ON_IDS_STORAGE_KEY, JSON.stringify(mergedDeletedPressOnIds)); setDeletedPressOnIds(mergedDeletedPressOnIds); }
@@ -2489,6 +2514,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       telegramActions: mergedTelegramActions,
       telegramAppliedActionIds: mergedAppliedIds,
       libroReclamaciones: mergedLibro,
+      reviewsList: mergedReviews,
+      reviewedTargetIds: mergedReviewedTargetIds,
       deletedUserIds: deletedIds,
       deletedAppointmentIds: mergedDeletedAppointmentIds,
       deletedStoreOrderIds: mergedDeletedStoreOrderIds,
@@ -2515,9 +2542,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (remote && typeof remote === 'object') {
           if (remote.settings && typeof remote.settings === 'object') {
             setSettings((prev) => {
-              // Igual que Firestore: solo gana la copia con timestamp más reciente.
-              if (settingsTimestamp(remote.settings) <= settingsTimestamp(prev)) return prev;
               const merged = mergeSettingsWithDefaults(remote.settings);
+              // Supabase es la fuente de verdad: solo se respeta un local estrictamente más nuevo.
+              if (settingsTimestamp(merged) < settingsTimestamp(prev)) return prev;
+              if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
               safeSetLocalStorage(SETTINGS_STORAGE_KEY, JSON.stringify(merged));
               return merged;
             });
@@ -2531,11 +2559,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           mergeRemoteDeletedIds(deletedPromoDesignIdsRef, setDeletedPromoDesignIds, DELETED_PROMO_DESIGN_IDS_STORAGE_KEY, remote.deletedPromoDesignIds);
 
           if (Array.isArray(remote.promoDesigns)) {
-            const localPromos = safeGetLocalStorage<PromoDesign[]>(PROMOS_STORAGE_KEY, []).map(sanitizePromoDesign);
             const remotePromos = filterByDeletedIds((remote.promoDesigns as PromoDesign[]).map(sanitizePromoDesign), deletedPromoDesignIdsRef.current);
-            const mergedPromos = filterByDeletedIds(mergePromoDesignsById(localPromos, remotePromos), deletedPromoDesignIdsRef.current);
-            safeSetLocalStorage(PROMOS_STORAGE_KEY, JSON.stringify(mergedPromos));
-            setPromoDesigns(mergedPromos);
+            safeSetLocalStorage(PROMOS_STORAGE_KEY, JSON.stringify(remotePromos));
+            setPromoDesigns(remotePromos);
           }
 
           const canApplyRemoteCatalog = <T extends { id: string }>(remoteList: T[], filtered: T[], deletedIds: string[], storageKey: string) => {
@@ -2548,31 +2574,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
           if (Array.isArray(remote.pressOnCatalog)) {
             const filtered = filterByDeletedIds((remote.pressOnCatalog as PressOnItem[]).map(sanitizePressOnItem), deletedPressOnIdsRef.current);
-            if (canApplyRemoteCatalog(remote.pressOnCatalog, filtered, deletedPressOnIdsRef.current, PRESS_ON_STORAGE_KEY)) {
-              setPressOnCatalog(filtered);
-              safeSetLocalStorage(PRESS_ON_STORAGE_KEY, JSON.stringify(filtered));
-            }
+            setPressOnCatalog(filtered);
+            safeSetLocalStorage(PRESS_ON_STORAGE_KEY, JSON.stringify(filtered));
           }
           if (Array.isArray(remote.servicesCatalog)) {
             const filtered = filterByDeletedIds((remote.servicesCatalog as ServiceItem[]).map(sanitizeServiceItem), deletedServiceIdsRef.current);
-            if (canApplyRemoteCatalog(remote.servicesCatalog, filtered, deletedServiceIdsRef.current, SERVICES_CATALOG_STORAGE_KEY)) {
-              setServicesCatalog(filtered);
-              safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(filtered));
-            }
+            setServicesCatalog(filtered);
+            safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(filtered));
           }
           if (Array.isArray(remote.additionalsList)) {
-            const filtered = filterByDeletedIds(remote.additionalsList, deletedAdditionalIdsRef.current);
-            if (canApplyRemoteCatalog(remote.additionalsList, filtered, deletedAdditionalIdsRef.current, ADDITIONALS_STORAGE_KEY)) {
-              setAdditionalsList(filtered);
-              safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(filtered));
-            }
+            const filtered = filterByDeletedIds(remote.additionalsList as AdditionalItem[], deletedAdditionalIdsRef.current);
+            setAdditionalsList(filtered);
+            safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(filtered));
           }
           if (Array.isArray(remote.inventoryList)) {
-            const normalizedInventory = normalizeInventoryList(filterByDeletedIds(remote.inventoryList, deletedInventoryIdsRef.current)).map((i) => ({ ...i, image: sanitizeImageUrl(i.image) || i.image }));
-            if (canApplyRemoteCatalog(remote.inventoryList, normalizedInventory, deletedInventoryIdsRef.current, GABEE_STUDIO_INVENTORY_KEY)) {
-              setInventoryList(normalizedInventory);
-              safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(normalizedInventory));
-            }
+            const normalizedInventory = normalizeInventoryList(filterByDeletedIds(remote.inventoryList as InventoryItem[], deletedInventoryIdsRef.current)).map((i) => ({ ...i, image: sanitizeImageUrl(i.image) || i.image }));
+            setInventoryList(normalizedInventory);
+            safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(normalizedInventory));
           }
           if (Array.isArray(remote.deletedUserIds)) {
             const mergedDeleted = Array.from(
@@ -2686,12 +2704,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             safeSetLocalStorage(LIBRO_RECLAMACIONES_STORAGE_KEY, JSON.stringify(mergedLibro));
             setLibroReclamaciones(mergedLibro);
           }
+          if (Array.isArray(remote.reviewsList)) {
+            const remoteReviews = sanitizeReviews<ReviewItem>(remote.reviewsList as ReviewItem[]);
+            setReviewsList(remoteReviews);
+            safeSetLocalStorage(REVIEWS_STORAGE_KEY, JSON.stringify(remoteReviews));
+          }
+          if (Array.isArray(remote.reviewedTargetIds)) {
+            const remoteReviewed = remote.reviewedTargetIds.filter((id: unknown): id is string => typeof id === 'string');
+            setReviewedTargetIds(remoteReviewed);
+            safeSetLocalStorage(REVIEWED_TARGET_IDS_STORAGE_KEY, JSON.stringify(remoteReviewed));
+          }
           if (Array.isArray(remote.coursesList)) {
             const filtered = filterByDeletedIds((remote.coursesList as CourseItem[]).map(sanitizeCourseItem), deletedCourseIdsRef.current);
-            if (canApplyRemoteCatalog(remote.coursesList, filtered, deletedCourseIdsRef.current, COURSES_STORAGE_KEY)) {
-              setCoursesList(filtered);
-              safeSetLocalStorage(COURSES_STORAGE_KEY, JSON.stringify(filtered));
-            }
+            setCoursesList(filtered);
+            safeSetLocalStorage(COURSES_STORAGE_KEY, JSON.stringify(filtered));
           }
           // El orden local siempre gana; el remoto solo siembra una instalación nueva.
           if (remote.cardOrders && typeof remote.cardOrders === 'object') {
@@ -2764,6 +2790,95 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         DELETED_STORE_ORDER_IDS_STORAGE_KEY,
         remote.deletedStoreOrderIds
       );
+      mergeRemoteDeletedIds(deletedServiceIdsRef, setDeletedServiceIds, DELETED_SERVICE_IDS_STORAGE_KEY, remote.deletedServiceIds);
+      mergeRemoteDeletedIds(deletedPressOnIdsRef, setDeletedPressOnIds, DELETED_PRESS_ON_IDS_STORAGE_KEY, remote.deletedPressOnIds);
+      mergeRemoteDeletedIds(deletedInventoryIdsRef, setDeletedInventoryIds, DELETED_INVENTORY_IDS_STORAGE_KEY, remote.deletedInventoryIds);
+      mergeRemoteDeletedIds(deletedCourseIdsRef, setDeletedCourseIds, DELETED_COURSE_IDS_STORAGE_KEY, remote.deletedCourseIds);
+      mergeRemoteDeletedIds(deletedAdditionalIdsRef, setDeletedAdditionalIds, DELETED_ADDITIONAL_IDS_STORAGE_KEY, remote.deletedAdditionalIds);
+      mergeRemoteDeletedIds(deletedPromoDesignIdsRef, setDeletedPromoDesignIds, DELETED_PROMO_DESIGN_IDS_STORAGE_KEY, remote.deletedPromoDesignIds);
+
+      if (remote.settings && typeof remote.settings === 'object') {
+        setSettings((prev) => {
+          const remoteSettings = mergeSettingsWithDefaults(remote.settings as Partial<StudioSettings>);
+          if (settingsTimestamp(remoteSettings) < settingsTimestamp(prev)) return prev;
+          if (JSON.stringify(prev) === JSON.stringify(remoteSettings)) return prev;
+          safeSetLocalStorage(SETTINGS_STORAGE_KEY, JSON.stringify(remoteSettings));
+          return remoteSettings;
+        });
+      }
+
+      if (Array.isArray(remote.promoDesigns)) {
+        const remotePromos = filterByDeletedIds((remote.promoDesigns as PromoDesign[]).map(sanitizePromoDesign), deletedPromoDesignIdsRef.current);
+        setPromoDesigns((prev) => {
+          if (JSON.stringify(prev) === JSON.stringify(remotePromos)) return prev;
+          safeSetLocalStorage(PROMOS_STORAGE_KEY, JSON.stringify(remotePromos));
+          return remotePromos;
+        });
+      }
+      if (Array.isArray(remote.pressOnCatalog)) {
+        const filtered = filterByDeletedIds((remote.pressOnCatalog as PressOnItem[]).map(sanitizePressOnItem), deletedPressOnIdsRef.current);
+        setPressOnCatalog((prev) => {
+          if (JSON.stringify(prev) === JSON.stringify(filtered)) return prev;
+          safeSetLocalStorage(PRESS_ON_STORAGE_KEY, JSON.stringify(filtered));
+          return filtered;
+        });
+      }
+      if (Array.isArray(remote.servicesCatalog)) {
+        const filtered = filterByDeletedIds((remote.servicesCatalog as ServiceItem[]).map(sanitizeServiceItem), deletedServiceIdsRef.current);
+        setServicesCatalog((prev) => {
+          if (JSON.stringify(prev) === JSON.stringify(filtered)) return prev;
+          safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(filtered));
+          return filtered;
+        });
+      }
+      if (Array.isArray(remote.additionalsList)) {
+        const filtered = filterByDeletedIds(remote.additionalsList as AdditionalItem[], deletedAdditionalIdsRef.current);
+        setAdditionalsList((prev) => {
+          if (JSON.stringify(prev) === JSON.stringify(filtered)) return prev;
+          safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(filtered));
+          return filtered;
+        });
+      }
+      if (Array.isArray(remote.inventoryList)) {
+        const normalizedInventory = normalizeInventoryList(filterByDeletedIds(remote.inventoryList as InventoryItem[], deletedInventoryIdsRef.current)).map((i) => ({ ...i, image: sanitizeImageUrl(i.image) || i.image }));
+        setInventoryList((prev) => {
+          if (JSON.stringify(prev) === JSON.stringify(normalizedInventory)) return prev;
+          safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(normalizedInventory));
+          return normalizedInventory;
+        });
+      }
+      if (Array.isArray(remote.coursesList)) {
+        const filtered = filterByDeletedIds((remote.coursesList as CourseItem[]).map(sanitizeCourseItem), deletedCourseIdsRef.current);
+        setCoursesList((prev) => {
+          if (JSON.stringify(prev) === JSON.stringify(filtered)) return prev;
+          safeSetLocalStorage(COURSES_STORAGE_KEY, JSON.stringify(filtered));
+          return filtered;
+        });
+      }
+      if (remote.cardOrders && typeof remote.cardOrders === 'object') {
+        const remoteOrders = normalizeCardOrders(remote.cardOrders);
+        setCardOrders((prev) => {
+          if (JSON.stringify(prev) === JSON.stringify(remoteOrders)) return prev;
+          safeSetLocalStorage(CARD_ORDERS_STORAGE_KEY, JSON.stringify(remoteOrders));
+          return remoteOrders;
+        });
+      }
+      if (remote.catbeeConfig && typeof remote.catbeeConfig === 'object') {
+        setCatbeeConfig((prev) => {
+          const merged = { ...prev, ...(remote.catbeeConfig as Partial<CatbeeConfig>) };
+          if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+          safeSetLocalStorage(CATBEE_CONFIG_STORAGE_KEY, JSON.stringify(merged));
+          return merged;
+        });
+      }
+      if (Array.isArray(remote.catbeeKnowledge)) {
+        const remoteKnowledge = remote.catbeeKnowledge as CatbeeKnowledgeItem[];
+        setCatbeeKnowledge((prev) => {
+          if (JSON.stringify(prev) === JSON.stringify(remoteKnowledge)) return prev;
+          safeSetLocalStorage(CATBEE_KNOWLEDGE_STORAGE_KEY, JSON.stringify(remoteKnowledge));
+          return remoteKnowledge;
+        });
+      }
 
       if (Array.isArray(remote.allUsers)) {
         const deleted = safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []);
@@ -2863,6 +2978,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return merged;
         });
       }
+      if (Array.isArray(remote.reviewsList)) {
+        const remoteReviews = sanitizeReviews<ReviewItem>(remote.reviewsList as ReviewItem[]);
+        setReviewsList((prev) => {
+          if (JSON.stringify(prev) === JSON.stringify(remoteReviews)) return prev;
+          safeSetLocalStorage(REVIEWS_STORAGE_KEY, JSON.stringify(remoteReviews));
+          return remoteReviews;
+        });
+      }
+      if (Array.isArray(remote.reviewedTargetIds)) {
+        const remoteReviewed = remote.reviewedTargetIds.filter((id: unknown): id is string => typeof id === 'string');
+        setReviewedTargetIds((prev) => {
+          if (JSON.stringify(prev) === JSON.stringify(remoteReviewed)) return prev;
+          safeSetLocalStorage(REVIEWED_TARGET_IDS_STORAGE_KEY, JSON.stringify(remoteReviewed));
+          return remoteReviewed;
+        });
+      }
     } catch (err) {
       console.warn('[supabaseState] account refresh failed:', err);
     }
@@ -2919,11 +3050,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     storeOrders,
     deletedAppointmentIds,
     deletedStoreOrderIds,
+    deletedServiceIds,
+    deletedPressOnIds,
+    deletedInventoryIds,
+    deletedCourseIds,
+    deletedAdditionalIds,
+    deletedPromoDesignIds,
     passwordResetTokens,
     consumedVerificationTokens,
     telegramActions,
     telegramAppliedActionIds,
     libroReclamaciones,
+    reviewsList,
+    reviewedTargetIds,
     coursesList,
     catbeeConfig,
     catbeeKnowledge,
