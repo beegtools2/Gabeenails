@@ -121,6 +121,19 @@ export const ShowcaseCarousel: React.FC = () => {
     };
   }, []);
 
+  // iOS/Safari: evita que el scroll vertical de la página compita con el arrastre horizontal.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onTouchMove = (e: TouchEvent) => {
+      if (isDraggingRef.current && dragStateRef.current.axisLock === 'x') {
+        e.preventDefault();
+      }
+    };
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    return () => el.removeEventListener('touchmove', onTouchMove);
+  }, [displayItems.length]);
+
   // Collect all items configured to be featured in the carousel (orden determinista inicial)
   const buildFeaturedCards = (): ShowcaseCardData[] => {
     const cards: ShowcaseCardData[] = [];
@@ -498,8 +511,9 @@ export const ShowcaseCarousel: React.FC = () => {
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerCancel}
           onLostPointerCapture={handleLostPointerCapture}
-          className="flex gap-4 sm:gap-5 overflow-x-hidden scrollbar-none select-none cursor-grab active:cursor-grabbing px-4 sm:px-6 py-2"
+          className="flex gap-4 sm:gap-5 overflow-x-auto scrollbar-none select-none cursor-grab active:cursor-grabbing px-4 sm:px-6 py-2 [&::-webkit-scrollbar]:hidden"
           style={{
+            overflowX: 'auto',
             scrollbarWidth: 'none',
             msOverflowStyle: 'none',
             WebkitOverflowScrolling: 'auto',
