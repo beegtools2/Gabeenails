@@ -2712,7 +2712,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (Array.isArray(remote.reviewedTargetIds)) {
             const remoteReviewed = remote.reviewedTargetIds.filter((id: unknown): id is string => typeof id === 'string');
             setReviewedTargetIds(remoteReviewed);
-            safeSetLocalStorage(REVIEWED_TARGET_IDS_STORAGE_KEY, JSON.stringify(remoteReviewed));
+            safeSetLocalStorage(REVIEWED_TARGETS_STORAGE_KEY, JSON.stringify(remoteReviewed));
           }
           if (Array.isArray(remote.coursesList)) {
             const filtered = filterByDeletedIds((remote.coursesList as CourseItem[]).map(sanitizeCourseItem), deletedCourseIdsRef.current);
@@ -2990,7 +2990,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const remoteReviewed = remote.reviewedTargetIds.filter((id: unknown): id is string => typeof id === 'string');
         setReviewedTargetIds((prev) => {
           if (JSON.stringify(prev) === JSON.stringify(remoteReviewed)) return prev;
-          safeSetLocalStorage(REVIEWED_TARGET_IDS_STORAGE_KEY, JSON.stringify(remoteReviewed));
+          safeSetLocalStorage(REVIEWED_TARGETS_STORAGE_KEY, JSON.stringify(remoteReviewed));
           return remoteReviewed;
         });
       }
