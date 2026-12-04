@@ -944,7 +944,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
         {/* HEADER: Dynamic according to step & active tab mode             */}
         {/* ============================================================== */}
         <div
-          className="px-5 py-3.5 border-b border-[#E8DEC9] flex items-center justify-between"
+          className="px-4 md:px-5 py-3.5 border-b border-[#E8DEC9] flex items-center justify-between gap-3 md:gap-4"
           style={{
             backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
             backgroundSize: '220px auto',
@@ -953,10 +953,10 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
           }}
         >
           {/* Logo & Title Box */}
-          <div className="flex items-center gap-3 bg-white/95 backdrop-blur-xs px-4 py-2 rounded-2xl border border-[#D5C6B1] shadow-xs">
+          <div className="flex items-center gap-2 md:gap-3 bg-white/95 backdrop-blur-xs px-3 md:px-4 py-2 rounded-2xl border border-[#D5C6B1] shadow-xs min-w-0">
             <GabeeBeeMark size="sm" />
-            <div>
-              <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-widest text-[#5D3704] block">
+            <div className="min-w-0">
+              <span className="text-[8.5px] min-[390px]:text-[9.5px] md:text-[10px] font-['Cinzel'] font-bold uppercase tracking-[0.1em] md:tracking-widest text-[#5D3704] block whitespace-nowrap leading-tight">
                 PRESS ON NAILS · GABEE STUDIO
               </span>
               <h3 className="text-sm sm:text-base font-['Cinzel'] font-bold text-[#5D3704] leading-tight">
@@ -1477,36 +1477,41 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                         {isPromoFlow && assignedKit === 'elemental' && (
                           <label
                             onClick={() => setSelectedKit('Elemental')}
-                            className="flex items-start justify-between p-3.5 rounded-xl border border-[#D4AF37] bg-[#FAF7F2] ring-1 ring-[#D4AF37] cursor-pointer transition-all shadow-xs"
+                            className="block p-3 sm:p-3.5 rounded-xl border border-[#D4AF37] bg-[#FAF7F2] ring-1 ring-[#D4AF37] cursor-pointer transition-all shadow-xs"
                           >
-                            <div className="flex items-start gap-3">
-                              <input
-                                type="radio"
-                                name="kit-radio"
-                                checked={selectedKit === 'Elemental'}
-                                onChange={() => setSelectedKit('Elemental')}
-                                className="mt-0.5 text-[#5D3704]"
-                              />
-                              <div>
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-xs font-['Cinzel'] font-bold text-[#5D3704]">
-                                    KIT ELEMENTAL
-                                  </span>
-                                  <span className="text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#D4AF37] border border-[#D4AF37] bg-[#FAF7F2] px-2 py-0.5 rounded-full shadow-2xs">
-                                    ¡INCLUIDO GRATIS!
-                                  </span>
+                            <div className="flex items-start justify-between gap-2 sm:gap-3">
+                              <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
+                                <input
+                                  type="radio"
+                                  name="kit-radio"
+                                  checked={selectedKit === 'Elemental'}
+                                  onChange={() => setSelectedKit('Elemental')}
+                                  className="mt-0.5 text-[#5D3704] shrink-0"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-xs font-['Cinzel'] font-bold text-[#5D3704]">
+                                      KIT ELEMENTAL
+                                    </span>
+                                    <span className="text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#D4AF37] border border-[#D4AF37] bg-[#FAF7F2] px-2 py-0.5 rounded-full shadow-2xs whitespace-nowrap shrink-0">
+                                      ¡INCLUIDO GRATIS!
+                                    </span>
+                                  </div>
+                                  <p className="hidden md:block text-[11px] font-['Marcellus'] text-[#5D3704]/80 mt-1 leading-snug">
+                                    Lima, pegatinas, pegamento líquido, repujador, alcohol pad + stickers y regalito sorpresa.
+                                  </p>
                                 </div>
-                                <p className="text-[11px] font-['Marcellus'] text-[#5D3704]/80 mt-1 leading-snug">
-                                  Lima, pegatinas, pegamento líquido, repujador, alcohol pad + stickers y regalito sorpresa.
-                                </p>
+                              </div>
+                              <div className="text-xs font-['Cinzel'] font-bold text-[#5D3704] whitespace-nowrap ml-1 sm:ml-2 shrink-0">
+                                <div className="text-right">
+                                  <span className="line-through text-[#5D3704]/40 mr-1.5 text-[11px]">S/. 10.00</span>
+                                  <span className="text-[#C89D3C] font-bold text-xs sm:text-sm whitespace-nowrap">S/. 0.00</span>
+                                </div>
                               </div>
                             </div>
-                            <div className="text-xs font-['Cinzel'] font-bold text-[#5D3704] whitespace-nowrap ml-2">
-                              <div className="text-right">
-                                <span className="line-through text-[#5D3704]/40 mr-1.5 text-[11px]">S/. 10.00</span>
-                                <span className="text-[#C89D3C] font-bold text-xs sm:text-sm">S/. 0.00</span>
-                              </div>
-                            </div>
+                            <p className="md:hidden text-[11px] font-['Marcellus'] text-[#5D3704]/80 mt-2 pl-7 leading-snug">
+                              Lima, pegatinas, pegamento líquido, repujador, alcohol pad + stickers y regalito sorpresa.
+                            </p>
                           </label>
                         )}
 
@@ -1514,36 +1519,41 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                         {assignedKit === 'standard' && (
                           <label
                             onClick={() => setSelectedKit('Standard')}
-                            className="flex items-start justify-between p-3.5 rounded-xl border border-[#D4AF37] bg-[#FAF7F2] ring-1 ring-[#D4AF37] cursor-pointer transition-all shadow-xs"
+                            className="block p-3 sm:p-3.5 rounded-xl border border-[#D4AF37] bg-[#FAF7F2] ring-1 ring-[#D4AF37] cursor-pointer transition-all shadow-xs"
                           >
-                            <div className="flex items-start gap-3">
-                              <input
-                                type="radio"
-                                name="kit-radio"
-                                checked={selectedKit === 'Standard'}
-                                onChange={() => setSelectedKit('Standard')}
-                                className="mt-0.5 text-[#5D3704]"
-                              />
-                              <div>
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-xs font-['Cinzel'] font-bold text-[#5D3704]">
-                                    KIT STANDARD
-                                  </span>
-                                  <span className="text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#D4AF37] border border-[#D4AF37] bg-[#FAF7F2] px-2 py-0.5 rounded-full shadow-2xs">
-                                    ¡INCLUIDO GRATIS!
-                                  </span>
+                            <div className="flex items-start justify-between gap-2 sm:gap-3">
+                              <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
+                                <input
+                                  type="radio"
+                                  name="kit-radio"
+                                  checked={selectedKit === 'Standard'}
+                                  onChange={() => setSelectedKit('Standard')}
+                                  className="mt-0.5 text-[#5D3704] shrink-0"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-xs font-['Cinzel'] font-bold text-[#5D3704]">
+                                      KIT STANDARD
+                                    </span>
+                                    <span className="text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#D4AF37] border border-[#D4AF37] bg-[#FAF7F2] px-2 py-0.5 rounded-full shadow-2xs whitespace-nowrap shrink-0">
+                                      ¡INCLUIDO GRATIS!
+                                    </span>
+                                  </div>
+                                  <p className="hidden md:block text-[11px] font-['Marcellus'] text-[#5D3704]/80 mt-1 leading-snug">
+                                    Lima, Buffer, Repujador, Palito removedor, 2 Alcohol Pad, 2 Pegatinas, 2 pegamentos líquidos, Stickers y Regalito sorpresa 🎁
+                                  </p>
                                 </div>
-                                <p className="text-[11px] font-['Marcellus'] text-[#5D3704]/80 mt-1 leading-snug">
-                                  Lima, Buffer, Repujador, Palito removedor, 2 Alcohol Pad, 2 Pegatinas, 2 pegamentos líquidos, Stickers y Regalito sorpresa ♥
-                                </p>
+                              </div>
+                              <div className="text-xs font-['Cinzel'] font-bold text-[#5D3704] whitespace-nowrap ml-1 sm:ml-2 shrink-0">
+                                <div className="text-right">
+                                  <span className="line-through text-[#5D3704]/40 mr-1.5 text-[11px]">S/. 20.00</span>
+                                  <span className="text-[#C89D3C] font-bold text-xs sm:text-sm whitespace-nowrap">S/. 0.00</span>
+                                </div>
                               </div>
                             </div>
-                            <div className="text-xs font-['Cinzel'] font-bold text-[#5D3704] whitespace-nowrap ml-2">
-                              <div className="text-right">
-                                <span className="line-through text-[#5D3704]/40 mr-1.5 text-[11px]">S/. 20.00</span>
-                                <span className="text-[#C89D3C] font-bold text-xs sm:text-sm">S/. 0.00</span>
-                              </div>
-                            </div>
+                            <p className="md:hidden text-[11px] font-['Marcellus'] text-[#5D3704]/80 mt-2 pl-7 leading-snug">
+                              Lima, Buffer, Repujador, Palito removedor, 2 Alcohol Pad, 2 Pegatinas, 2 pegamentos líquidos, Stickers y Regalito sorpresa 🎁
+                            </p>
                           </label>
                         )}
 
@@ -1551,36 +1561,41 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                         {assignedKit === 'premium' && (
                           <label
                             onClick={() => setSelectedKit('Premium')}
-                            className="flex items-start justify-between p-3.5 rounded-xl border border-[#D4AF37] bg-[#FAF7F2] ring-1 ring-[#D4AF37] cursor-pointer transition-all shadow-xs"
+                            className="block p-3 sm:p-3.5 rounded-xl border border-[#D4AF37] bg-[#FAF7F2] ring-1 ring-[#D4AF37] cursor-pointer transition-all shadow-xs"
                           >
-                            <div className="flex items-start gap-3">
-                              <input
-                                type="radio"
-                                name="kit-radio"
-                                checked={selectedKit === 'Premium'}
-                                onChange={() => setSelectedKit('Premium')}
-                                className="mt-0.5 text-[#5D3704]"
-                              />
-                              <div>
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-xs font-['Cinzel'] font-bold text-[#5D3704]">
-                                    KIT PREMIUM
-                                  </span>
-                                  <span className="text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#D4AF37] border border-[#D4AF37] bg-[#FAF7F2] px-2 py-0.5 rounded-full shadow-2xs">
-                                    ¡INCLUIDO GRATIS!
-                                  </span>
+                            <div className="flex items-start justify-between gap-2 sm:gap-3">
+                              <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
+                                <input
+                                  type="radio"
+                                  name="kit-radio"
+                                  checked={selectedKit === 'Premium'}
+                                  onChange={() => setSelectedKit('Premium')}
+                                  className="mt-0.5 text-[#5D3704] shrink-0"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-xs font-['Cinzel'] font-bold text-[#5D3704]">
+                                      KIT PREMIUM
+                                    </span>
+                                    <span className="text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#D4AF37] border border-[#D4AF37] bg-[#FAF7F2] px-2 py-0.5 rounded-full shadow-2xs whitespace-nowrap shrink-0">
+                                      ¡INCLUIDO GRATIS!
+                                    </span>
+                                  </div>
+                                  <p className="hidden md:block text-[11px] font-['Marcellus'] text-[#5D3704]/80 mt-1 leading-snug">
+                                    Lima Large, Buffer, Repujador, Palito removedor, 2 Alcohol Pad, 4 Pegatinas, 1 Pegamento líquido grande, Aceite de cutícula nutritivo, Cepillo de uñas, Stickers y Regalito sorpresa 🎁
+                                  </p>
                                 </div>
-                                <p className="text-[11px] font-['Marcellus'] text-[#5D3704]/80 mt-1 leading-snug">
-                                  Lima Large, Buffer, Repujador, Palito removedor, 2 Alcohol Pad, 4 Pegatinas, 1 Pegamento líquido grande, Aceite de cutícula nutritivo, Cepillo de uñas, Stickers y Regalito sorpresa ♥
-                                </p>
+                              </div>
+                              <div className="text-xs font-['Cinzel'] font-bold text-[#5D3704] whitespace-nowrap ml-1 sm:ml-2 shrink-0">
+                                <div className="text-right">
+                                  <span className="line-through text-[#5D3704]/40 mr-1.5 text-[11px]">S/. 25.00</span>
+                                  <span className="text-[#C89D3C] font-bold text-xs sm:text-sm whitespace-nowrap">S/. 0.00</span>
+                                </div>
                               </div>
                             </div>
-                            <div className="text-xs font-['Cinzel'] font-bold text-[#5D3704] whitespace-nowrap ml-2">
-                              <div className="text-right">
-                                <span className="line-through text-[#5D3704]/40 mr-1.5 text-[11px]">S/. 25.00</span>
-                                <span className="text-[#C89D3C] font-bold text-xs sm:text-sm">S/. 0.00</span>
-                              </div>
-                            </div>
+                            <p className="md:hidden text-[11px] font-['Marcellus'] text-[#5D3704]/80 mt-2 pl-7 leading-snug">
+                              Lima Large, Buffer, Repujador, Palito removedor, 2 Alcohol Pad, 4 Pegatinas, 1 Pegamento líquido grande, Aceite de cutícula nutritivo, Cepillo de uñas, Stickers y Regalito sorpresa 🎁
+                            </p>
                           </label>
                         )}
                       </div>
