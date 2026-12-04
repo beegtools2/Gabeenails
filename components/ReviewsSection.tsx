@@ -33,10 +33,10 @@ export const ReviewsSection: React.FC = () => {
     <div id="resenas" className="mt-12 mb-16 px-2 sm:px-4">
       {/* Section Header */}
       <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-10 px-4">
-        <h2 className="text-2xl sm:text-3xl md:text-4xl font-['Cinzel'] font-bold text-[#5D3704] flex items-center justify-center gap-2 sm:gap-3 tracking-wide">
-          <span className="text-xs sm:text-sm text-[#D4AF37] drop-shadow-[0_0_8px_rgba(212,175,55,0.7)] select-none">✦</span>
-          <span>EXPERIENCIA & RESEÑAS</span>
-          <span className="text-xs sm:text-sm text-[#D4AF37] drop-shadow-[0_0_8px_rgba(212,175,55,0.7)] select-none">✦</span>
+        <h2 className="text-[1rem] min-[390px]:text-[1.2rem] sm:text-2xl md:text-4xl font-['Cinzel'] font-bold text-[#5D3704] flex items-center justify-center gap-1.5 sm:gap-3 tracking-wide">
+          <span className="text-[10px] sm:text-sm text-[#D4AF37] drop-shadow-[0_0_8px_rgba(212,175,55,0.7)] select-none shrink-0">✦</span>
+          <span className="whitespace-nowrap">EXPERIENCIA & RESEÑAS</span>
+          <span className="text-[10px] sm:text-sm text-[#D4AF37] drop-shadow-[0_0_8px_rgba(212,175,55,0.7)] select-none shrink-0">✦</span>
         </h2>
         <div className="flex items-center justify-center gap-3 mt-3 mb-3" aria-hidden="true">
           <span className="h-px w-12 bg-gradient-to-r from-transparent to-[#D4AF37]/60" />

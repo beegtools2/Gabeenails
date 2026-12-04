@@ -720,7 +720,7 @@ export const PromoPressOnModal: React.FC = () => {
           <div className="flex items-center gap-3 bg-[#FAF7F2]/95 backdrop-blur-xs px-3.5 py-1.5 rounded-2xl border border-[#5D3704]/20 shadow-2xs">
             <GabeeBeeMark size="sm" />
             <div>
-              <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-widest text-[#5D3704]/90 block leading-tight">
+              <span className="text-[8.5px] min-[390px]:text-[9px] sm:text-[10px] font-['Cinzel'] font-bold uppercase tracking-[0.12em] sm:tracking-widest text-[#5D3704]/90 block leading-tight whitespace-nowrap">
                 {isDuoPressOn ? 'PROMO DUO PRESS ON · 2 SETS · GABEE STUDIO' : 'PROMO PRESS ON · GABEE STUDIO'}
               </span>
               <h2 className="text-xs sm:text-sm md:text-base font-['Cinzel'] font-bold text-[#5D3704] tracking-tight uppercase leading-snug">
@@ -1165,12 +1165,12 @@ export const PromoPressOnModal: React.FC = () => {
               </div>
 
               {/* KIT DE APLICACIÓN INCLUIDO (dinámico, estética catálogo general) */}
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">
+              <div className="space-y-2.5 sm:space-y-3 pt-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[11px] sm:text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block leading-tight">
                     KIT DE APLICACIÓN INCLUIDO:
                   </label>
-                  <span className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704] bg-[#F5EBE1] px-2.5 py-0.5 rounded-full border border-[#D5C6B1]">
+                  <span className="text-[9px] sm:text-[10px] font-['Cinzel'] font-bold text-[#5D3704] bg-[#F5EBE1] px-2 sm:px-2.5 py-0.5 rounded-full border border-[#D5C6B1] whitespace-nowrap shrink-0">
                     ¡PROMO APLICADA!
                   </span>
                 </div>
@@ -1185,25 +1185,25 @@ export const PromoPressOnModal: React.FC = () => {
                 </div>
 
                 {/* Tarjeta del kit incluido */}
-                <div className="p-4 rounded-2xl border border-[#C89D3C] bg-[#FAF7F2] flex items-start justify-between gap-3 shadow-2xs">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704] tracking-wide uppercase">
+                <div className="p-3 sm:p-4 rounded-2xl border border-[#C89D3C] bg-[#FAF7F2] flex items-start justify-between gap-2.5 sm:gap-3 shadow-2xs">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                      <span className="text-[11px] sm:text-sm font-['Cinzel'] font-bold text-[#5D3704] tracking-wide uppercase leading-tight">
                         {includedKitInfo.label}
                       </span>
-                      <span className="text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#D4AF37] border border-[#D4AF37] bg-[#FAF7F2] px-2 py-0.5 rounded-full shadow-2xs">
+                      <span className="text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#D4AF37] border border-[#D4AF37] bg-[#FAF7F2] px-2 py-0.5 rounded-full shadow-2xs whitespace-nowrap shrink-0">
                         ¡INCLUIDO GRATIS!
                       </span>
                     </div>
-                    <p className="text-[11px] sm:text-xs font-['Marcellus'] text-[#5D3704]/80 mt-1.5 leading-snug">
+                    <p className="text-[10px] sm:text-xs font-['Marcellus'] text-[#5D3704]/80 mt-1 sm:mt-1.5 leading-snug">
                       {includedKitInfo.desc}
                     </p>
                   </div>
-                  <div className="text-right shrink-0 whitespace-nowrap">
-                    <span className="line-through text-[#5D3704]/40 mr-1.5 text-[11px] font-['Cinzel'] font-bold">
+                  <div className="text-right shrink-0 whitespace-nowrap self-center sm:self-start">
+                    <span className="line-through text-[#5D3704]/40 mr-1 sm:mr-1.5 text-[10px] sm:text-[11px] font-['Cinzel'] font-bold">
                       S/. {includedKitInfo.value.toFixed(2)}
                     </span>
-                    <span className="text-[#C89D3C] font-bold text-xs sm:text-sm font-['Cinzel']">S/. 0.00</span>
+                    <span className="text-[#C89D3C] font-bold text-xs sm:text-sm font-['Cinzel'] whitespace-nowrap">S/. 0.00</span>
                   </div>
                 </div>
               </div>

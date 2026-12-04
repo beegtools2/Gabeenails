@@ -336,10 +336,12 @@ const handleCheckout = (e: React.FormEvent) => {
               <button
                 type="button"
                 onClick={() => setStoreStep(1)}
-                className="px-3 py-1.5 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] font-['Cinzel'] font-bold text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+                className="p-2 md:px-3 md:py-1.5 rounded-full md:rounded-xl md:bg-[#F5EBE1] md:border md:border-[#5D3704]/40 md:hover:bg-[#ebdccf] hover:bg-[#5D3704]/5 text-[#5D3704] font-['Cinzel'] font-bold text-xs flex items-center justify-center gap-1.5 md:shadow-2xs transition-all cursor-pointer shrink-0"
+                aria-label="Volver a la tienda"
+                title="Volver"
               >
-                <ArrowLeft className="w-4 h-4 text-[#5D3704]" />
-                <span className="hidden sm:inline">Volver a la tienda</span>
+                <ArrowLeft className="w-5 h-5 text-[#5D3704] shrink-0" />
+                <span className="hidden md:inline">Volver a la tienda</span>
               </button>
             )}
 
@@ -764,12 +766,17 @@ const handleCheckout = (e: React.FormEvent) => {
                   ))}
                 </div>
 
-                <div className="pt-2 border-t border-[#E8DEC9] flex justify-between items-center text-xs font-['Cinzel'] font-bold text-[#5D3704]">
-                  <span>Total Acumulado:</span>
-                  <span className="text-sm text-[#8C6B1C]">
-                    S/. {totalSoles.toFixed(2)}
-                    {totalBeeCoinsRequired > 0 && ` (${totalBeeCoinsRequired.toLocaleString('es-PE')} BeeCoins)`}
-                  </span>
+                <div className="pt-2 border-t border-[#E8DEC9] flex justify-between items-start gap-3 text-xs font-['Cinzel'] font-bold text-[#5D3704]">
+                  <span className="pt-0.5">Total Acumulado:</span>
+                  <div className="text-right flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+                    <span className="text-sm text-[#8C6B1C] whitespace-nowrap">S/. {totalSoles.toFixed(2)}</span>
+                    {totalBeeCoinsRequired > 0 && (
+                      <span className="inline-flex items-center gap-1 text-[10px] text-[#A67C1E] bg-[#FAF4EB] px-2.5 py-0.5 rounded-full border border-[#D4AF37]/60 font-mono shadow-2xs whitespace-nowrap shrink-0">
+                        <BeeCoinIcon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="whitespace-nowrap">{totalBeeCoinsRequired.toLocaleString('es-PE')} BeeCoins</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -1347,12 +1354,17 @@ const handleCheckout = (e: React.FormEvent) => {
                   </div>
                 )}
 
-                <div className="pt-2 mt-2 border-t border-[#E8DEC9] flex justify-between items-center text-xs font-['Cinzel'] font-bold text-[#5D3704]">
-                  <span>Total:</span>
-                  <span className="text-sm text-[#8C6B1C]">
-                    S/. {totalSoles.toFixed(2)}
-                    {totalBeeCoinsRequired > 0 && ` (${totalBeeCoinsRequired.toLocaleString('es-PE')} BeeCoins)`}
-                  </span>
+                <div className="pt-2 mt-2 border-t border-[#E8DEC9] flex justify-between items-start gap-3 text-xs font-['Cinzel'] font-bold text-[#5D3704]">
+                  <span className="pt-0.5">Total:</span>
+                  <div className="text-right flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+                    <span className="text-sm text-[#8C6B1C] whitespace-nowrap">S/. {totalSoles.toFixed(2)}</span>
+                    {totalBeeCoinsRequired > 0 && (
+                      <span className="inline-flex items-center gap-1 text-[10px] text-[#A67C1E] bg-[#FAF4EB] px-2.5 py-0.5 rounded-full border border-[#D4AF37]/60 font-mono shadow-2xs whitespace-nowrap shrink-0">
+                        <BeeCoinIcon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="whitespace-nowrap">{totalBeeCoinsRequired.toLocaleString('es-PE')} BeeCoins</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
