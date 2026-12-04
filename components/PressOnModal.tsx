@@ -1405,10 +1405,10 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                         <button
                           type="button"
                           onClick={() => setShowSizeChart(true)}
-                          className="text-[11px] font-['Cinzel'] font-bold text-[#5D3704] hover:text-[#C89D3C] flex items-center gap-1 underline underline-offset-2 cursor-pointer transition-colors"
+                          className="text-[11px] font-['Cinzel'] font-bold text-[#5D3704] hover:text-[#C89D3C] inline-flex items-center gap-1.5 underline underline-offset-2 cursor-pointer transition-colors whitespace-nowrap"
                         >
-                          <Ruler className="w-3.5 h-3.5" />
-                          <span>Ver tabla de centímetros</span>
+                          <span>Ver tabla de tallas</span>
+                          <Ruler className="w-3.5 h-3.5 shrink-0" />
                         </button>
                       </div>
 
@@ -1450,9 +1450,6 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                         <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">
                           KIT DE APLICACIÓN INCLUIDO:
                         </label>
-                        <span className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704] bg-[#F5EBE1] px-2.5 py-0.5 rounded-full border border-[#D5C6B1]">
-                          ¡PROMO APLICADA!
-                        </span>
                       </div>
 
                       {/* Banner de Beneficio Personalizado según el kit asignado al set */}
