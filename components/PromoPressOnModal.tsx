@@ -134,7 +134,7 @@ export const PromoPressOnModal: React.FC = () => {
         label: 'Kit Elemental',
         duoLabel: '2 Kits Elementales',
         value: 10,
-        desc: 'Lima de preparación, plancheta de pegatinas adhesivas (24 pcs), pegamento líquido, repujador de madera, alcohol pad preparador, stickers decorativos y regalito sorpresa ♥',
+        desc: 'Lima, pegatinas, pegamento líquido, repujador, alcohol pad + stickers y regalito sorpresa. ♥',
       },
       standard: {
         label: 'Kit Standard',

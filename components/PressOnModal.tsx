@@ -1497,7 +1497,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                                   </span>
                                 </div>
                                 <p className="text-[11px] font-['Marcellus'] text-[#5D3704]/80 mt-1 leading-snug">
-                                  Lima de preparación, plancheta de pegatinas adhesivas (24 pcs), pegamento líquido, repujador de madera, alcohol pad preparador, stickers decorativos y regalo sorpresa ♥
+                                  Lima, pegatinas, pegamento líquido, repujador, alcohol pad + stickers y regalito sorpresa.
                                 </p>
                               </div>
                             </div>

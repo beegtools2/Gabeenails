@@ -331,7 +331,7 @@ const handleCheckout = (e: React.FormEvent) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col-reverse md:flex-row items-center gap-1.5 md:gap-2">
             {storeStep === 2 && (
               <button
                 type="button"
