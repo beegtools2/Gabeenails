@@ -2687,7 +2687,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
         {/* ============================================================== */}
         {!orderConfirmed && (
           <div
-            className="px-5 py-3 border-t border-[#E8DEC9] flex items-center justify-between bg-[#F8F3EC]"
+            className="px-3 sm:px-5 py-3 border-t border-[#E8DEC9] flex items-center justify-between bg-[#F8F3EC]"
             style={{
               backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
               backgroundSize: '220px auto',
@@ -2697,11 +2697,11 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
           >
             {/* Catalog Mode Bottom Buttons */}
             {activeTabMode === 'catalog' && step === 1 && (
-              <>
+              <div className="flex items-center justify-between gap-2 w-full">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="py-2.5 px-5 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer"
+                  className="py-2.5 px-4 sm:px-5 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Cancelar
                 </button>
@@ -2709,12 +2709,12 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="py-2.5 px-6 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="py-2.5 px-4 sm:px-6 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <span>Continuar</span>
-                  <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <ArrowRight className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
                 </button>
-              </>
+              </div>
             )}
 
             {activeTabMode === 'catalog' && step === 2 && (
@@ -2978,7 +2978,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
 
             {/* Step 3: Modalidad de Entrega y Datos */}
             {step === 3 && (
-              <>
+              <div className="flex items-center justify-between gap-2 w-full">
                 <button
                   type="button"
                   onClick={() => {
@@ -2989,9 +2989,9 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                       setCustomStep(2);
                     }
                   }}
-                  className="py-2.5 px-4 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1.5"
+                  className="py-2.5 px-3 sm:px-4 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                   <span>Atrás</span>
                 </button>
 
@@ -3008,35 +3008,35 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                     }
                     setStep(4);
                   }}
-                  className="py-2.5 px-6 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="py-2.5 px-4 sm:px-6 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs transition-all flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <span>Continuar</span>
-                  <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <ArrowRight className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
                 </button>
-              </>
+              </div>
             )}
 
             {/* Step 4 Confirmation */}
             {step === 4 && (
-              <>
+              <div className="flex items-center justify-between gap-2 w-full">
                 <button
                   type="button"
                   onClick={() => setStep(3)}
-                  className="py-2.5 px-4 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1.5"
+                  className="py-2.5 px-3 sm:px-4 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                   <span>Atrás</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleConfirmAndPay100}
-                  className="py-3 px-6 rounded-xl bg-[#FDFBF7] border border-[#C5A059] hover:bg-[#F2E5D5] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="py-2.5 sm:py-3 px-3 sm:px-6 rounded-xl bg-[#FDFBF7] border border-[#C5A059] hover:bg-[#F2E5D5] text-[#5D3704] text-[10px] sm:text-xs font-['Cinzel'] font-bold uppercase tracking-wide sm:tracking-wider shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer min-w-0 leading-tight text-center"
                 >
-                  <span>CONFIRMAR PEDIDO Y VALIDAR OPERACIÓN</span>
-                  <Send className="w-4 h-4" />
+                  <span className="whitespace-normal break-normal">CONFIRMAR PEDIDO Y VALIDAR OPERACIÓN</span>
+                  <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 </button>
-              </>
+              </div>
             )}
           </div>
         )}

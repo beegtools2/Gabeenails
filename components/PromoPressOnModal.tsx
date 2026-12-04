@@ -1207,8 +1207,10 @@ export const PromoPressOnModal: React.FC = () => {
                   </div>
                 </div>
               </div>
+                </>
+              )}
 
-              {/* SERVICIOS ADICIONALES: desplegable (Pack Duo e individual) */}
+              {/* SERVICIOS ADICIONALES: desplegable visible en Pack Duo e individual */}
               <div className="border border-[#DFD1BD] rounded-2xl overflow-hidden bg-white">
                 <button
                   type="button"
@@ -1294,8 +1296,6 @@ export const PromoPressOnModal: React.FC = () => {
                   </div>
                 )}
               </div>
-                </>
-              )}
             </div>
           ) : step === 2 ? (
             /* STEP 2: DATOS Y ENTREGA */
@@ -1737,7 +1737,7 @@ export const PromoPressOnModal: React.FC = () => {
         {/* ============================================================== */}
         {!orderConfirmed && (
           <div
-            className="relative z-10 px-4 sm:px-6 py-3.5 border-t border-[#E8DEC9] flex items-center justify-between gap-3 shrink-0"
+            className="relative z-10 px-3 sm:px-6 py-3 sm:py-3.5 border-t border-[#E8DEC9] shrink-0"
             style={{
               backgroundColor: '#FAF7F2',
               backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
@@ -1746,84 +1746,145 @@ export const PromoPressOnModal: React.FC = () => {
               backgroundRepeat: 'repeat',
             }}
           >
-            {/* Extremo Izquierdo: Botón CANCELAR (en paso 1) o ATRÁS (en pasos siguientes) */}
-            <button
-              type="button"
-              onClick={step === 1 ? handleCloseAndReset : handlePrevStep}
-              className="py-2.5 px-4 sm:px-5 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1.5 transition-colors shadow-2xs shrink-0"
-            >
-              {step === 1 ? (
-                <span>CANCELAR</span>
-              ) : (
-                <>
-                  <ArrowLeft className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>ATRÁS</span>
-                </>
-              )}
-            </button>
-
-            {/* Bloque Central / Derecho */}
-            <div className="flex items-center gap-2 sm:gap-3">
-              {/* Los 3 elementos flotantes (Ruleta, BeeCoins y Total Estimado) se muestran ÚNICAMENTE en el paso 1 (ps2.png) */}
+            {/* Móvil/tablet: TOTAL ESTIMADO en fila propia; botones debajo. Escritorio intacto. */}
+            <div className="flex flex-col gap-2.5 md:hidden">
               {step === 1 && (
-                <>
-                  {/* Icono dinámico de Premio (la Tortita / beneficio de Ruleta) */}
-                  {!isDuoPressOn && currentUser?.roulettePrize && (
-                    <BirthdayDiscountButton
-                      isApplied={applyBirthdayDiscount}
-                      onToggle={() => setApplyBirthdayDiscount(!applyBirthdayDiscount)}
-                      discountAmount={birthdayDiscount.discountAmount}
-                    />
-                  )}
-
-                  {/* Insignia de BeeCoins fijada en +0 para tarifas promocionales */}
-                  <BeeCoinsFooterBadge totalEstimated={finalTotal} isPromo={true} />
-
-                  {/* Cuadro de TOTAL ESTIMADO actualizado en tiempo real */}
-                  <div className="px-3.5 py-1.5 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 shadow-2xs text-right">
-                    <span className="text-[9px] uppercase font-['Cinzel'] font-bold text-[#5D3704]/80 block">
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 px-3 py-2 shadow-2xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {!isDuoPressOn && currentUser?.roulettePrize && (
+                      <BirthdayDiscountButton
+                        isApplied={applyBirthdayDiscount}
+                        onToggle={() => setApplyBirthdayDiscount(!applyBirthdayDiscount)}
+                        discountAmount={birthdayDiscount.discountAmount}
+                      />
+                    )}
+                    <span className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704]/80 uppercase tracking-wider whitespace-nowrap">
                       TOTAL ESTIMADO:
                     </span>
-                    <div className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704]">
-                      {(applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) || clientDiscountAmount > 0 ? (
-                        <div className="flex items-center justify-end gap-1">
-                          {clientDiscountAmount > 0 && (
-                            <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C]">
-                              {clientDiscountPercent}% descuento:
-                            </span>
-                          )}
-                          <span className="text-[10px] text-[#A3485E] line-through font-sans">
-                            S/. {calculatedTotal.toFixed(2)}
-                          </span>
-                        </div>
-                      ) : null}
-                      S/. {finalTotal.toFixed(2)}
-                    </div>
                   </div>
-                </>
+                  <div className="text-right shrink-0">
+                    {(applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) || clientDiscountAmount > 0 ? (
+                      <span className="text-[10px] text-[#A3485E] line-through font-sans block whitespace-nowrap">S/. {calculatedTotal.toFixed(2)}</span>
+                    ) : null}
+                    <span className="text-sm font-['Cinzel'] font-bold text-[#5D3704] whitespace-nowrap">S/. {finalTotal.toFixed(2)}</span>
+                  </div>
+                </div>
               )}
 
-              {/* Extremo Derecho: Botón CONTINUAR o CONFIRMAR PEDIDO */}
-              {step < 3 ? (
+              <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
-                  onClick={handleNextStep}
-                  className="py-2.5 px-4 sm:px-5 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+                  onClick={step === 1 ? handleCloseAndReset : handlePrevStep}
+                  className="py-2.5 px-3 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1.5 transition-colors shadow-2xs shrink-0 whitespace-nowrap"
                 >
-                  <span>CONTINUAR</span>
-                  <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                  {step === 1 ? (
+                    <span>CANCELAR</span>
+                  ) : (
+                    <>
+                      <ArrowLeft className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
+                      <span>ATRÁS</span>
+                    </>
+                  )}
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={handleConfirmAndWhatsApp}
-                  className="py-3 px-5 sm:px-6 rounded-xl bg-[#FDFBF7] border border-[#C5A059] hover:bg-[#F2E5D5] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
-                >
-                  <span>{isSubmitting ? 'PROCESANDO...' : 'CONFIRMAR PEDIDO Y VALIDAR OPERACIÓN'}</span>
-                  <Send className="w-4 h-4" />
-                </button>
-              )}
+
+                <div className="flex items-center gap-2 min-w-0">
+                  {step === 1 && <BeeCoinsFooterBadge totalEstimated={finalTotal} isPromo={true} />}
+                  {step < 3 ? (
+                    <button
+                      type="button"
+                      onClick={handleNextStep}
+                      className="py-2.5 px-4 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs transition-all flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+                    >
+                      <span>CONTINUAR</span>
+                      <ArrowRight className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={handleConfirmAndWhatsApp}
+                      className="py-2.5 px-3 rounded-xl bg-[#FDFBF7] border border-[#C5A059] hover:bg-[#F2E5D5] text-[#5D3704] text-[10px] sm:text-xs font-['Cinzel'] font-bold uppercase tracking-wide shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 min-w-0 leading-tight text-center"
+                    >
+                      <span className="whitespace-normal break-normal">{isSubmitting ? 'PROCESANDO...' : 'CONFIRMAR PEDIDO Y VALIDAR OPERACIÓN'}</span>
+                      <Send className="w-3.5 h-3.5 shrink-0" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Escritorio: diseño original intacto */}
+            <div className="hidden md:flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={step === 1 ? handleCloseAndReset : handlePrevStep}
+                className="py-2.5 px-4 sm:px-5 rounded-xl border border-[#5D3704]/40 bg-[#F5EBE1] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1.5 transition-colors shadow-2xs shrink-0 whitespace-nowrap"
+              >
+                {step === 1 ? (
+                  <span>CANCELAR</span>
+                ) : (
+                  <>
+                    <ArrowLeft className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>ATRÁS</span>
+                  </>
+                )}
+              </button>
+
+              <div className="flex items-center gap-2 sm:gap-3">
+                {step === 1 && (
+                  <>
+                    {!isDuoPressOn && currentUser?.roulettePrize && (
+                      <BirthdayDiscountButton
+                        isApplied={applyBirthdayDiscount}
+                        onToggle={() => setApplyBirthdayDiscount(!applyBirthdayDiscount)}
+                        discountAmount={birthdayDiscount.discountAmount}
+                      />
+                    )}
+                    <BeeCoinsFooterBadge totalEstimated={finalTotal} isPromo={true} />
+                    <div className="px-3.5 py-1.5 rounded-xl bg-[#F5EBE1]/90 border border-[#D4AF37]/60 shadow-2xs text-right">
+                      <span className="text-[9px] uppercase font-['Cinzel'] font-bold text-[#5D3704]/80 block whitespace-nowrap">
+                        TOTAL ESTIMADO:
+                      </span>
+                      <div className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704] whitespace-nowrap">
+                        {(applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) || clientDiscountAmount > 0 ? (
+                          <div className="flex items-center justify-end gap-1">
+                            {clientDiscountAmount > 0 && (
+                              <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C] whitespace-nowrap">
+                                {clientDiscountPercent}% descuento:
+                              </span>
+                            )}
+                            <span className="text-[10px] text-[#A3485E] line-through font-sans whitespace-nowrap">
+                              S/. {calculatedTotal.toFixed(2)}
+                            </span>
+                          </div>
+                        ) : null}
+                        <span className="whitespace-nowrap">S/. {finalTotal.toFixed(2)}</span>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {step < 3 ? (
+                  <button
+                    type="button"
+                    onClick={handleNextStep}
+                    className="py-2.5 px-4 sm:px-5 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-xs transition-all flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    <span>CONTINUAR</span>
+                    <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={handleConfirmAndWhatsApp}
+                    className="py-3 px-5 sm:px-6 rounded-xl bg-[#FDFBF7] border border-[#C5A059] hover:bg-[#F2E5D5] text-[#5D3704] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
+                  >
+                    <span>{isSubmitting ? 'PROCESANDO...' : 'CONFIRMAR PEDIDO Y VALIDAR OPERACIÓN'}</span>
+                    <Send className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         )}
