@@ -95,7 +95,7 @@ const ALL_SIZE_CHARTS: {
       { finger: 'Índice', xs: '1.1 cm (7)', s: '1.2 cm (6)', m: '1.3 cm (5)', l: '1.4 cm (4)' },
       { finger: 'Medio', xs: '1.2 cm (6)', s: '1.3 cm (5)', m: '1.4 cm (4)', l: '1.5 cm (3)' },
       { finger: 'Anular', xs: '1.1 cm (7)', s: '1.2 cm (6)', m: '1.3 cm (5)', l: '1.4 cm (4)' },
-      { finger: 'Meñique', xs: '0.8 cm (11)', s: '0.9 cm (10)', m: '1.0 cm (9)', l: '1.1 cm (8)' },
+      { finger: 'Meñique', xs: '0.8 cm (11)', s: '0.9 cm (10)', m: '1.0 cm (10)', l: '1.1 cm (9)' },
     ],
   },
   {
