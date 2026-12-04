@@ -813,13 +813,13 @@ export const BookingModal: React.FC = () => {
             backgroundRepeat: 'repeat',
           }}
         >
-          <div className="flex items-center gap-3 bg-[#FAF7F2]/90 backdrop-blur-xs px-3.5 py-1.5 rounded-2xl border border-[#5D3704]/20">
+          <div className="flex items-center gap-2.5 sm:gap-3 bg-[#FAF7F2]/90 backdrop-blur-xs px-3 sm:px-3.5 py-1.5 rounded-2xl border border-[#5D3704]/20 min-w-0">
             <GabeeBeeMark size="sm" />
-            <div>
-              <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-widest text-[#5D3704]/90 block">
+            <div className="min-w-0">
+              <span className="text-[9px] min-[390px]:text-[10px] md:text-[10px] font-['Cinzel'] font-bold uppercase tracking-[0.12em] sm:tracking-widest text-[#5D3704]/90 block whitespace-nowrap">
                 Agendamiento · Gabee Studio
               </span>
-              <h2 className="text-xl sm:text-2xl font-['Cinzel'] font-bold text-[#5D3704] tracking-tight">
+              <h2 className={`text-[1.02rem] min-[390px]:text-[1.15rem] sm:text-xl md:text-2xl font-['Cinzel'] font-bold text-[#5D3704] tracking-tight ${step === 3 ? 'whitespace-normal md:whitespace-normal' : 'whitespace-nowrap'}`}>
                 {step === 4
                   ? '¡Confirmación de Reserva!'
                   : step === 3
@@ -1114,7 +1114,7 @@ export const BookingModal: React.FC = () => {
                     <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">
                       SELECCIONA EL SISTEMA DE TU PROMOCIÓN:
                     </label>
-                    <span className="text-xs font-mono font-bold text-[#5D3704] bg-[#F5EBE1] px-3 py-1 rounded-full border border-[#D5C6B1] shadow-2xs">
+                    <span className="text-[11px] sm:text-xs font-mono font-bold text-[#5D3704] bg-[#F5EBE1] px-2.5 sm:px-3 py-1 rounded-full border border-[#D5C6B1] shadow-2xs whitespace-nowrap shrink-0">
                       S/. {activePromo ? activePromo.price : 60}.00
                     </span>
                   </div>
