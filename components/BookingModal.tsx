@@ -804,7 +804,7 @@ export const BookingModal: React.FC = () => {
 
         {/* Modal Header (Franja superior con patrón de abejas) */}
         <div
-          className="relative z-10 p-5 sm:p-6 flex items-center justify-between gap-4"
+          className="relative z-10 p-4 md:p-6 flex items-center justify-between gap-3 md:gap-4"
           style={{
             backgroundColor: '#FAF7F2',
             backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
@@ -813,13 +813,13 @@ export const BookingModal: React.FC = () => {
             backgroundRepeat: 'repeat',
           }}
         >
-          <div className="flex items-center gap-2.5 sm:gap-3 bg-[#FAF7F2]/90 backdrop-blur-xs px-3 sm:px-3.5 py-1.5 rounded-2xl border border-[#5D3704]/20 min-w-0">
+          <div className="flex items-center gap-2 md:gap-3 bg-[#FAF7F2]/90 backdrop-blur-xs px-2.5 md:px-3.5 py-1.5 rounded-2xl border border-[#5D3704]/20 min-w-0">
             <GabeeBeeMark size="sm" />
             <div className="min-w-0">
-              <span className="text-[9px] min-[390px]:text-[10px] md:text-[10px] font-['Cinzel'] font-bold uppercase tracking-[0.12em] sm:tracking-widest text-[#5D3704]/90 block whitespace-nowrap">
+              <span className="text-[8.5px] min-[390px]:text-[9.5px] md:text-[10px] font-['Cinzel'] font-bold uppercase tracking-[0.1em] md:tracking-widest text-[#5D3704]/90 block whitespace-nowrap leading-tight">
                 Agendamiento · Gabee Studio
               </span>
-              <h2 className={`text-[1.02rem] min-[390px]:text-[1.15rem] sm:text-xl md:text-2xl font-['Cinzel'] font-bold text-[#5D3704] tracking-tight ${step === 3 ? 'whitespace-normal md:whitespace-normal' : 'whitespace-nowrap'}`}>
+              <h2 className={`text-[0.95rem] min-[390px]:text-[1.08rem] sm:text-xl md:text-2xl font-['Cinzel'] font-bold text-[#5D3704] tracking-tight leading-tight ${step === 3 ? 'whitespace-normal md:whitespace-normal' : 'whitespace-nowrap'}`}>
                 {step === 4
                   ? '¡Confirmación de Reserva!'
                   : step === 3
@@ -836,7 +836,7 @@ export const BookingModal: React.FC = () => {
           <button
             type="button"
             onClick={handleResetAndClose}
-            className="p-2 text-[#5D3704] bg-[#F5EBE1] hover:bg-[#ebdccf] rounded-full shadow-2xs transition-colors cursor-pointer"
+            className="p-2 text-[#5D3704] bg-[#F5EBE1] hover:bg-[#ebdccf] rounded-full shadow-2xs transition-colors cursor-pointer shrink-0"
             aria-label="Cerrar modal"
           >
             <X className="w-5 h-5 text-[#5D3704]" />
