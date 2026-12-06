@@ -844,7 +844,7 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
       firstName: editFirstName.trim(),
       lastName: editLastName.trim(),
       phone: editPhone.trim(),
-      email: editEmail.trim().toLowerCase(),
+      email: newEmailLower,
       instagram: editInstagram.trim(),
       departmentProvince: editDepartmentProvince.trim(),
       department: editDepartmentProvince.trim(),
@@ -855,32 +855,14 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
       password: editPassword.trim() || currentUser.password,
     };
 
-    // 1. Direct write to localStorage for active user
-    safeSetLocalStorage('gabee_nail_studio_current_user_v1', JSON.stringify(updatedUser));
-
-    // 2. Direct write to localStorage for all users array
-    const savedAllUsersStr = localStorage.getItem('gabee_nail_studio_all_users_v1');
-    if (savedAllUsersStr) {
-      try {
-        const all = JSON.parse(savedAllUsersStr);
-        if (Array.isArray(all)) {
-          const idx = all.findIndex((u: any) => u.id === updatedUser.id);
-          if (idx !== -1) {
-            all[idx] = updatedUser;
-          } else {
-            all.push(updatedUser);
-          }
-          safeSetLocalStorage('gabee_nail_studio_all_users_v1', JSON.stringify(all));
-        }
-      } catch {
-        // ignore
-      }
+    // Actualizar por ID (fuente de verdad). No se crean cuentas nuevas al guardar cambios.
+    const result = updateUserProfile(updatedUser);
+    if (!result.ok) {
+      setProfileErrorMessage(result.error || 'No se pudo guardar el perfil.');
+      return;
     }
 
-    // 3. Update React context state & Firestore
-    updateUserProfile(updatedUser);
-
-    // 4. Trigger prominent visual confirmation toast
+    // Trigger prominent visual confirmation toast
     setProfileSaveSuccess(true);
     setTimeout(() => setProfileSaveSuccess(false), 2000);
   };
