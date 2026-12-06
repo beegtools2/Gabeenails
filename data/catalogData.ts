@@ -761,6 +761,73 @@ export const INITIAL_PRESS_ON_ITEMS: PressOnItem[] = [
   },
 ];
 
+// ============================================================
+// SERVICIOS DE RETIRO, SPA & VELATERAPIA (Modal de Reserva)
+// ============================================================
+export type { RemovalServiceOption };
+
+export const REMOVAL_SERVICE_OPTIONS: RemovalServiceOption[] = [
+  // Retiros independientes
+  {
+    id: 'gel',
+    title: 'Retiro de Gel',
+    price: 20,
+    desc: 'Para esmaltado semipermanente o gel suave. Pulido y retiro delicado que cuida el lecho ungueal.',
+    group: 'retiros',
+  },
+  {
+    id: 'sistemas',
+    title: 'Retiro de Sistemas (Polygel/Builder)',
+    price: 30,
+    desc: 'Para sistemas de Polygel o Builder Gel. Retiro controlado y cuidadoso que preserva tu uña natural.',
+    group: 'retiros',
+  },
+  {
+    id: 'acrilico',
+    title: 'Retiro de Acrílico',
+    price: 40,
+    desc: 'Para acrílico tradicional, polygel grueso o extensiones esculpidas con material denso.',
+    group: 'retiros',
+  },
+  // Spa & Velaterapia individuales
+  {
+    id: 'spa_express',
+    title: 'Spa Express Revitalizante',
+    price: 40,
+    desc: 'Ideal para una hidratación profunda y revitalizadora.',
+    group: 'spa',
+  },
+  {
+    id: 'spa_velaterapia',
+    title: 'Spa & Velaterapia',
+    price: 50,
+    desc: 'Ideal para vivir una experiencia sensorial, nutrición profunda y regeneración total de la piel.',
+    group: 'spa',
+  },
+  // Combos Retiro + Spa (precio especial de descuento)
+  {
+    id: 'gel_spa',
+    title: 'Retiro de Gel + Spa Express',
+    price: 50,
+    desc: '',
+    group: 'combos',
+  },
+  {
+    id: 'sistemas_spa',
+    title: 'Retiro de Sistemas + Spa & Velaterapia',
+    price: 70,
+    desc: '',
+    group: 'combos',
+  },
+  {
+    id: 'acrilico_spa',
+    title: 'Retiro de Acrílico + Spa & Velaterapia',
+    price: 80,
+    desc: '',
+    group: 'combos',
+  },
+];
+
 export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
   {
     id: 'softgel',
@@ -881,6 +948,7 @@ export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
     levelComplexTitle: 'Retiro + Manicura Spa',
     levelComplexPrice: 70,
     levelComplexDesc: 'Retiro completo + exfoliación y velaterapia hidratante.',
+    removalOptions: REMOVAL_SERVICE_OPTIONS,
   },
 ];
 
@@ -1117,69 +1185,4 @@ Puedes ingresar a tu **perfil personal** y hacer clic en el botón central **'MI
 
 
 
-// ============================================================
-// SERVICIOS DE RETIRO, SPA & VELATERAPIA (Modal de Reserva)
-// ============================================================
-export type { RemovalServiceOption };
 
-export const REMOVAL_SERVICE_OPTIONS: RemovalServiceOption[] = [
-  // Retiros independientes
-  {
-    id: 'gel',
-    title: 'Retiro de Gel',
-    price: 20,
-    desc: 'Para esmaltado semipermanente o gel suave. Pulido y retiro delicado que cuida el lecho ungueal.',
-    group: 'retiros',
-  },
-  {
-    id: 'sistemas',
-    title: 'Retiro de Sistemas (Polygel/Builder)',
-    price: 30,
-    desc: 'Para sistemas de Polygel o Builder Gel. Retiro controlado y cuidadoso que preserva tu uña natural.',
-    group: 'retiros',
-  },
-  {
-    id: 'acrilico',
-    title: 'Retiro de Acrílico',
-    price: 40,
-    desc: 'Para acrílico tradicional, polygel grueso o extensiones esculpidas con material denso.',
-    group: 'retiros',
-  },
-  // Spa & Velaterapia individuales
-  {
-    id: 'spa_express',
-    title: 'Spa Express Revitalizante',
-    price: 40,
-    desc: 'Ideal para una hidratación profunda y revitalizadora.',
-    group: 'spa',
-  },
-  {
-    id: 'spa_velaterapia',
-    title: 'Spa & Velaterapia',
-    price: 50,
-    desc: 'Ideal para vivir una experiencia sensorial, nutrición profunda y regeneración total de la piel.',
-    group: 'spa',
-  },
-  // Combos Retiro + Spa (precio especial de descuento)
-  {
-    id: 'gel_spa',
-    title: 'Retiro de Gel + Spa Express',
-    price: 50,
-    desc: '',
-    group: 'combos',
-  },
-  {
-    id: 'sistemas_spa',
-    title: 'Retiro de Sistemas + Spa & Velaterapia',
-    price: 70,
-    desc: '',
-    group: 'combos',
-  },
-  {
-    id: 'acrilico_spa',
-    title: 'Retiro de Acrílico + Spa & Velaterapia',
-    price: 80,
-    desc: '',
-    group: 'combos',
-  },
-];
