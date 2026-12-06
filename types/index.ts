@@ -274,6 +274,8 @@ export interface StudioSettings {
   waTemplatePromoSistemas2x1?: string;
   waTemplatePromoPressOn?: string;
   waTemplatePromoPressOn2x1?: string;
+  /** Marca de tiempo de la última edición guardada; evita que hidrataciones antiguas sobrescriban plantillas. */
+  settingsUpdatedAt?: number;
 }
 
 export type TipType = 'almendra' | 'stiletto' | 'coffin' | 'square';
@@ -300,6 +302,7 @@ export interface ServiceItem {
   levelComplexPrice?: number;
   levelComplexDesc?: string;
   removalOptions?: RemovalServiceOption[];
+  updatedAt?: string;
 }
 
 export interface RemovalServiceOption {
