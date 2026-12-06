@@ -458,10 +458,18 @@ const sanitizePromoDesign = (p: PromoDesign): PromoDesign => ({
   gallery: sanitizeImageList(p.gallery) || p.gallery,
 });
 
-const sanitizeServiceItem = (s: ServiceItem): ServiceItem => ({
-  ...s,
-  image: sanitizeImageUrl(s.image) || s.image,
-});
+const sanitizeServiceItem = (s: ServiceItem): ServiceItem => {
+  const base: ServiceItem = {
+    ...s,
+    image: sanitizeImageUrl(s.image) || s.image,
+  };
+  // Fuente única: el servicio de retiro debe llevar siempre removalOptions editables (snapshot/Supabase).
+  const isRemovalService = base.id === 'retiro_sistema' || (base.title || '').toLowerCase().includes('retiro');
+  if (isRemovalService && (!Array.isArray(base.removalOptions) || base.removalOptions.length === 0)) {
+    return { ...base, removalOptions: REMOVAL_SERVICE_OPTIONS.map((o) => ({ ...o })) };
+  }
+  return base;
+};
 
 const mergeServicesCatalogById = (
   local: ServiceItem[] | undefined,
@@ -3732,8 +3740,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // CASO A: RETIRO DE SISTEMA
     if (appointment.serviceType === 'removal' || appointment.removalDetails) {
-      const removalServiceOverride = servicesCatalog.find((s) => s.removalOptions && s.removalOptions.length > 0);
-      const removalCatalog = removalServiceOverride?.removalOptions?.length ? removalServiceOverride.removalOptions : REMOVAL_SERVICE_OPTIONS;
+      const removalServiceOverride = servicesCatalog.find((s) => s.id === 'retiro_sistema' && Array.isArray(s.removalOptions) && s.removalOptions.length > 0) || servicesCatalog.find((s) => Array.isArray(s.removalOptions) && s.removalOptions.length > 0);
+      const removalCatalog = (removalServiceOverride?.removalOptions && removalServiceOverride.removalOptions.length > 0) ? removalServiceOverride.removalOptions : REMOVAL_SERVICE_OPTIONS;
       const removalOption = removalCatalog.find(
         (opt) => opt.id === appointment.removalDetails?.type
       );
@@ -3863,8 +3871,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       rubber: 'Rubber',
     };
 
-    const removalServiceOverride = servicesCatalog.find((s) => s.removalOptions && s.removalOptions.length > 0);
-    const removalCatalog = removalServiceOverride?.removalOptions?.length ? removalServiceOverride.removalOptions : REMOVAL_SERVICE_OPTIONS;
+    const removalServiceOverride = servicesCatalog.find((s) => s.id === 'retiro_sistema' && Array.isArray(s.removalOptions) && s.removalOptions.length > 0) || servicesCatalog.find((s) => Array.isArray(s.removalOptions) && s.removalOptions.length > 0);
+    const removalCatalog = (removalServiceOverride?.removalOptions && removalServiceOverride.removalOptions.length > 0) ? removalServiceOverride.removalOptions : REMOVAL_SERVICE_OPTIONS;
     const removalOptionTitle = removalCatalog.find((opt) => opt.id === appointment.removalDetails?.type)?.title;
 
     let servicioLabel = appointment.serviceType === 'promotion'
