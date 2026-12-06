@@ -2186,6 +2186,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         levelComplexPrice: Number(serviceForm.levelComplexPrice) || 0,
         levelComplexDesc: serviceForm.levelComplexDesc.trim(),
         removalOptions: serviceForm.removalOptions,
+        updatedAt: new Date().toISOString(),
       });
       triggerToast('✓ Servicio y tarifas por nivel modificados correctamente.');
     } else {
@@ -2207,6 +2208,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         levelComplexPrice: Number(serviceForm.levelComplexPrice) || 100,
         levelComplexDesc: serviceForm.levelComplexDesc.trim(),
         removalOptions: serviceForm.removalOptions,
+        updatedAt: new Date().toISOString(),
       });
       triggerToast('✓ Nuevo servicio grabado con sus tarifas por nivel.');
     }
