@@ -1,4 +1,12 @@
-import { BeeCoinRechargeRequest, UserProfile } from '../types';
+﻿import { BeeCoinRechargeRequest, UserProfile } from '../types';
+
+export function normalizeEmail(email?: string | null): string {
+  return (email || '').trim().toLowerCase();
+}
+
+export function normalizePhone(phone?: string | null): string {
+  return (phone || '').trim();
+}
 
 /** Marca un perfil como recién modificado para poder resolver conflictos entre dispositivos. */
 export function touchUser<T extends UserProfile>(user: T): T {
@@ -9,6 +17,49 @@ function editedAt(user: UserProfile): number {
   const value = user.updatedAt || user.createdAt;
   const parsed = value ? Date.parse(value) : 0;
   return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function hasValue(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value === 'string') return value.trim().length > 0;
+  return true;
+}
+
+/**
+ * Elige el registro canónico entre dos cuentas duplicadas (mismo correo normalizado).
+ * No suma ni transfiere BeeCoins: conserva el saldo del registro canónico.
+ */
+function pickCanonicalUser(current: UserProfile, incoming: UserProfile, activeUserId?: string): UserProfile {
+  const currentIsActive = !!activeUserId && current.id === activeUserId;
+  const incomingIsActive = !!activeUserId && incoming.id === activeUserId;
+  if (currentIsActive !== incomingIsActive) return currentIsActive ? current : incoming;
+
+  const currentVerified = !!current.isEmailVerified;
+  const incomingVerified = !!incoming.isEmailVerified;
+  if (currentVerified !== incomingVerified) return currentVerified ? current : incoming;
+
+  const timeDiff = editedAt(incoming) - editedAt(current);
+  if (timeDiff !== 0) return timeDiff > 0 ? incoming : current;
+
+  // Estabilidad: conserva el existente.
+  return current;
+}
+
+function mergeMissingFields(canonical: UserProfile, other: UserProfile): UserProfile {
+  const merged: Record<string, unknown> = { ...(canonical as unknown as Record<string, unknown>) };
+  const otherRecord = other as unknown as Record<string, unknown>;
+  for (const key of Object.keys(otherRecord)) {
+    if (!hasValue(merged[key]) && hasValue(otherRecord[key])) {
+      merged[key] = otherRecord[key];
+    }
+  }
+  // Nunca mezclar saldos/sesión sensible desde un duplicado.
+  merged.id = canonical.id;
+  merged.beeCoins = canonical.beeCoins;
+  merged.isEmailVerified = canonical.isEmailVerified;
+  merged.verificationToken = canonical.verificationToken;
+  merged.verificationTokenExpiresAt = canonical.verificationTokenExpiresAt;
+  return merged as unknown as UserProfile;
 }
 
 /**
@@ -30,6 +81,7 @@ export function mergeUserLists(
       byId.set(user.id, user);
       continue;
     }
+    // Misma cuenta (mismo id): gana la más reciente.
     byId.set(
       user.id,
       editedAt(user) >= editedAt(current) ? { ...current, ...user } : { ...user, ...current }
@@ -55,7 +107,26 @@ export function mergeUserLists(
     }
   }
 
-  return Array.from(byId.values());
+  // Blindaje anti-duplicados: colapsar cuentas con distinto id pero mismo correo normalizado.
+  const byEmail = new Map<string, UserProfile>();
+  const noEmail: UserProfile[] = [];
+  for (const user of byId.values()) {
+    const email = normalizeEmail(user.email);
+    if (!email) {
+      noEmail.push(user);
+      continue;
+    }
+    const existing = byEmail.get(email);
+    if (!existing) {
+      byEmail.set(email, user);
+      continue;
+    }
+    const canonical = pickCanonicalUser(existing, user, activeUserId);
+    const other = canonical.id === existing.id ? user : existing;
+    byEmail.set(email, mergeMissingFields(canonical, other));
+  }
+
+  return [...noEmail, ...Array.from(byEmail.values())];
 }
 
 /** Une recargas por id; la versión remota/entrante actualiza a la local. */
