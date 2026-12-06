@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { GabeeBeeMark } from './GabeeBeeMark';
 import { NailViewer3D } from './NailViewer3D';
-import { NAIL_SHAPES, NAIL_LENGTHS, getSystemPrices, getServicePrices, REMOVAL_SERVICE_OPTIONS } from '../data/catalogData';
+import { NAIL_SHAPES, NAIL_LENGTHS, getSystemPrices, getServicePrices } from '../data/catalogData';
 import { DesignLevel, Appointment, RemovalType, PromoSystemFlags, PromoLevelFlags, normalizePromoType } from '../types';
 import confetti from 'canvas-confetti';
 import QRCode from 'qrcode';
@@ -195,12 +195,12 @@ export const BookingModal: React.FC = () => {
     return getServicePrices(selectedService, customConfig.system);
   }, [selectedService, customConfig.system]);
 
-  // Removal options: overrides configured by the admin in the service catalog (retiro_sistema) with defaults fallback
+  // Opciones de retiro/spa: fuente real = servicio editable en Admin (snapshot/Supabase), sin textos estáticos.
   const removalOptions = useMemo(() => {
-    const removalService = servicesCatalog.find((s) => s.removalOptions && s.removalOptions.length > 0);
-    return removalService?.removalOptions && removalService.removalOptions.length > 0
-      ? removalService.removalOptions
-      : REMOVAL_SERVICE_OPTIONS;
+    const removalService =
+      servicesCatalog.find((s) => s.id === 'retiro_sistema' && Array.isArray(s.removalOptions) && s.removalOptions.length > 0) ||
+      servicesCatalog.find((s) => Array.isArray(s.removalOptions) && s.removalOptions.length > 0);
+    return removalService?.removalOptions ?? [];
   }, [servicesCatalog]);
 
   // Target Promo Design
