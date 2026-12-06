@@ -428,6 +428,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
   const [draftUserVisits, setDraftUserVisits] = useState<number>(0);
   const [draftUserBirthDate, setDraftUserBirthDate] = useState<string>('');
   const [draftUserDiscountPercent, setDraftUserDiscountPercent] = useState<string>('0');
+  const [draftUserFirstName, setDraftUserFirstName] = useState<string>('');
+  const [draftUserLastName, setDraftUserLastName] = useState<string>('');
+  const [draftUserEmail, setDraftUserEmail] = useState<string>('');
+  const [draftUserPhone, setDraftUserPhone] = useState<string>('');
+  const [draftUserInstagram, setDraftUserInstagram] = useState<string>('');
+  const [draftUserAddress, setDraftUserAddress] = useState<string>('');
 
   // Manual User Coins & Visits edit modal state
   const [editingUser, setEditingUser] = useState<{
@@ -5347,6 +5353,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                           setDraftUserVisits(usr.visitsCount || 0);
                           setDraftUserBirthDate(usr.birthDate || '');
                           setDraftUserDiscountPercent(String(usr.discountPercent ?? 0));
+                          setDraftUserFirstName(usr.firstName || '');
+                          setDraftUserLastName(usr.lastName || '');
+                          setDraftUserEmail(usr.email || '');
+                          setDraftUserPhone(usr.phone || '');
+                          setDraftUserInstagram(usr.instagram || '');
+                          setDraftUserAddress(usr.address || '');
                         }
                       };
 
@@ -5466,6 +5478,36 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                                         </h5>
                                       </div>
 
+                                      {/* Datos de identidad (edición por ID, sin duplicar cuenta) */}
+                                      <div className="grid grid-cols-2 gap-2">
+                                        <div>
+                                          <label className="text-[11px] font-['Cinzel'] font-bold text-[#5D3704] block mb-1">Nombre</label>
+                                          <input type="text" value={draftUserFirstName} onChange={(e) => setDraftUserFirstName(e.target.value)} className="w-full px-2.5 py-2 bg-white border border-[#C5A059] rounded-xl text-xs text-[#5D3704] focus:outline-none focus:ring-1 focus:ring-[#5D3704]" />
+                                        </div>
+                                        <div>
+                                          <label className="text-[11px] font-['Cinzel'] font-bold text-[#5D3704] block mb-1">Apellido</label>
+                                          <input type="text" value={draftUserLastName} onChange={(e) => setDraftUserLastName(e.target.value)} className="w-full px-2.5 py-2 bg-white border border-[#C5A059] rounded-xl text-xs text-[#5D3704] focus:outline-none focus:ring-1 focus:ring-[#5D3704]" />
+                                        </div>
+                                      </div>
+                                      <div>
+                                        <label className="text-[11px] font-['Cinzel'] font-bold text-[#5D3704] block mb-1">Correo (único)</label>
+                                        <input type="email" value={draftUserEmail} onChange={(e) => setDraftUserEmail(e.target.value)} className="w-full px-2.5 py-2 bg-white border border-[#C5A059] rounded-xl text-xs text-[#5D3704] focus:outline-none focus:ring-1 focus:ring-[#5D3704]" />
+                                      </div>
+                                      <div className="grid grid-cols-2 gap-2">
+                                        <div>
+                                          <label className="text-[11px] font-['Cinzel'] font-bold text-[#5D3704] block mb-1">WhatsApp</label>
+                                          <input type="text" value={draftUserPhone} onChange={(e) => setDraftUserPhone(e.target.value)} className="w-full px-2.5 py-2 bg-white border border-[#C5A059] rounded-xl text-xs text-[#5D3704] focus:outline-none focus:ring-1 focus:ring-[#5D3704]" />
+                                        </div>
+                                        <div>
+                                          <label className="text-[11px] font-['Cinzel'] font-bold text-[#5D3704] block mb-1">Instagram</label>
+                                          <input type="text" value={draftUserInstagram} onChange={(e) => setDraftUserInstagram(e.target.value)} className="w-full px-2.5 py-2 bg-white border border-[#C5A059] rounded-xl text-xs text-[#5D3704] focus:outline-none focus:ring-1 focus:ring-[#5D3704]" />
+                                        </div>
+                                      </div>
+                                      <div>
+                                        <label className="text-[11px] font-['Cinzel'] font-bold text-[#5D3704] block mb-1">Dirección</label>
+                                        <input type="text" value={draftUserAddress} onChange={(e) => setDraftUserAddress(e.target.value)} className="w-full px-2.5 py-2 bg-white border border-[#C5A059] rounded-xl text-xs text-[#5D3704] focus:outline-none focus:ring-1 focus:ring-[#5D3704]" />
+                                      </div>
+
                                       {/* Campo BeeCoins */}
                                       <div>
                                         <label className="text-[11px] font-['Cinzel'] font-bold text-[#5D3704] block mb-1">
@@ -5570,7 +5612,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                                         </p>
                                       </div>
 
-                                      {/* Botón Guardar con degradación/ascenso VIP automático */}
+                                      {/* Botón Guardar: actualiza SOLO este registro por ID (sin duplicar) */}
                                       <button
                                         type="button"
                                         onClick={() => {
@@ -5580,8 +5622,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                                           const discountPercent = Number.isFinite(parsedDiscount)
                                             ? Math.min(100, Math.max(0, parsedDiscount))
                                             : 0;
+                                          const normalizedEmail = (draftUserEmail || '').trim().toLowerCase();
+                                          if (!draftUserFirstName.trim() || !draftUserLastName.trim() || !normalizedEmail) {
+                                            triggerToast('Nombre, apellido y correo son obligatorios.');
+                                            return;
+                                          }
+                                          const emailTaken = allUsers.some(
+                                            (u) => u.id !== usr.id && (u.email || '').trim().toLowerCase() === normalizedEmail
+                                          );
+                                          if (emailTaken) {
+                                            triggerToast('Ese correo ya pertenece a otra cuenta. No se guardó para evitar duplicados.');
+                                            return;
+                                          }
                                           const updatedUser: UserProfile = {
                                             ...usr,
+                                            id: usr.id, // ID inmutable
+                                            firstName: draftUserFirstName.trim(),
+                                            lastName: draftUserLastName.trim(),
+                                            email: normalizedEmail,
+                                            phone: draftUserPhone.trim(),
+                                            instagram: draftUserInstagram.trim(),
+                                            address: draftUserAddress.trim(),
                                             beeCoins: draftUserCoins,
                                             visitsCount: draftUserVisits,
                                             stampsCount,
@@ -5589,8 +5650,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                                             birthDate: draftUserBirthDate,
                                             discountPercent,
                                           };
-                                          updateUserProfile(updatedUser);
-                                          triggerToast(`✓ ¡Datos y saldo de ${usr.firstName} actualizados (${isVip ? 'Estatus VIP 👑' : 'Estatus Regular'})${discountPercent > 0 ? ` · Descuento ${discountPercent}%` : ''}!`);
+                                          const result = updateUserProfile(updatedUser);
+                                          if (!result.ok) {
+                                            triggerToast(result.error || 'No se pudo guardar la cuenta.');
+                                            return;
+                                          }
+                                          triggerToast(`✓ Datos de ${updatedUser.firstName} actualizados por ID (${isVip ? 'Estatus VIP' : 'Estatus Regular'})${discountPercent > 0 ? ` · Descuento ${discountPercent}%` : ''}.`);
                                         }}
                                         className="w-full py-2.5 px-4 rounded-xl bg-[#FDFBF7] hover:bg-[#F2E5D5] text-[#6B4324] border border-[#C5A059] text-xs font-['Cinzel'] font-bold uppercase tracking-wider shadow-2xs transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-2"
                                       >
