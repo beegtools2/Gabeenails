@@ -139,6 +139,7 @@ import {
   mergeRecordsById,
   mergeTimedRecordsById,
   mergeUserLists,
+  normalizeEmail,
   touchUser,
 } from '../utils/userSyncUtils';
 import {
@@ -321,7 +322,7 @@ interface AppContextType {
   registerUser: (data: Omit<UserProfile, 'id' | 'beeCoins' | 'isVip' | 'visitsCount' | 'stampsCount' | 'consecutivePromoMonths' | 'promoPauseHistory' | 'rouletteSpun' | 'createdAt'>) => UserProfile;
   loginUser: (phoneOrEmail: string, pass?: string) => UserProfile | null;
   logoutUser: () => void;
-  updateUserProfile: (updatedUser: UserProfile) => void;
+  updateUserProfile: (updatedUser: UserProfile) => { ok: boolean; error?: string; user: UserProfile };
   verifyEmailWithToken: (token: string) => Promise<{ ok: boolean; message: string }>;
   requestPasswordReset: (email: string) => Promise<{ ok: boolean; message: string }>;
   resetPasswordWithToken: (token: string, newPassword: string) => Promise<{ ok: boolean; message: string }>;
@@ -462,6 +463,43 @@ const sanitizeServiceItem = (s: ServiceItem): ServiceItem => ({
   image: sanitizeImageUrl(s.image) || s.image,
 });
 
+const mergeServicesCatalogById = (
+  local: ServiceItem[] | undefined,
+  remote: ServiceItem[] | undefined
+): ServiceItem[] => {
+  const byId = new Map<string, ServiceItem>();
+  for (const item of local || []) {
+    if (item?.id) byId.set(item.id, sanitizeServiceItem(item));
+  }
+  for (const item of remote || []) {
+    if (!item?.id) continue;
+    const current = byId.get(item.id);
+    if (!current) {
+      byId.set(item.id, sanitizeServiceItem(item));
+      continue;
+    }
+    const localTime = Date.parse(current.updatedAt || '') || 0;
+    const remoteTime = Date.parse(item.updatedAt || '') || 0;
+    let winner: ServiceItem;
+    if (remoteTime !== localTime) {
+      winner = remoteTime > localTime ? item : current;
+    } else {
+      const localHasRemoval = Array.isArray(current.removalOptions) && current.removalOptions.length > 0;
+      const remoteHasRemoval = Array.isArray(item.removalOptions) && item.removalOptions.length > 0;
+      const localIsDefaultRemoval = localHasRemoval && JSON.stringify(current.removalOptions) === JSON.stringify(REMOVAL_SERVICE_OPTIONS);
+      const remoteIsDefaultRemoval = remoteHasRemoval && JSON.stringify(item.removalOptions) === JSON.stringify(REMOVAL_SERVICE_OPTIONS);
+      if (remoteHasRemoval && !localHasRemoval) winner = item;
+      else if (localHasRemoval && !remoteHasRemoval) winner = current;
+      else if (localIsDefaultRemoval && remoteHasRemoval && !remoteIsDefaultRemoval) winner = item;
+      else if (remoteIsDefaultRemoval && localHasRemoval && !localIsDefaultRemoval) winner = current;
+      else winner = current; // mismo timestamp: conservar local (cambios no sincronizados)
+    }
+    const fallback = winner === item ? current : item;
+    byId.set(item.id, sanitizeServiceItem({ ...fallback, ...winner, id: item.id }));
+  }
+  return Array.from(byId.values());
+};
+
 const sanitizePressOnItem = (p: PressOnItem): PressOnItem => ({
   ...p,
   image: sanitizeImageUrl(p.image) || p.image,
@@ -553,8 +591,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const registerUser = (data: Omit<UserProfile, 'id' | 'beeCoins' | 'isVip' | 'visitsCount' | 'stampsCount' | 'consecutivePromoMonths' | 'promoPauseHistory' | 'rouletteSpun' | 'createdAt'>): UserProfile => {
+    const normalizedEmail = normalizeEmail(data.email);
+    const cleanPhone = (data.phone || '').trim();
+    const deletedIds = safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []);
+    const existing = allUsers.find((u) => {
+      if (deletedIds.includes(u.id)) return false;
+      const sameEmail = normalizedEmail && normalizeEmail(u.email) === normalizedEmail;
+      const samePhone = cleanPhone && (u.phone || '').trim() === cleanPhone;
+      return sameEmail || samePhone;
+    });
+
+    // Blindaje raíz: nunca crear una cuenta duplicada por correo/teléfono.
+    if (existing) {
+      return existing;
+    }
+
     const newUser = touchUser<UserProfile>({
       ...data,
+      email: normalizedEmail || data.email,
+      phone: cleanPhone || data.phone,
       id: `usr-${Date.now()}`,
       beeCoins: 0,
       isVip: false,
@@ -567,7 +622,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     setAllUsers((prev) => {
-      const updated = [...prev.filter((u) => u.id !== newUser.id), newUser];
+      const normalizedNewEmail = normalizeEmail(newUser.email);
+      const withoutDuplicate = prev.filter((u) => {
+        if (u.id === newUser.id) return false;
+        const sameEmail = normalizedNewEmail && normalizeEmail(u.email) === normalizedNewEmail;
+        return !sameEmail;
+      });
+      const updated = [...withoutDuplicate, newUser];
       safeSetLocalStorage(ALL_USERS_STORAGE_KEY, JSON.stringify(updated));
       return updated;
     });
@@ -606,10 +667,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     sessionStorage.removeItem(USER_ACCOUNT_STORAGE_KEY);
   };
 
-  const updateUserProfile = (updatedUser: UserProfile) => {
+  const updateUserProfile = (updatedUser: UserProfile): { ok: boolean; error?: string; user: UserProfile } => {
+    const deletedIds = safeGetLocalStorage<string[]>(DELETED_USER_IDS_STORAGE_KEY, []);
+    const normalizedEmail = normalizeEmail(updatedUser.email);
+    const normalizedPhone = (updatedUser.phone || '').trim();
+
+    // Blindaje: nunca permitir que una cuenta tome el correo de otra cuenta existente.
+    const emailOwner = allUsers.find(
+      (u) =>
+        !deletedIds.includes(u.id) &&
+        u.id !== updatedUser.id &&
+        normalizedEmail &&
+        normalizeEmail(u.email) === normalizedEmail
+    );
+    if (emailOwner) {
+      return {
+        ok: false,
+        error: 'Este correo ya pertenece a otra cuenta. No se guardaron cambios para evitar duplicados.',
+        user: updatedUser,
+      };
+    }
+
+    const existing = allUsers.find((u) => u.id === updatedUser.id);
+    // Si por cualquier motivo llega un registro inexistente, no crear duplicados por correo.
+    if (!existing) {
+      const duplicateByEmail = allUsers.find(
+        (u) => !deletedIds.includes(u.id) && normalizedEmail && normalizeEmail(u.email) === normalizedEmail
+      );
+      if (duplicateByEmail) {
+        return {
+          ok: false,
+          error: 'Ya existe una cuenta con este correo. No se creó una cuenta duplicada.',
+          user: duplicateByEmail,
+        };
+      }
+    }
+
     const visits = updatedUser.visitsCount ?? 0;
     const synchronizedUser = touchUser<UserProfile>({
+      ...(existing || {}),
       ...updatedUser,
+      id: existing?.id || updatedUser.id, // ID inmutable: siempre se actualiza el registro existente
+      email: normalizedEmail || (updatedUser.email || '').trim(),
+      phone: normalizedPhone || updatedUser.phone,
       isVip: visits >= 4,
     });
 
@@ -618,22 +718,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const activeSession = safeGetLocalStorage<UserProfile | null>(USER_ACCOUNT_STORAGE_KEY, null);
     const isActiveSessionUser = !!activeSession && activeSession.id === synchronizedUser.id;
     if (isActiveSessionUser) {
-      setCurrentUser(synchronizedUser);
-      safeSetLocalStorage(USER_ACCOUNT_STORAGE_KEY, JSON.stringify(synchronizedUser));
+      // Preservar aislamiento: solo refrescar la sesión del mismo id.
+      const sessionSafeUser = { ...synchronizedUser, id: activeSession.id };
+      setCurrentUser(sessionSafeUser);
+      safeSetLocalStorage(USER_ACCOUNT_STORAGE_KEY, JSON.stringify(sessionSafeUser));
     }
 
-    // Always update allUsers list & localStorage
+    // Always update allUsers list & localStorage (solo por id, sin duplicar por correo).
     setAllUsers((prev) => {
       const exists = prev.some((u) => u.id === synchronizedUser.id);
-      const updated = exists
-        ? prev.map((u) => (u.id === synchronizedUser.id ? synchronizedUser : u))
+      const base = exists
+        ? prev.map((u) => (u.id === synchronizedUser.id ? { ...u, ...synchronizedUser } : u))
         : [...prev, synchronizedUser];
-      safeSetLocalStorage(ALL_USERS_STORAGE_KEY, JSON.stringify(updated));
-      return updated;
+      // Cinturón de seguridad: colapsar cualquier duplicado residual por correo normalizado.
+      const seenEmails = new Set<string>();
+      const deduped: UserProfile[] = [];
+      for (const u of base) {
+        const e = normalizeEmail(u.email);
+        if (e) {
+          if (seenEmails.has(e)) {
+            // Mantener el que coincide con el id actualizado; nunca fusionar saldos.
+            if (u.id === synchronizedUser.id) {
+              const idx = deduped.findIndex((x) => normalizeEmail(x.email) === e);
+              if (idx >= 0) deduped[idx] = { ...deduped[idx], ...synchronizedUser, id: synchronizedUser.id };
+            }
+            continue;
+          }
+          seenEmails.add(e);
+        }
+        deduped.push(u);
+      }
+      safeSetLocalStorage(ALL_USERS_STORAGE_KEY, JSON.stringify(deduped));
+      return deduped;
     });
 
     // Save to Firestore; Supabase se sincroniza con el snapshot del provider.
     saveUserToFirestore(synchronizedUser);
+    return { ok: true, user: synchronizedUser };
   };
 
   /**
@@ -2297,6 +2418,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newItem: ServiceItem = {
       ...itemData,
       id: `srv-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      updatedAt: itemData.updatedAt || new Date().toISOString(),
     };
     setServicesCatalog((prev) => {
       const updated = [...prev, newItem];
@@ -2311,7 +2433,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setServicesCatalog((prev) => {
       const updated = prev.map((item) => {
         if (item.id === id) {
-          updatedItem = { ...item, ...updates };
+          updatedItem = { ...item, ...updates, updatedAt: updates.updatedAt || new Date().toISOString() };
           return updatedItem;
         }
         return item;
@@ -2495,12 +2617,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (mergedDeletedAdditionalIds.length !== deletedAdditionalIdsRef.current.length) { deletedAdditionalIdsRef.current = mergedDeletedAdditionalIds; safeSetLocalStorage(DELETED_ADDITIONAL_IDS_STORAGE_KEY, JSON.stringify(mergedDeletedAdditionalIds)); setDeletedAdditionalIds(mergedDeletedAdditionalIds); }
     if (mergedDeletedPromoDesignIds.length !== deletedPromoDesignIdsRef.current.length) { deletedPromoDesignIdsRef.current = mergedDeletedPromoDesignIds; safeSetLocalStorage(DELETED_PROMO_DESIGN_IDS_STORAGE_KEY, JSON.stringify(mergedDeletedPromoDesignIds)); setDeletedPromoDesignIds(mergedDeletedPromoDesignIds); }
 
+    const remoteServices: ServiceItem[] = Array.isArray(remoteRecord.servicesCatalog)
+      ? (remoteRecord.servicesCatalog as ServiceItem[])
+      : [];
+    const mergedServices = filterByDeletedIds(
+      mergeServicesCatalogById(localSnapshot.servicesCatalog as ServiceItem[], remoteServices),
+      mergedDeletedServiceIds
+    );
+
     return {
       ...remoteRecord,
       ...localSnapshot,
       promoDesigns: filterByDeletedIds(localSnapshot.promoDesigns, mergedDeletedPromoDesignIds),
       pressOnCatalog: filterByDeletedIds(localSnapshot.pressOnCatalog, mergedDeletedPressOnIds),
-      servicesCatalog: filterByDeletedIds(localSnapshot.servicesCatalog, mergedDeletedServiceIds),
+      servicesCatalog: mergedServices,
       additionalsList: filterByDeletedIds(localSnapshot.additionalsList, mergedDeletedAdditionalIds),
       inventoryList: filterByDeletedIds(localSnapshot.inventoryList, mergedDeletedInventoryIds),
       coursesList: filterByDeletedIds(localSnapshot.coursesList, mergedDeletedCourseIds),
@@ -2578,9 +2708,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             safeSetLocalStorage(PRESS_ON_STORAGE_KEY, JSON.stringify(filtered));
           }
           if (Array.isArray(remote.servicesCatalog)) {
-            const filtered = filterByDeletedIds((remote.servicesCatalog as ServiceItem[]).map(sanitizeServiceItem), deletedServiceIdsRef.current);
-            setServicesCatalog(filtered);
-            safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(filtered));
+            const localServices = safeGetLocalStorage<ServiceItem[]>(SERVICES_CATALOG_STORAGE_KEY, []);
+            const merged = filterByDeletedIds(
+              mergeServicesCatalogById(localServices, remote.servicesCatalog as ServiceItem[]),
+              deletedServiceIdsRef.current
+            );
+            setServicesCatalog(merged);
+            safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(merged));
           }
           if (Array.isArray(remote.additionalsList)) {
             const filtered = filterByDeletedIds(remote.additionalsList as AdditionalItem[], deletedAdditionalIdsRef.current);
@@ -2824,11 +2958,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
       }
       if (Array.isArray(remote.servicesCatalog)) {
-        const filtered = filterByDeletedIds((remote.servicesCatalog as ServiceItem[]).map(sanitizeServiceItem), deletedServiceIdsRef.current);
         setServicesCatalog((prev) => {
-          if (JSON.stringify(prev) === JSON.stringify(filtered)) return prev;
-          safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(filtered));
-          return filtered;
+          const merged = filterByDeletedIds(
+            mergeServicesCatalogById(prev, remote.servicesCatalog as ServiceItem[]),
+            deletedServiceIdsRef.current
+          );
+          if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+          safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(merged));
+          return merged;
         });
       }
       if (Array.isArray(remote.additionalsList)) {
