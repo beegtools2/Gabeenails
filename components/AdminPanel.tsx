@@ -226,12 +226,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     () => sortByCardOrder(coursesList, 'courses', cardOrders),
     [coursesList, cardOrders]
   );
+  const orderedAdditionalsList = useMemo(
+    () => sortByCardOrder(additionalsList, 'additionals', cardOrders),
+    [additionalsList, cardOrders]
+  );
 
   const promoOrderIds = useMemo(() => orderedPromoDesigns.map((d) => d.id), [orderedPromoDesigns]);
   const pressOnOrderIds = useMemo(() => orderedPressOnCatalog.map((d) => d.id), [orderedPressOnCatalog]);
   const servicesOrderIds = useMemo(() => orderedServicesCatalog.map((d) => d.id), [orderedServicesCatalog]);
   const inventoryOrderIds = useMemo(() => orderedInventoryList.map((d) => d.id), [orderedInventoryList]);
   const coursesOrderIds = useMemo(() => orderedCoursesList.map((d) => d.id), [orderedCoursesList]);
+  const additionalsOrderIds = useMemo(() => orderedAdditionalsList.map((d) => d.id), [orderedAdditionalsList]);
 
   const [cardDrag, setCardDrag] = useState<{ section: CardOrderSection; id: string } | null>(null);
   const [cardDragOverId, setCardDragOverId] = useState<string | null>(null);
@@ -4557,27 +4562,99 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
             </div>
 
             {/* Additionals Grid */}
+            {orderedAdditionalsList.length === 0 ? (
+              <div className="p-8 rounded-2xl bg-white border border-dashed border-[#D5C6B1] text-center">
+                <p className="text-sm font-semibold text-[#5D3704]">No hay servicios adicionales.</p>
+                <p className="text-xs text-[#7A6655] mt-1">
+                  La lista está vacía y se mantendrá así al recargar. Usa &quot;Agregar Servicio Adicional&quot; para crear uno o &quot;Restablecer Adicionales&quot; para volver a los predeterminados.
+                </p>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {additionalsList.map((item) => (
+              {orderedAdditionalsList.map((item, index) => {
+                const dragProps = cardDragProps('additionals', item.id, additionalsOrderIds);
+                const isFirst = index === 0;
+                const isLast = index === orderedAdditionalsList.length - 1;
+                const moveAdditional = (direction: -1 | 1) => {
+                  const from = additionalsOrderIds.indexOf(item.id);
+                  const to = from + direction;
+                  if (from < 0 || to < 0 || to >= additionalsOrderIds.length) return;
+                  const next = [...additionalsOrderIds];
+                  const [moved] = next.splice(from, 1);
+                  next.splice(to, 0, moved);
+                  reorderCards('additionals', next);
+                };
+                return (
                 <div
                   key={item.id}
-                  className={`p-4 rounded-2xl bg-white border shadow-2xs flex flex-col justify-between transition-all ${
+                  {...dragProps}
+                  draggable
+                  onDragStart={(e) => {
+                    const target = e.target as HTMLElement | null;
+                    if (target?.closest('button, input, textarea, select, a, [data-no-card-drag="true"]')) {
+                      e.preventDefault();
+                      return;
+                    }
+                    handleCardDragStart('additionals', item.id)(e);
+                  }}
+                  onDragEnd={handleCardDragEnd}
+                  className={`p-4 rounded-2xl bg-white border shadow-2xs flex flex-col justify-between transition-all cursor-grab active:cursor-grabbing select-none ${
                     item.active === false ? 'opacity-60 border-dashed border-[#D5C6B1]' : 'border-[#E7DDCE] hover:border-[#D0BFAC]'
-                  }`}
+                  } ${dragProps.className}`}
+                  title="Arrastra para reordenar"
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wider bg-[#F5EBE1] text-[#5D3704] px-2 py-0.5 rounded">
-                        {item.categoryLabel || item.category}
-                      </span>
-                      <span className="font-mono font-bold text-sm text-[#5D3704]">
+                    <div className="flex items-center justify-between mb-1.5 gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <div
+                          data-no-card-drag="true"
+                          className="shrink-0 p-1.5 rounded-lg border border-[#DDD1BF] bg-[#FAF7F2] text-[#6F5A4A]"
+                          title="Arrastra para reordenar"
+                        >
+                          <GripVertical className="w-4 h-4" />
+                        </div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider bg-[#F5EBE1] text-[#5D3704] px-2 py-0.5 rounded truncate">
+                          {item.categoryLabel || item.category}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          data-no-card-drag="true"
+                          draggable={false}
+                          onDragStart={(e) => e.stopPropagation()}
+                          onClick={() => moveAdditional(-1)}
+                          disabled={isFirst}
+                          className="p-1 rounded-md border border-[#DDD1BF] text-[#5C493B] hover:bg-[#F2ECE2] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                          title="Mover arriba"
+                          aria-label={`Mover ${item.name} arriba`}
+                        >
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          data-no-card-drag="true"
+                          draggable={false}
+                          onDragStart={(e) => e.stopPropagation()}
+                          onClick={() => moveAdditional(1)}
+                          disabled={isLast}
+                          className="p-1 rounded-md border border-[#DDD1BF] text-[#5C493B] hover:bg-[#F2ECE2] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                          title="Mover abajo"
+                          aria-label={`Mover ${item.name} abajo`}
+                        >
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start justify-between gap-2">
+                      <h4 className="font-bold text-sm text-[#302117] mt-1">
+                        {item.name}
+                      </h4>
+                      <span className="font-mono font-bold text-sm text-[#5D3704] shrink-0 mt-1">
                         S/. {item.price}.00
                       </span>
                     </div>
-
-                    <h4 className="font-bold text-sm text-[#302117] mt-1">
-                      {item.name}
-                    </h4>
 
                     <p className="text-xs text-[#715E4E] mt-1 line-clamp-2 leading-relaxed">
                       {item.description}
@@ -4593,6 +4670,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                   <div className="pt-3 mt-3 border-t border-[#F2ECE2] flex items-center justify-between">
                     <button
                       type="button"
+                      data-no-card-drag="true"
+                      draggable={false}
+                      onDragStart={(e) => e.stopPropagation()}
                       onClick={() => {
                         updateAdditionalItem(item.id, { active: item.active === false ? true : false });
                         triggerToast(
@@ -4618,6 +4698,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
+                        data-no-card-drag="true"
+                        draggable={false}
+                        onDragStart={(e) => e.stopPropagation()}
                         onClick={() => handleOpenAddAdditional(item)}
                         className="p-1.5 rounded-lg border border-[#DDD1BF] text-[#5C493B] hover:bg-[#F2ECE2] cursor-pointer"
                         title="Modificar servicio"
@@ -4627,6 +4710,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
 
                       <button
                         type="button"
+                        data-no-card-drag="true"
+                        draggable={false}
+                        onDragStart={(e) => e.stopPropagation()}
                         onClick={() =>
                           setDeleteConfirmation({
                             type: 'additional',
@@ -4642,8 +4728,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
+            )}
           </div>
         )}
 
