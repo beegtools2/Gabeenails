@@ -370,6 +370,8 @@ const DELETED_USER_IDS_STORAGE_KEY = 'gabee_deleted_user_ids_v1';
 const GABEE_STUDIO_INVENTORY_KEY = 'gabee_studio_inventory';
 const COURSES_STORAGE_KEY = 'gabee_studio_courses_v1';
 const CARD_ORDERS_STORAGE_KEY = 'gabee_admin_card_orders_v1';
+const CARD_ORDERS_LAST_LOCAL_CHANGE_KEY = 'gabee_admin_card_orders_last_local_change_v1';
+const ADDITIONALS_LAST_LOCAL_CHANGE_KEY = 'gabee_nail_studio_additionals_last_local_change_v1';
 const REVIEWS_STORAGE_KEY = 'gabee_reviews_catalog_v1';
 const REVIEWED_TARGETS_STORAGE_KEY = 'gabee_reviewed_target_ids_v1';
 const LIBRO_RECLAMACIONES_STORAGE_KEY = 'gabee_libro_reclamaciones_v1';
@@ -1597,13 +1599,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [cardOrders, setCardOrders] = useState<CardOrders>(() =>
     normalizeCardOrders(safeGetLocalStorage<unknown>(CARD_ORDERS_STORAGE_KEY, null))
   );
+  const cardOrdersRef = useRef<CardOrders>(cardOrders);
+  useEffect(() => { cardOrdersRef.current = cardOrders; }, [cardOrders]);
 
   const reorderCards = useCallback((section: CardOrderSection, orderedIds: string[]) => {
+    lastLocalCardOrdersChangeAtRef.current = Date.now();
+    safeSetLocalStorage(CARD_ORDERS_LAST_LOCAL_CHANGE_KEY, String(lastLocalCardOrdersChangeAtRef.current));
     setCardOrders((prev) => {
       const next: CardOrders = { ...prev, [section]: [...orderedIds] };
+      cardOrdersRef.current = next;
       safeSetLocalStorage(CARD_ORDERS_STORAGE_KEY, JSON.stringify(next));
       return next;
     });
+    // Guardado inmediato en Supabase (confirmado en background; no bloquea UI)
+    setTimeout(() => { void flushSupabaseSiteStateNowRef.current(); }, 0);
   }, []);
 
   const [appointments, setAppointments] = useState<Appointment[]>(() => {
@@ -1651,8 +1660,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return filterByDeletedIds(ADDITIONALS_DATA, deletedIds);
     }
   });
+  const additionalsListRef = useRef<AdditionalItem[]>(additionalsList);
+  useEffect(() => { additionalsListRef.current = additionalsList; }, [additionalsList]);
 
   const addAdditionalItem = (itemData: Omit<AdditionalItem, 'id'>) => {
+    lastLocalAdditionalsChangeAtRef.current = Date.now();
+    safeSetLocalStorage(ADDITIONALS_LAST_LOCAL_CHANGE_KEY, String(lastLocalAdditionalsChangeAtRef.current));
     const newItem: AdditionalItem = {
       ...itemData,
       id: `add_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
@@ -1660,13 +1673,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setAdditionalsList((prev) => {
       const updated = [...prev, newItem];
+      additionalsListRef.current = updated;
       safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(updated));
       return updated;
     });
     saveAdditionalItemToFirestore(newItem);
+    setTimeout(() => { void flushSupabaseSiteStateNowRef.current(); }, 0);
   };
 
   const updateAdditionalItem = (id: string, updates: Partial<AdditionalItem>) => {
+    lastLocalAdditionalsChangeAtRef.current = Date.now();
+    safeSetLocalStorage(ADDITIONALS_LAST_LOCAL_CHANGE_KEY, String(lastLocalAdditionalsChangeAtRef.current));
     let updatedItem: AdditionalItem | undefined;
     setAdditionalsList((prev) => {
       const updated = prev.map((item) => {
@@ -1676,29 +1693,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         return item;
       });
+      additionalsListRef.current = updated;
       safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(updated));
       return updated;
     });
     if (updatedItem) {
       saveAdditionalItemToFirestore(updatedItem);
     }
+    setTimeout(() => { void flushSupabaseSiteStateNowRef.current(); }, 0);
   };
 
   const deleteAdditionalItem = (id: string) => {
+    lastLocalAdditionalsChangeAtRef.current = Date.now();
+    safeSetLocalStorage(ADDITIONALS_LAST_LOCAL_CHANGE_KEY, String(lastLocalAdditionalsChangeAtRef.current));
     appendDeletedIds(deletedAdditionalIdsRef, setDeletedAdditionalIds, DELETED_ADDITIONAL_IDS_STORAGE_KEY, [id]);
     setAdditionalsList((prev) => {
       const updated = prev.filter((item) => item.id !== id);
+      additionalsListRef.current = updated;
       safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(updated));
       return updated;
     });
     deleteAdditionalItemFromFirestore(id);
+    setTimeout(() => { void flushSupabaseSiteStateNowRef.current(); }, 0);
   };
 
   const resetAdditionalsList = () => {
+    lastLocalAdditionalsChangeAtRef.current = Date.now();
+    safeSetLocalStorage(ADDITIONALS_LAST_LOCAL_CHANGE_KEY, String(lastLocalAdditionalsChangeAtRef.current));
     clearDeletedCatalogIds(deletedAdditionalIdsRef, setDeletedAdditionalIds, DELETED_ADDITIONAL_IDS_STORAGE_KEY);
+    additionalsListRef.current = ADDITIONALS_DATA;
     setAdditionalsList(ADDITIONALS_DATA);
     safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(ADDITIONALS_DATA));
     batchSaveInitialAdditionals(ADDITIONALS_DATA);
+    setTimeout(() => { void flushSupabaseSiteStateNowRef.current(); }, 0);
   };
 
   const additionalsTotal = useMemo(() => {
@@ -2477,13 +2504,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const supabaseRemoteOkRef = useRef(false);
   const supabaseSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [supabaseHydrationTick, setSupabaseHydrationTick] = useState(0);
+  // Protección anti-rebote: evita que polling/hidratación pisen cambios locales recientes.
+  const lastLocalCardOrdersChangeAtRef = useRef<number>(
+    Number(safeGetLocalStorage<string>(CARD_ORDERS_LAST_LOCAL_CHANGE_KEY, '0')) || 0
+  );
+  const lastLocalAdditionalsChangeAtRef = useRef<number>(
+    Number(safeGetLocalStorage<string>(ADDITIONALS_LAST_LOCAL_CHANGE_KEY, '0')) || 0
+  );
+  const buildMergedSupabaseSnapshotRef = useRef<((remote: unknown) => any) | null>(null);
+  const flushSupabaseSiteStateNowRef = useRef<() => Promise<boolean>>(async () => false);
 
   const buildSupabaseSiteState = () => ({
     settings,
     promoDesigns,
     pressOnCatalog,
     servicesCatalog,
-    additionalsList,
+    additionalsList: additionalsListRef.current,
     inventoryList,
     allUsers,
     rechargeRequests,
@@ -2508,7 +2544,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     coursesList,
     catbeeConfig,
     catbeeKnowledge,
-    cardOrders,
+    cardOrders: cardOrdersRef.current,
     reviewsList,
     reviewedTargetIds,
   });
@@ -2665,6 +2701,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   };
 
+  buildMergedSupabaseSnapshotRef.current = buildMergedSupabaseSnapshot;
+  flushSupabaseSiteStateNowRef.current = async () => {
+    if (!isSupabaseStateConfigured()) return false;
+    if (!supabaseHydratedRef.current) return false;
+    if (!supabaseRemoteOkRef.current) {
+      console.warn('[supabaseState] flush omitido: no se pudo leer el remoto.');
+      return false;
+    }
+    try {
+      const latest = await loadSiteStateResult<any>(SUPABASE_SITE_STATE_ID);
+      if (!latest.ok) {
+        console.warn('[supabaseState] flush omitido: la relectura previa falló.');
+        return false;
+      }
+      const snapshot = (buildMergedSupabaseSnapshotRef.current || buildMergedSupabaseSnapshot)(latest.data || {});
+      const ok = await saveSiteStateToSupabase(SUPABASE_SITE_STATE_ID, snapshot);
+      if (!ok) console.error('[supabaseState] flush save failed');
+      return ok;
+    } catch (err) {
+      console.error('[supabaseState] flush save error:', err);
+      return false;
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -2725,9 +2785,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(merged));
           }
           if (Array.isArray(remote.additionalsList)) {
-            const filtered = filterByDeletedIds(remote.additionalsList as AdditionalItem[], deletedAdditionalIdsRef.current);
-            setAdditionalsList(filtered);
-            safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(filtered));
+            const localAdditionalsChangedRecently = Date.now() - lastLocalAdditionalsChangeAtRef.current < 45000;
+            if (!localAdditionalsChangedRecently) {
+              const filtered = filterByDeletedIds(remote.additionalsList as AdditionalItem[], deletedAdditionalIdsRef.current);
+              setAdditionalsList(filtered);
+              safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(filtered));
+            }
           }
           if (Array.isArray(remote.inventoryList)) {
             const normalizedInventory = normalizeInventoryList(filterByDeletedIds(remote.inventoryList as InventoryItem[], deletedInventoryIdsRef.current)).map((i) => ({ ...i, image: sanitizeImageUrl(i.image) || i.image }));
@@ -2977,12 +3040,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
       }
       if (Array.isArray(remote.additionalsList)) {
-        const filtered = filterByDeletedIds(remote.additionalsList as AdditionalItem[], deletedAdditionalIdsRef.current);
-        setAdditionalsList((prev) => {
-          if (JSON.stringify(prev) === JSON.stringify(filtered)) return prev;
-          safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(filtered));
-          return filtered;
-        });
+        const localAdditionalsChangedRecently = Date.now() - lastLocalAdditionalsChangeAtRef.current < 45000;
+        if (!localAdditionalsChangedRecently) {
+          const filtered = filterByDeletedIds(remote.additionalsList as AdditionalItem[], deletedAdditionalIdsRef.current);
+          setAdditionalsList((prev) => {
+            if (JSON.stringify(prev) === JSON.stringify(filtered)) return prev;
+            safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(filtered));
+            return filtered;
+          });
+        }
       }
       if (Array.isArray(remote.inventoryList)) {
         const normalizedInventory = normalizeInventoryList(filterByDeletedIds(remote.inventoryList as InventoryItem[], deletedInventoryIdsRef.current)).map((i) => ({ ...i, image: sanitizeImageUrl(i.image) || i.image }));
@@ -3001,12 +3067,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
       }
       if (remote.cardOrders && typeof remote.cardOrders === 'object') {
-        const remoteOrders = normalizeCardOrders(remote.cardOrders);
-        setCardOrders((prev) => {
-          if (JSON.stringify(prev) === JSON.stringify(remoteOrders)) return prev;
-          safeSetLocalStorage(CARD_ORDERS_STORAGE_KEY, JSON.stringify(remoteOrders));
-          return remoteOrders;
-        });
+        const localCardOrderChangedRecently = Date.now() - lastLocalCardOrdersChangeAtRef.current < 45000;
+        if (!localCardOrderChangedRecently) {
+          const remoteOrders = normalizeCardOrders(remote.cardOrders);
+          setCardOrders((prev) => {
+            if (JSON.stringify(prev) === JSON.stringify(remoteOrders)) return prev;
+            safeSetLocalStorage(CARD_ORDERS_STORAGE_KEY, JSON.stringify(remoteOrders));
+            return remoteOrders;
+          });
+        }
       }
       if (remote.catbeeConfig && typeof remote.catbeeConfig === 'object') {
         setCatbeeConfig((prev) => {
@@ -3211,6 +3280,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     coursesList,
     catbeeConfig,
     catbeeKnowledge,
+    cardOrders,
     supabaseHydrationTick,
   ]);
 
