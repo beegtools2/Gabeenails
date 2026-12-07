@@ -389,10 +389,10 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
 
   // Filtered Additionals for Press On
   const pressOnAdditionals = useMemo(() => {
-    return additionalsList.filter(
+    return sortByCardOrder(additionalsList, 'additionals', cardOrders).filter(
       (item) => item.active !== false && (!item.targetSection || item.targetSection === 'press_on' || item.targetSection === 'both')
     );
-  }, [additionalsList]);
+  }, [additionalsList, cardOrders]);
 
   // Save catalog changes to localStorage whenever updated
   useEffect(() => {

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { ADDITIONALS_DATA, AdditionalItem } from '../data/additionalsData';
+import { AdditionalItem } from '../data/additionalsData';
 import { GabeeBeeMark } from './GabeeBeeMark';
 import { X, Sparkles, Check, Plus, Trash2, Calendar, ShoppingBag } from 'lucide-react';
+import { sortByCardOrder } from '../utils/cardOrderUtils';
 
 export const AdditionalsModal: React.FC = () => {
   const {
@@ -14,6 +15,7 @@ export const AdditionalsModal: React.FC = () => {
     additionalsTotal,
     additionalsList,
     openBooking,
+    cardOrders,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<string>('todos');
@@ -29,7 +31,8 @@ export const AdditionalsModal: React.FC = () => {
     { id: 'nailart', label: 'Nail Art & Efectos' },
   ];
 
-  const filteredItems = additionalsList.filter((item) => {
+  const orderedAdditionals = sortByCardOrder(additionalsList, 'additionals', cardOrders);
+  const filteredItems = orderedAdditionals.filter((item) => {
     if (item.active === false) return false;
     const isForServicios = !item.targetSection || item.targetSection === 'servicios' || item.targetSection === 'both';
     if (!isForServicios) return false;
@@ -46,7 +49,7 @@ export const AdditionalsModal: React.FC = () => {
           className="px-6 py-5 border-b border-[#E8DEC9] flex items-center justify-between"
           style={{
             backgroundColor: '#FAF7F2',
-            backgroundImage: 'var(--site-window-pattern)',
+            backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
             backgroundSize: '200px auto',
             backgroundPosition: 'center',
             backgroundRepeat: 'repeat',
@@ -113,6 +116,12 @@ export const AdditionalsModal: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {filteredItems.length === 0 && (
+              <div className="col-span-full p-6 rounded-2xl border border-dashed border-[#D5C6B1] bg-white text-center">
+                <p className="font-['Cinzel'] font-bold text-sm text-[#5D3704]">No hay servicios adicionales disponibles</p>
+                <p className="font-['Marcellus'] text-xs text-[#7A614A] mt-1">Por ahora no hay complementos para mostrar en esta categoría.</p>
+              </div>
+            )}
             {filteredItems.map((item) => {
               const isSelected = selectedAdditionals.includes(item.id);
               return (
@@ -183,7 +192,7 @@ export const AdditionalsModal: React.FC = () => {
           className="p-4 border-t border-[#E8DEC9] flex flex-col sm:flex-row items-center justify-between gap-3"
           style={{
             backgroundColor: '#FAF7F2',
-            backgroundImage: 'var(--site-window-pattern)',
+            backgroundImage: "url('/assets/aistudio/Inicio_5d3704_dd6e8988.png')",
             backgroundSize: '200px auto',
             backgroundPosition: 'center',
             backgroundRepeat: 'repeat',

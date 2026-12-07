@@ -39,7 +39,8 @@ import { calculateBirthdayDiscount } from '../utils/birthdayDiscountUtils';
 import { BirthdayDiscountButton } from './BirthdayDiscountButton';
 import { OperationCodeInput } from './OperationCodeInput';
 import { validateOperationCode } from '../utils/validationUtils';
-import { compressImage } from '../utils/imageUtils';
+import { compressImage } from '../utils/imageUtils';
+import { sortByCardOrder } from '../utils/cardOrderUtils';
 
 const REGULAR_TIME_SLOTS = [
   '09:30 AM',
@@ -130,6 +131,7 @@ export const BookingModal: React.FC = () => {
     clearAdditionals,
     additionalsTotal,
     additionalsList,
+    cardOrders,
     servicesCatalog,
     recordOperationCode,
   } = useApp();
@@ -1062,7 +1064,7 @@ export const BookingModal: React.FC = () => {
                       Selecciona los servicios adicionales que desees sumar a tu servicio de retiro (por ejemplo Manicura Spa o Baño de Parafina):
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {additionalsList
+                      {sortByCardOrder(additionalsList, 'additionals', cardOrders)
                         .filter((item) => item.active !== false)
                         .map((item) => {
                           const isSelected = selectedAdditionals.includes(item.id);
@@ -1095,6 +1097,11 @@ export const BookingModal: React.FC = () => {
                             </label>
                           );
                         })}
+                      {sortByCardOrder(additionalsList, 'additionals', cardOrders).filter((item) => item.active !== false).length === 0 && (
+                        <p className="col-span-full text-[11px] font-['Marcellus'] text-[#7A614A] italic py-2">
+                          No hay servicios adicionales disponibles por el momento.
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1672,7 +1679,7 @@ export const BookingModal: React.FC = () => {
                       Selecciona los servicios adicionales que desees sumar a tu set:
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {additionalsList
+                      {sortByCardOrder(additionalsList, 'additionals', cardOrders)
                         .filter((item) => item.active !== false)
                         .map((item) => {
                           const isSelected = selectedAdditionals.includes(item.id);
@@ -1705,6 +1712,11 @@ export const BookingModal: React.FC = () => {
                             </label>
                           );
                         })}
+                      {sortByCardOrder(additionalsList, 'additionals', cardOrders).filter((item) => item.active !== false).length === 0 && (
+                        <p className="col-span-full text-[11px] font-['Marcellus'] text-[#7A614A] italic py-2">
+                          No hay servicios adicionales disponibles por el momento.
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}

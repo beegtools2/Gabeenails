@@ -21,6 +21,7 @@ import {
 import QRCode from 'qrcode';
 import { useApp } from '../context/AppContext';
 import { TipType, SizeType, PromoDesign } from '../types';
+import { sortByCardOrder } from '../utils/cardOrderUtils';
 import { GabeeBeeMark } from './GabeeBeeMark';
 import { BeeCoinIcon } from './BeeCoinIcon';
 import { BeeCoinsFooterBadge } from './BeeCoinsFooterBadge';
@@ -116,15 +117,16 @@ export const PromoPressOnModal: React.FC = () => {
     settings,
     createAppointment,
     additionalsList,
+    cardOrders,
     currentUser,
     recordOperationCode,
   } = useApp();
 
   const pressOnAdditionals = useMemo(() => {
-    return additionalsList.filter(
+    return sortByCardOrder(additionalsList, 'additionals', cardOrders).filter(
       (item) => item.active !== false && (!item.targetSection || item.targetSection === 'press_on' || item.targetSection === 'both')
     );
-  }, [additionalsList]);
+  }, [additionalsList, cardOrders]);
 
   // Kit incluido configurado desde admin (dinámico por promoción)
   const includedKitKey = (selectedPromoPressOnDesign?.includedKit || 'elemental') as 'elemental' | 'standard' | 'premium';
