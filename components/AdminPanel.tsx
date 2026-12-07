@@ -249,13 +249,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
 
   const handleCardDragOver = (section: CardOrderSection, id: string) => (e: React.DragEvent) => {
     if (!cardDrag || cardDrag.section !== section || cardDrag.id === id) return;
-    e.preventDefault();
+    e.preventDefault(); // necesario para permitir drop
     e.dataTransfer.dropEffect = 'move';
-    if (cardDragOverId !== id) setCardDragOverId(id);
+    // Solo indicador visual de destino (sin reordenar el arreglo durante el arrastre)
+    setCardDragOverId((prev) => (prev === id ? prev : id));
   };
 
-  const handleCardDragLeave = (id: string) => () => {
-    if (cardDragOverId === id) setCardDragOverId(null);
+  const handleCardDragEnter = (section: CardOrderSection, id: string) => (e: React.DragEvent) => {
+    if (!cardDrag || cardDrag.section !== section || cardDrag.id === id) return;
+    e.preventDefault();
+    // Solo indicador visual de destino (sin reordenar el arreglo durante el arrastre)
+    setCardDragOverId((prev) => (prev === id ? prev : id));
+  };
+
+  const handleCardDragLeave = (id: string) => (e: React.DragEvent) => {
+    // Evita parpadeo/rebote al pasar por hijos internos de la tarjeta
+    const related = e.relatedTarget as Node | null;
+    if (related && e.currentTarget.contains(related)) return;
+    setCardDragOverId((prev) => (prev === id ? null : prev));
   };
 
   const handleCardDragEnd = () => {
@@ -269,14 +280,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       e.preventDefault();
       e.stopPropagation();
       const source = cardDrag;
+      const fromId = source?.id;
+      const fromSection = source?.section;
+      // Limpiar estado visual siempre
       setCardDrag(null);
       setCardDragOverId(null);
-      if (!source || source.section !== section || source.id === targetId) return;
+      if (!fromId || fromSection !== section || fromId === targetId) return;
 
-      const from = orderedIds.indexOf(source.id);
+      const from = orderedIds.indexOf(fromId);
       const to = orderedIds.indexOf(targetId);
-      if (from < 0 || to < 0) return;
+      if (from < 0 || to < 0 || from === to) return;
 
+      // Reordenar y guardar UNA sola vez al soltar
       const next = [...orderedIds];
       const [moved] = next.splice(from, 1);
       next.splice(to, 0, moved);
@@ -284,13 +299,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     };
 
   const cardDragProps = (section: CardOrderSection, id: string, orderedIds: string[]) => ({
+    onDragEnter: handleCardDragEnter(section, id),
     onDragOver: handleCardDragOver(section, id),
     onDragLeave: handleCardDragLeave(id),
     onDrop: handleCardDrop(section, orderedIds, id),
     className: [
       cardDrag?.section === section && cardDrag.id === id ? 'opacity-45' : '',
       cardDrag?.section === section && cardDrag.id !== id && cardDragOverId === id
-        ? 'ring-2 ring-[#D4AF37]'
+        ? 'ring-2 ring-[#D4AF37] border-[#D4AF37] bg-[#FFFDF8]'
         : '',
     ]
       .filter(Boolean)
