@@ -221,11 +221,18 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
   const profileAccordionRef = useRef<HTMLDivElement>(null);
 
   // User match helper
-  const isUserMatch = (item: { userId?: string; clientEmail?: string; clientPhone?: string }) => {
+  const isUserMatch = (item: { userId?: string; clientEmail?: string; clientPhone?: string; clientName?: string }) => {
     if (!currentUser) return false;
+    const norm = (v: any) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const digits = (v: any) => String(v || '').replace(/\D/g, '');
     if (currentUser.id && item.userId === currentUser.id) return true;
-    if (currentUser.email && item.clientEmail?.toLowerCase() === currentUser.email.toLowerCase()) return true;
-    if (currentUser.phone && item.clientPhone && item.clientPhone.includes(currentUser.phone)) return true;
+    if (currentUser.email && item.clientEmail && norm(item.clientEmail) === norm(currentUser.email)) return true;
+    const up = digits((currentUser as any).phone);
+    const ip = digits(item.clientPhone);
+    if (up && ip && (ip.endsWith(up.slice(-9)) || up.endsWith(ip.slice(-9)))) return true;
+    const uname = norm(`${(currentUser as any).firstName || ''} ${(currentUser as any).lastName || ''}`) || norm((currentUser as any).name);
+    const iname = norm((item as any).clientName);
+    if (uname && iname && uname === iname) return true;
     return false;
   };
 
@@ -247,7 +254,10 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
 
   // Última cita completada (servicio/sistema) para recordatorio de mantenimiento.
   const lastCompletedServiceApt = useMemo(() => {
-    const completed = userServiceAppointments.filter((apt) => apt.status === 'completed' && apt.serviceType !== 'removal');
+    const completed = userServiceAppointments.filter((apt) => {
+      const st = String((apt as any).status || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+      return (st === 'completed' || st === 'atendida' || st === 'atendido') && apt.serviceType !== 'removal';
+    });
     const slotToTs = (dateStr?: string, slot?: string) => {
       const d = String(dateStr || '').trim();
       const t = String(slot || '').trim();

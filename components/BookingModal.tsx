@@ -393,7 +393,7 @@ export const BookingModal: React.FC = () => {
       return false;
     };
     const completed = appointments.filter((apt) => {
-      if (String(apt.status || '').toLowerCase() !== 'completed') return false; // ATENDIDA
+      const st=String(apt.status||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); if(!(st==='completed'||st==='atendida'||st==='atendido')) return false; // ATENDIDA/COMPLETADA
       if (!matchesUser(apt)) return false;
       // Ignorar retiros/press-on: no representan un "sistema" puesto en la uña.
       if (apt.serviceType === 'removal') return false;
@@ -1787,7 +1787,10 @@ export const BookingModal: React.FC = () => {
                     <div className="min-w-0 flex-1">
                       <p className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#7A5A12]">Mantenimiento y retiro</p>
                       <p className="mt-1 text-[12px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
-                        Como beneficio por tu constancia, en el estudio el retiro es <strong className="font-bold text-[#7A5A12]">gratuito hasta los 30 días</strong> desde tu última cita completada. Han pasado <strong className="font-bold text-[#7A5A12]">{daysSinceLastCompleted} días</strong> ({lastCompletedSystemInfo.systemLabel}) hasta la fecha elegida, por lo que se ha sumado automáticamente al total estimado el <strong className="font-bold text-[#7A5A12]">retiro de {lastCompletedSystemInfo.option.title.replace(/^Retiro de\s*/i, '')}</strong> (S/. {lastCompletedSystemInfo.option.price.toFixed(2)}).
+                        Tu última cita atendida fue el <strong className="font-bold text-[#7A5A12]">{lastCompletedAppointment?.date}</strong> ({lastCompletedSystemInfo.systemLabel}) y han pasado <strong className="font-bold text-[#7A5A12]">{daysSinceLastCompleted} días</strong> hasta la fecha {selectedDate ? 'elegida' : 'actual'}.
+                      </p>
+                      <p className="mt-1.5 text-[12px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
+                        Como beneficio por tu constancia, en el estudio el retiro es <strong className="font-bold text-[#7A5A12]">gratuito hasta los 30 días</strong>. Al estar entre los días 31 y 61, se ha sumado automáticamente al total estimado el <strong className="font-bold text-[#7A5A12]">retiro de {lastCompletedSystemInfo.option.title.replace(/^Retiro de\s*/i, '')}</strong> (S/. {lastCompletedSystemInfo.option.price.toFixed(2)}).
                       </p>
                       <label className="mt-3 flex items-start gap-2.5 cursor-pointer select-none rounded-xl px-2.5 py-2" style={{ background: 'rgba(255, 251, 242, 0.95)', border: '1px solid rgba(212,175,55,0.35)' }}>
                         <input
