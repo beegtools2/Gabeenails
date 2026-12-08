@@ -1194,7 +1194,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     }
 
     if (apt.serviceType === 'removal') {
-      const removalTitle = REMOVAL_SERVICE_OPTIONS.find((o) => o.id === apt.removalDetails?.type)?.title || apt.serviceName || 'Retiro de Sistema';
+      const literalServiceName = (() => { const v = String(apt.serviceName || '').trim(); return (v && !/^srv[-_]/i.test(v)) ? v : ''; })();
+      const removalTitle = literalServiceName || REMOVAL_SERVICE_OPTIONS.find((o) => o.id === apt.removalDetails?.type)?.title || 'Retiro de Sistema';
       const cd = apt.customDetails;
       return (
         <div className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E7DDCE] text-[11px] space-y-1 mt-1 font-['Marcellus']">
@@ -1315,8 +1316,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
 
   const handleOpenEditAppointment = (apt: Appointment) => {
     const matchedService =
-      servicesCatalog.find((s) => s.id === apt.customDetails?.system) ||
-      servicesCatalog.find((s) => s.title === apt.serviceName);
+      servicesCatalog.find((s) => s.title === apt.serviceName) ||
+      servicesCatalog.find((s) => s.id === apt.customDetails?.system);
     const serviceChoice =
       apt.serviceType === 'promotion'
         ? apt.promoDesignId
@@ -1448,11 +1449,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       return 'sistemas';
     };
     const selectedServiceTitle = (selectedService?.title || '').trim();
+    const literalChoiceLabel = String(appointmentForm.serviceChoiceLabel || '').trim(); // valor exacto seleccionado en "Tipo de Servicio"
     const designFields = {
       level: appointmentForm.designLevel,
       system: isPromo
         ? selectedPromo?.recommendedSystem || 'Sistema'
-        : (normalizeServiceSystemId(selectedService) || selectedServiceTitle || appointmentForm.serviceChoiceLabel),
+        : (normalizeServiceSystemId(selectedService) || selectedServiceTitle || literalChoiceLabel),
       shape: appointmentForm.nailShapeId,
       lengthId: appointmentForm.nailLengthId,
       addons: {
@@ -1479,7 +1481,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       ...(appointmentForm.clientUserId.trim() ? { userId: appointmentForm.clientUserId.trim() } : {}),
       serviceType,
       promoDesignId: isPromo ? selectedPromo?.id || undefined : undefined,
-      promoDesignTitle: isPromo ? selectedPromo?.title || appointmentForm.serviceChoiceLabel : undefined,
+      promoDesignTitle: isPromo ? (literalChoiceLabel || selectedPromo?.title || '') : undefined,
       promoType: isPromo
         ? isTwoForOne
           ? '2x1'
@@ -1498,7 +1500,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
             price: selectedPromo?.price ?? existingAppointment?.promoCompanion?.price,
           }
         : undefined,
-      serviceName: isPromo ? undefined : (selectedServiceTitle || appointmentForm.serviceChoiceLabel),
+      serviceName: isPromo ? undefined : (literalChoiceLabel || selectedServiceTitle || 'Servicio'),
       customDetails: designFields,
       removalDetails: serviceType === 'removal' ? { type: inferRemovalType(selectedService), spaManicure: false } : undefined,
       date: appointmentForm.date,
@@ -2930,8 +2932,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                             return clean(apt.promoDesignTitle) || clean(apt.serviceName) || 'Promoción';
                           }
                           if (apt.serviceType === 'removal') {
+                            const literal = clean(apt.serviceName) || clean(apt.promoDesignTitle);
+                            if (literal) return literal;
                             const rem = REMOVAL_SERVICE_OPTIONS.find((o) => o.id === apt.removalDetails?.type)?.title;
-                            return clean(rem) || clean(apt.serviceName) || 'Retiro de Sistema';
+                            return clean(rem) || 'Retiro de Sistema';
                           }
                           // custom/service: try serviceName, then promo title, then resolve by system label
                           const name = clean(apt.serviceName) || clean(apt.promoDesignTitle);
