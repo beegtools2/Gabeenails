@@ -450,13 +450,13 @@ export const BookingModal: React.FC = () => {
       removalOptionId = 'gel';
       systemLabel = 'Gel';
     } else {
-      // Fallback seguro: si hubo cita atendida pero no se detecta sistema, usar retiro de sistemas (caso más común).
+      // Fallback seguro: si hubo cita atendida pero no se detecta sistema, usar retiro estándar (S/. 30).
       removalOptionId = 'sistemas';
       systemLabel = 'tu último sistema';
     }
 
-    const option = removalOptions.find((o) => o.id === removalOptionId) || removalOptions.find((o) => o.group === 'retiros') || null;
-    if (!option) return null;
+    const fallbackOption = { id: removalOptionId, title: removalOptionId === 'acrilico' ? 'Retiro de Acrílico' : removalOptionId === 'gel' ? 'Retiro de Gel' : 'Retiro de Sistemas (Polygel/Builder)', price: removalOptionId === 'acrilico' ? 40 : removalOptionId === 'gel' ? 20 : 30, desc: '', group: 'retiros' as const };
+    const option = removalOptions.find((o) => o.id === removalOptionId) || removalOptions.find((o) => o.group === 'retiros') || fallbackOption;
     return { removalOptionId, systemLabel, option };
   }, [lastCompletedAppointment, removalOptions]);
 
