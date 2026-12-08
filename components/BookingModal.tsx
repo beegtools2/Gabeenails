@@ -1911,74 +1911,6 @@ export const BookingModal: React.FC = () => {
                 </div>
               </div>
 
-              {/* Aviso de mantenimiento / retiro por antigüedad (basado en última cita completada) */}
-              {lastCompletedAppointment && daysSinceLastCompleted != null && bookingServiceType !== 'removal' && (
-                <div
-                  className="rounded-2xl p-3.5 sm:p-4"
-                  style={{
-                    background: 'linear-gradient(180deg, #FFFDF8 0%, #FBF5E8 100%)',
-                    border: '1px solid rgba(212, 175, 55, 0.55)',
-                    boxShadow: '0 0 0 1px rgba(255, 244, 214, 0.9), 0 8px 24px rgba(212, 175, 55, 0.12), 0 0 18px rgba(232, 201, 120, 0.18)',
-                  }}
-                >
-                  <div className="flex items-start gap-3">
-                    <div
-                      className="shrink-0 w-9 h-9 rounded-full flex items-center justify-center"
-                      style={{
-                        background: 'radial-gradient(circle at 30% 30%, #FFF6D8, #F3E3B2)',
-                        border: '1px solid rgba(212,175,55,0.45)',
-                        boxShadow: '0 0 10px rgba(232, 201, 120, 0.35)',
-                      }}
-                    >
-                      <Sparkles className="w-4 h-4 text-[#B88A1B]" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#7A5A12]">
-                        Recordatorio de mantenimiento
-                      </p>
-                      <p className="mt-1 text-[12px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
-                        Han pasado <strong className="font-bold text-[#7A5A12]">{daysSinceLastCompleted} día{daysSinceLastCompleted === 1 ? '' : 's'}</strong> desde tu última cita completada
-                        {lastCompletedSystemInfo?.systemLabel ? <> ({lastCompletedSystemInfo.systemLabel})</> : ''} hasta la fecha elegida para esta nueva cita.
-                      </p>
-
-                      {autoRemovalApplies && lastCompletedSystemInfo && (
-                        <div className="mt-3 space-y-2.5">
-                          <p className="text-[12px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
-                            Como tu cita cae entre el día 31 y 61 desde tu último servicio, se agregó automáticamente el <strong className="font-bold text-[#7A5A12]">retiro de {lastCompletedSystemInfo.option.title.replace(/^Retiro de\s*/i, '')}</strong> (S/. {lastCompletedSystemInfo.option.price.toFixed(2)}) al total estimado.
-                          </p>
-                          <label className="flex items-start gap-2.5 cursor-pointer select-none rounded-xl px-2.5 py-2"
-                            style={{ background: 'rgba(255, 251, 242, 0.9)', border: '1px solid rgba(212,175,55,0.35)' }}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={nailsCleanConfirmed}
-                              onChange={(e) => setNailsCleanConfirmed(e.target.checked)}
-                              className="mt-0.5 w-4 h-4 accent-[#C89D3C] rounded"
-                            />
-                            <span className="text-[11px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
-                              <span className="font-bold text-[#7A5A12]">Ya tengo mis uñas limpias</span> (sujeto a revisión en estudio)
-                              <span className="block text-[10px] text-[#8A6A1F]/80 mt-0.5">Si lo marcas, se quita este cobro de retiro del total al instante.</span>
-                            </span>
-                          </label>
-                        </div>
-                      )}
-
-                      {!autoRemovalApplies && daysSinceLastCompleted >= 25 && daysSinceLastCompleted <= 30 && (
-                        <p className="mt-2 text-[12px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
-                          Estás a pocos días de cumplir 30 días desde tu último servicio. Te recomendamos agendar dentro de este periodo para mantener tus uñas en óptimas condiciones.
-                        </p>
-                      )}
-
-                      {!autoRemovalApplies && daysSinceLastCompleted > 61 && (
-                        <p className="mt-2 text-[11px] font-['Marcellus'] text-[#8A6A1F]/90 leading-relaxed">
-                          Han pasado más de 61 días desde tu último servicio. No se asume un cobro automático por antigüedad; en estudio se evaluará el estado de tus uñas.
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
               {/* Banner informativo de alta demanda si hay horarios reservados */}
               {appointments.some((a) => a.date === selectedDate && a.status !== 'cancelled' && a.id !== pendingAptId) && (
                 <div className="p-2.5 rounded-xl bg-[#FAF4EB] border border-[#C5A059]/40 text-[11px] font-['Marcellus'] text-[#5D3704] flex items-center gap-2 shadow-2xs">
@@ -2544,27 +2476,7 @@ export const BookingModal: React.FC = () => {
                 </div>
               )}
 
-              {autoRemovalApplies && lastCompletedSystemInfo && (
-                <label
-                  className="flex items-start gap-2.5 rounded-xl px-3 py-2 cursor-pointer select-none"
-                  style={{
-                    background: 'linear-gradient(180deg, #FFFDF8 0%, #FBF5E8 100%)',
-                    border: '1px solid rgba(212,175,55,0.45)',
-                    boxShadow: '0 0 10px rgba(232, 201, 120, 0.12)',
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={nailsCleanConfirmed}
-                    onChange={(e) => setNailsCleanConfirmed(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 accent-[#C89D3C] rounded"
-                  />
-                  <span className="text-[10px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
-                    <span className="font-bold text-[#7A5A12]">Ya tengo mis uñas limpias</span> (sujeto a revisión en estudio).
-                    <span className="block text-[#8A6A1F]/85">Retiro por antigüedad ({lastCompletedSystemInfo.systemLabel}): {nailsCleanConfirmed ? 'no se cobrará' : `+S/. ${lastCompletedSystemInfo.option.price.toFixed(2)}`}</span>
-                  </span>
-                </label>
-              )}
+              
 
               <div className="flex items-center justify-between gap-2">
                 {step > 1 ? (
@@ -2693,27 +2605,7 @@ export const BookingModal: React.FC = () => {
               </div>
             </div>
 
-            {autoRemovalApplies && lastCompletedSystemInfo && (
-              <label
-                className="hidden md:flex mt-2 items-start gap-2.5 rounded-xl px-3 py-2 cursor-pointer select-none"
-                style={{
-                  background: 'linear-gradient(180deg, #FFFDF8 0%, #FBF5E8 100%)',
-                  border: '1px solid rgba(212,175,55,0.45)',
-                  boxShadow: '0 0 10px rgba(232, 201, 120, 0.12)',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={nailsCleanConfirmed}
-                  onChange={(e) => setNailsCleanConfirmed(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 accent-[#C89D3C] rounded"
-                />
-                <span className="text-[11px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
-                  <span className="font-bold text-[#7A5A12]">Ya tengo mis uñas limpias</span> (sujeto a revisión en estudio).{' '}
-                  <span className="text-[#8A6A1F]/85">Retiro por antigüedad ({lastCompletedSystemInfo.systemLabel}): {nailsCleanConfirmed ? 'no se cobrará' : `+S/. ${lastCompletedSystemInfo.option.price.toFixed(2)}`}</span>
-                </span>
-              </label>
-            )}
+            
 
             {/* Escritorio: diseño original intacto */}
             <div className="hidden md:flex items-center justify-between gap-3">
