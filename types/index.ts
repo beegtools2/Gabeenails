@@ -145,6 +145,7 @@ export interface Appointment {
   id: string;
   code: string;
   createdAt: string;
+  userId?: string;
   clientName: string;
   clientPhone: string;
   clientInstagram?: string;
