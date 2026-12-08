@@ -1200,14 +1200,33 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     );
   };
 
-  const filteredAppointments = appointments.filter((apt) => {
-    const matchesStatus = statusFilter === 'all' || apt.status === statusFilter;
-    const matchesSearch =
-      apt.clientName.toLowerCase().includes(searchClient.toLowerCase()) ||
-      apt.clientPhone.includes(searchClient) ||
-      apt.code.toLowerCase().includes(searchClient.toLowerCase());
-    return matchesStatus && matchesSearch;
-  });
+  const slotToMinutes = (slot?: string) => {
+    const t = String(slot || '').trim();
+    const m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (!m) return -1;
+    let hh = parseInt(m[1], 10) % 12;
+    if (m[3].toUpperCase() === 'PM') hh += 12;
+    return hh * 60 + parseInt(m[2], 10);
+  };
+  const filteredAppointments = appointments
+    .filter((apt) => {
+      const matchesStatus = statusFilter === 'all' || apt.status === statusFilter;
+      const matchesSearch =
+        apt.clientName.toLowerCase().includes(searchClient.toLowerCase()) ||
+        apt.clientPhone.includes(searchClient) ||
+        apt.code.toLowerCase().includes(searchClient.toLowerCase());
+      return matchesStatus && matchesSearch;
+    })
+    .sort((a, b) => {
+      // Más nueva arriba -> más antigua abajo (fecha/hora de cita; fallback createdAt)
+      const da = String(a.date || '').trim();
+      const db = String(b.date || '').trim();
+      if (da !== db) return db.localeCompare(da); // YYYY-MM-DD lexicographic desc
+      const ta = slotToMinutes(a.timeSlot);
+      const tb = slotToMinutes(b.timeSlot);
+      if (ta !== tb) return tb - ta;
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    });
 
   // Filtered Users List for user_accounts and loyalty_vip tabs
   const filteredUsersList = allUsers.filter((u) => {
@@ -2833,6 +2852,32 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                           </span>
                         )}
                       </h4>
+                      <p className="text-[11px] font-['Marcellus'] text-[#6F5B4D]">
+                        <span className="font-bold text-[#5D3704]">Servicio:</span>{' '}
+                        {(() => {
+                          const isInternalId = (v?: string) => /^srv[-_]/i.test(String(v || '').trim());
+                          const clean = (v?: string) => {
+                            const s = String(v || '').trim();
+                            return s && !isInternalId(s) ? s : '';
+                          };
+                          if (apt.pressOnDetails) {
+                            return clean(apt.pressOnDetails.setName) || clean(apt.promoDesignTitle) || (apt.pressOnDetails.mode === 'custom' ? 'Press On Personalizado' : 'Set Press On');
+                          }
+                          if (apt.serviceType === 'promotion') {
+                            return clean(apt.promoDesignTitle) || clean(apt.serviceName) || 'Promoción';
+                          }
+                          if (apt.serviceType === 'removal' || apt.removalDetails) {
+                            const rem = REMOVAL_SERVICE_OPTIONS.find((o) => o.id === apt.removalDetails?.type)?.title;
+                            return clean(rem) || clean(apt.serviceName) || 'Retiro de Sistema';
+                          }
+                          // custom/service: try serviceName, then promo title, then resolve by system label
+                          const name = clean(apt.serviceName) || clean(apt.promoDesignTitle);
+                          if (name) return name;
+                          const sys = String(apt.customDetails?.system || '').trim();
+                          if (sys) return SERVICE_SYSTEM_LABELS[sys] || sys;
+                          return 'Servicio';
+                        })()}
+                      </p>
 
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6F5B4D]">
                         <span className="flex items-center gap-1 font-medium">

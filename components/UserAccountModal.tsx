@@ -210,6 +210,11 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
 
   // Accordion, Password visibility & Scroll refs
   const [isProfileAccordionOpen, setIsProfileAccordionOpen] = useState(false);
+  const [dismissMaintenancePopup, setDismissMaintenancePopup] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) setDismissMaintenancePopup(false);
+  }, [isOpen]);
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [showEditPassword, setShowEditPassword] = useState(false);
@@ -1127,6 +1132,35 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
               /* VISTA 1: PERFIL ESTILO RED SOCIAL (BOTÓN 1)                    */
               /* ============================================================== */
               <div className="space-y-5 animate-fadeIn">
+                {maintenanceReminder && maintenanceReminder.tone === 'soon' && (
+                  <div
+                    className="rounded-2xl p-4"
+                    style={{
+                      background: 'linear-gradient(180deg, #FFFDF8 0%, #FBF5E8 100%)',
+                      border: '1px solid rgba(212, 175, 55, 0.55)',
+                      boxShadow: '0 0 0 1px rgba(255, 244, 214, 0.9), 0 10px 28px rgba(212, 175, 55, 0.12), 0 0 20px rgba(232, 201, 120, 0.18)',
+                    }}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: '#FBF3DF', border: '1px solid rgba(212,175,55,0.45)', boxShadow: '0 0 12px rgba(232, 201, 120, 0.20)' }} aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          <rect x="4" y="5.5" width="16" height="14.5" rx="2.2" stroke="#B88A1B" strokeWidth="1.4"/>
+                          <path d="M8 3.5V7M16 3.5V7M4 9.5H20" stroke="#B88A1B" strokeWidth="1.4" strokeLinecap="round"/>
+                          <path d="M8.2 13H11M8.2 16H14.2" stroke="#C89D3C" strokeWidth="1.2" strokeLinecap="round"/>
+                        </svg>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#7A5A12]">Recordatorio de mantenimiento</p>
+                        <p className="mt-1 text-[12px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
+                          Han pasado <strong className="font-bold text-[#7A5A12]">{maintenanceReminder.days} días</strong> desde tu última cita completada ({maintenanceReminder.systemLabel}). Estás a pocos días de cumplir 30 días.
+                        </p>
+                        <p className="mt-1.5 text-[12px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
+                          Te recomendamos agendar tu próxima cita dentro de los 30 días para conservar el beneficio de <strong className="font-bold text-[#7A5A12]">retiro gratuito</strong> en estudio por tu constancia.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {/* Social Card: Avatar, Name & VIP Badge */}
                 <div className="bg-[#FDFBF7] p-5 rounded-2xl border border-[#C5A059]/60 shadow-xs space-y-4">
                   <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
@@ -1641,15 +1675,12 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
                     }}
                   >
                     <div className="flex items-start gap-3">
-                      <div
-                        className="shrink-0 w-10 h-10 rounded-full flex items-center justify-center"
-                        style={{
-                          background: 'radial-gradient(circle at 30% 30%, #FFF6D8, #F3E3B2)',
-                          border: '1px solid rgba(212,175,55,0.45)',
-                          boxShadow: '0 0 12px rgba(232, 201, 120, 0.35)',
-                        }}
-                      >
-                        <span className="text-[#B88A1B] text-base leading-none">✦</span>
+                      <div className="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: '#FBF3DF', border: '1px solid rgba(212,175,55,0.45)', boxShadow: '0 0 12px rgba(232, 201, 120, 0.20)' }} aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          <rect x="4" y="5.5" width="16" height="14.5" rx="2.2" stroke="#B88A1B" strokeWidth="1.4"/>
+                          <path d="M8 3.5V7M16 3.5V7M4 9.5H20" stroke="#B88A1B" strokeWidth="1.4" strokeLinecap="round"/>
+                          <path d="M8.2 13H11M8.2 16H14.2" stroke="#C89D3C" strokeWidth="1.2" strokeLinecap="round"/>
+                        </svg>
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#7A5A12]">

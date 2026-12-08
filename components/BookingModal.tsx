@@ -1745,6 +1745,50 @@ export const BookingModal: React.FC = () => {
                 />
               </div>
 
+              {/* Aviso de retiro por antigüedad (31-61 días) - debajo de Detalles del Diseño */}
+              {autoRemovalApplies && lastCompletedSystemInfo && daysSinceLastCompleted != null && (
+                <div
+                  className="rounded-2xl p-3.5 sm:p-4"
+                  style={{
+                    background: 'linear-gradient(180deg, #FFFDF8 0%, #FBF5E8 100%)',
+                    border: '1px solid rgba(212, 175, 55, 0.55)',
+                    boxShadow: '0 0 0 1px rgba(255, 244, 214, 0.9), 0 8px 24px rgba(212, 175, 55, 0.10), 0 0 18px rgba(232, 201, 120, 0.14)',
+                  }}
+                >
+                  <div className="flex items-start gap-3">
+                    <div
+                      className="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center"
+                      style={{ background: '#FBF3DF', border: '1px solid rgba(212,175,55,0.45)', boxShadow: '0 0 10px rgba(232, 201, 120, 0.20)' }}
+                      aria-hidden="true"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="4" y="5.5" width="16" height="14.5" rx="2.2" stroke="#B88A1B" strokeWidth="1.4"/>
+                        <path d="M8 3.5V7M16 3.5V7M4 9.5H20" stroke="#B88A1B" strokeWidth="1.4" strokeLinecap="round"/>
+                        <path d="M8.2 13H11M8.2 16H14.2" stroke="#C89D3C" strokeWidth="1.2" strokeLinecap="round"/>
+                      </svg>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#7A5A12]">Mantenimiento y retiro</p>
+                      <p className="mt-1 text-[12px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
+                        Como beneficio por tu constancia, en el estudio el retiro es <strong className="font-bold text-[#7A5A12]">gratuito hasta los 30 días</strong> desde tu última cita completada. Han pasado <strong className="font-bold text-[#7A5A12]">{daysSinceLastCompleted} días</strong> ({lastCompletedSystemInfo.systemLabel}) hasta la fecha elegida, por lo que se ha sumado automáticamente al total estimado el <strong className="font-bold text-[#7A5A12]">retiro de {lastCompletedSystemInfo.option.title.replace(/^Retiro de\s*/i, '')}</strong> (S/. {lastCompletedSystemInfo.option.price.toFixed(2)}).
+                      </p>
+                      <label className="mt-3 flex items-start gap-2.5 cursor-pointer select-none rounded-xl px-2.5 py-2" style={{ background: 'rgba(255, 251, 242, 0.95)', border: '1px solid rgba(212,175,55,0.35)' }}>
+                        <input
+                          type="checkbox"
+                          checked={nailsCleanConfirmed}
+                          onChange={(e) => setNailsCleanConfirmed(e.target.checked)}
+                          className="mt-0.5 w-4 h-4 accent-[#C89D3C] rounded"
+                        />
+                        <span className="text-[11px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
+                          <span className="font-bold text-[#7A5A12]">Ya tengo mis uñas limpias</span> (sujeto a revisión en estudio)
+                          <span className="block text-[10px] text-[#8A6A1F]/85 mt-0.5">Si lo marcas, se descuenta este retiro del total al instante.</span>
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Acordeón de Servicios Adicionales */}
               <div className="rounded-2xl border border-[#5D3704]/25 bg-[#F5EBE1]/70 backdrop-blur-xs overflow-hidden">
                 <button
