@@ -367,8 +367,101 @@ export const BookingModal: React.FC = () => {
   const isSpecialSchedule = SPECIAL_TIME_SLOTS.includes(selectedSlot);
   const specialScheduleFee = isSpecialSchedule ? 20 : 0;
 
+  // Birthday roulette discount application
+  const { currentUser } = useApp();
+  const [applyBirthdayDiscount, setApplyBirthdayDiscount] = useState<boolean>(false);
+  const [nailsCleanConfirmed, setNailsCleanConfirmed] = useState<boolean>(false);
+
+  // Última cita completada de la clienta (por usuario/email/teléfono). Se usa para mantenimiento/retiro automático.
+  const lastCompletedAppointment = useMemo(() => {
+    if (!currentUser) return null;
+    const matchesUser = (apt: Appointment) => {
+      if (currentUser.id && (apt as any).userId === currentUser.id) return true;
+      if (currentUser.email && apt.clientEmail?.toLowerCase() === currentUser.email.toLowerCase()) return true;
+      if (currentUser.phone && apt.clientPhone && String(apt.clientPhone).replace(/\D/g, '').includes(String(currentUser.phone).replace(/\D/g, ''))) return true;
+      return false;
+    };
+    const completed = appointments.filter((apt) => {
+      if (apt.status !== 'completed') return false;
+      if (!matchesUser(apt)) return false;
+      // Ignorar retiros/press-on: no representan un "sistema" puesto en la uña.
+      if (apt.serviceType === 'removal') return false;
+      if ((apt as any).serviceType === 'press_on' || apt.pressOnDetails) return false;
+      return true;
+    });
+    completed.sort((a, b) => {
+      const da = new Date(`${a.date}T${a.timeSlot || '00:00'}`).getTime();
+      const db = new Date(`${b.date}T${b.timeSlot || '00:00'}`).getTime();
+      if (db !== da) return db - da;
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    });
+    return completed[0] || null;
+  }, [appointments, currentUser]);
+
+  const lastCompletedSystemInfo = useMemo(() => {
+    if (!lastCompletedAppointment) return null;
+    const rawSystem = String(lastCompletedAppointment.customDetails?.system || '').toLowerCase().trim();
+    const serviceName = String(lastCompletedAppointment.serviceName || '').toLowerCase();
+    const promoTitle = String(lastCompletedAppointment.promoDesignTitle || '').toLowerCase();
+    const hint = `${rawSystem} ${serviceName} ${promoTitle}`;
+
+    let removalOptionId: 'gel' | 'sistemas' | 'acrilico' | null = null;
+    let systemLabel = '';
+
+    if (rawSystem.includes('acril')) {
+      removalOptionId = 'acrilico';
+      systemLabel = 'Acrílico';
+    } else if (rawSystem === 'esmaltado_gel' || rawSystem === 'gel' || rawSystem.includes('esmaltado')) {
+      removalOptionId = 'gel';
+      systemLabel = 'Gel';
+    } else if (rawSystem === 'softgel' || rawSystem === 'polygel' || rawSystem === 'builder_gel' || rawSystem === 'builder' || rawSystem === 'rubber') {
+      removalOptionId = 'sistemas';
+      systemLabel = rawSystem === 'softgel' ? 'Soft Gel' : rawSystem === 'polygel' ? 'Polygel' : rawSystem === 'rubber' ? 'Rubber' : 'Builder Gel';
+    } else if (lastCompletedAppointment.serviceType === 'promotion') {
+      // Promos del estudio: Softgel / Polygel / Builder Gel.
+      removalOptionId = 'sistemas';
+      systemLabel = 'Soft Gel/Polygel/Builder';
+    } else if (hint.includes('acril')) {
+      removalOptionId = 'acrilico';
+      systemLabel = 'Acrílico';
+    } else if (hint.includes('softgel') || hint.includes('polygel') || hint.includes('builder')) {
+      removalOptionId = 'sistemas';
+      systemLabel = 'Soft Gel/Polygel/Builder';
+    } else if (hint.includes('esmaltado') || (hint.includes('gel') && !hint.includes('softgel'))) {
+      removalOptionId = 'gel';
+      systemLabel = 'Gel';
+    }
+
+    if (!removalOptionId) return null;
+    const option = removalOptions.find((o) => o.id === removalOptionId) || null;
+    if (!option) return null;
+    return { removalOptionId, systemLabel, option };
+  }, [lastCompletedAppointment, removalOptions]);
+
+  const daysSinceLastCompleted = useMemo(() => {
+    if (!lastCompletedAppointment?.date || !selectedDate) return null;
+    const last = new Date(`${lastCompletedAppointment.date}T12:00:00`);
+    const next = new Date(`${selectedDate}T12:00:00`);
+    if (Number.isNaN(last.getTime()) || Number.isNaN(next.getTime())) return null;
+    return Math.round((next.getTime() - last.getTime()) / 86400000);
+  }, [lastCompletedAppointment, selectedDate]);
+
+  const autoRemovalApplies = useMemo(() => {
+    if (!lastCompletedSystemInfo) return false;
+    if (daysSinceLastCompleted == null) return false;
+    if (bookingServiceType === 'removal') return false; // ya está reservando un retiro
+    return daysSinceLastCompleted >= 31 && daysSinceLastCompleted <= 61;
+  }, [lastCompletedSystemInfo, daysSinceLastCompleted, bookingServiceType]);
+
+  const autoRemovalFee = autoRemovalApplies && !nailsCleanConfirmed ? (lastCompletedSystemInfo?.option.price || 0) : 0;
+
+  // Si cambia la fecha y ya no aplica, limpiamos el check para no arrastrar estado.
+  useEffect(() => {
+    if (!autoRemovalApplies && nailsCleanConfirmed) setNailsCleanConfirmed(false);
+  }, [autoRemovalApplies, nailsCleanConfirmed]);
+
   // Total price calculation with dynamic additionals and special schedule included
-  // Formula: Total Estimado = (Precio Base del Nivel de Complejidad seleccionado) + (Suma de los Adicionales marcados)
+  // Formula: Total Estimado = (Precio Base del Nivel de Complejidad seleccionado) + (Suma de los Adicionales marcados) + (Retiro automático por antigüedad, si aplica)
   const totalPrice = useMemo(() => {
     let basePrice = 0;
     if (bookingServiceType === 'removal') {
@@ -380,7 +473,7 @@ export const BookingModal: React.FC = () => {
       basePrice = baseLevelPrice + (selectedShape?.extraCost || 0) + (selectedLength?.extraCost || 0);
     }
 
-    return basePrice + additionalsTotal + specialScheduleFee;
+    return basePrice + additionalsTotal + specialScheduleFee + autoRemovalFee;
   }, [
     bookingServiceType,
     removalType,
@@ -392,11 +485,8 @@ export const BookingModal: React.FC = () => {
     specialScheduleFee,
     selectedShape,
     selectedLength,
+    autoRemovalFee,
   ]);
-
-  // Birthday roulette discount application
-  const { currentUser } = useApp();
-  const [applyBirthdayDiscount, setApplyBirthdayDiscount] = useState<boolean>(false);
 
   const birthdayDiscount = useMemo(() => {
     if (!applyBirthdayDiscount || !currentUser?.roulettePrize) {
@@ -1768,6 +1858,74 @@ export const BookingModal: React.FC = () => {
                 </div>
               </div>
 
+              {/* Aviso de mantenimiento / retiro por antigüedad (basado en última cita completada) */}
+              {lastCompletedAppointment && daysSinceLastCompleted != null && bookingServiceType !== 'removal' && (
+                <div
+                  className="rounded-2xl p-3.5 sm:p-4"
+                  style={{
+                    background: 'linear-gradient(180deg, #FFFDF8 0%, #FBF5E8 100%)',
+                    border: '1px solid rgba(212, 175, 55, 0.55)',
+                    boxShadow: '0 0 0 1px rgba(255, 244, 214, 0.9), 0 8px 24px rgba(212, 175, 55, 0.12), 0 0 18px rgba(232, 201, 120, 0.18)',
+                  }}
+                >
+                  <div className="flex items-start gap-3">
+                    <div
+                      className="shrink-0 w-9 h-9 rounded-full flex items-center justify-center"
+                      style={{
+                        background: 'radial-gradient(circle at 30% 30%, #FFF6D8, #F3E3B2)',
+                        border: '1px solid rgba(212,175,55,0.45)',
+                        boxShadow: '0 0 10px rgba(232, 201, 120, 0.35)',
+                      }}
+                    >
+                      <Sparkles className="w-4 h-4 text-[#B88A1B]" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#7A5A12]">
+                        Recordatorio de mantenimiento
+                      </p>
+                      <p className="mt-1 text-[12px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
+                        Han pasado <strong className="font-bold text-[#7A5A12]">{daysSinceLastCompleted} día{daysSinceLastCompleted === 1 ? '' : 's'}</strong> desde tu última cita completada
+                        {lastCompletedSystemInfo?.systemLabel ? <> ({lastCompletedSystemInfo.systemLabel})</> : ''} hasta la fecha elegida para esta nueva cita.
+                      </p>
+
+                      {autoRemovalApplies && lastCompletedSystemInfo && (
+                        <div className="mt-3 space-y-2.5">
+                          <p className="text-[12px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
+                            Como tu cita cae entre el día 31 y 61 desde tu último servicio, se agregó automáticamente el <strong className="font-bold text-[#7A5A12]">retiro de {lastCompletedSystemInfo.option.title.replace(/^Retiro de\s*/i, '')}</strong> (S/. {lastCompletedSystemInfo.option.price.toFixed(2)}) al total estimado.
+                          </p>
+                          <label className="flex items-start gap-2.5 cursor-pointer select-none rounded-xl px-2.5 py-2"
+                            style={{ background: 'rgba(255, 251, 242, 0.9)', border: '1px solid rgba(212,175,55,0.35)' }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={nailsCleanConfirmed}
+                              onChange={(e) => setNailsCleanConfirmed(e.target.checked)}
+                              className="mt-0.5 w-4 h-4 accent-[#C89D3C] rounded"
+                            />
+                            <span className="text-[11px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
+                              <span className="font-bold text-[#7A5A12]">Ya tengo mis uñas limpias</span> (sujeto a revisión en estudio)
+                              <span className="block text-[10px] text-[#8A6A1F]/80 mt-0.5">Si lo marcas, se quita este cobro de retiro del total al instante.</span>
+                            </span>
+                          </label>
+                        </div>
+                      )}
+
+                      {!autoRemovalApplies && daysSinceLastCompleted >= 25 && daysSinceLastCompleted <= 30 && (
+                        <p className="mt-2 text-[12px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
+                          Estás a pocos días de cumplir 30 días desde tu último servicio. Te recomendamos agendar dentro de este periodo para mantener tus uñas en óptimas condiciones.
+                        </p>
+                      )}
+
+                      {!autoRemovalApplies && daysSinceLastCompleted > 61 && (
+                        <p className="mt-2 text-[11px] font-['Marcellus'] text-[#8A6A1F]/90 leading-relaxed">
+                          Han pasado más de 61 días desde tu último servicio. No se asume un cobro automático por antigüedad; en estudio se evaluará el estado de tus uñas.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Banner informativo de alta demanda si hay horarios reservados */}
               {appointments.some((a) => a.date === selectedDate && a.status !== 'cancelled' && a.id !== pendingAptId) && (
                 <div className="p-2.5 rounded-xl bg-[#FAF4EB] border border-[#C5A059]/40 text-[11px] font-['Marcellus'] text-[#5D3704] flex items-center gap-2 shadow-2xs">
@@ -2256,6 +2414,12 @@ export const BookingModal: React.FC = () => {
                   <span>Total Estimado:</span>
                   <span className="font-bold font-mono">S/. {(confirmedApt?.totalPrice ?? finalPrice ?? 0).toFixed(2)}</span>
                 </div>
+                {autoRemovalFee > 0 && lastCompletedSystemInfo && (
+                  <div className="flex justify-between text-[#8A6A1F] text-[10px]">
+                    <span>Incluye retiro por antigüedad ({lastCompletedSystemInfo.systemLabel}):</span>
+                    <span className="font-bold font-mono">+S/. {autoRemovalFee.toFixed(2)}</span>
+                  </div>
+                )}
                 {clientDiscountAmount > 0 && (
                   <div className="flex justify-between text-[#8C6B1C]">
                     <span>Descuento clienta {clientDiscountPercent}% aplicado:</span>
@@ -2325,6 +2489,28 @@ export const BookingModal: React.FC = () => {
                     )}
                   </div>
                 </div>
+              )}
+
+              {autoRemovalApplies && lastCompletedSystemInfo && (
+                <label
+                  className="flex items-start gap-2.5 rounded-xl px-3 py-2 cursor-pointer select-none"
+                  style={{
+                    background: 'linear-gradient(180deg, #FFFDF8 0%, #FBF5E8 100%)',
+                    border: '1px solid rgba(212,175,55,0.45)',
+                    boxShadow: '0 0 10px rgba(232, 201, 120, 0.12)',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={nailsCleanConfirmed}
+                    onChange={(e) => setNailsCleanConfirmed(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 accent-[#C89D3C] rounded"
+                  />
+                  <span className="text-[10px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
+                    <span className="font-bold text-[#7A5A12]">Ya tengo mis uñas limpias</span> (sujeto a revisión en estudio).
+                    <span className="block text-[#8A6A1F]/85">Retiro por antigüedad ({lastCompletedSystemInfo.systemLabel}): {nailsCleanConfirmed ? 'no se cobrará' : `+S/. ${lastCompletedSystemInfo.option.price.toFixed(2)}`}</span>
+                  </span>
+                </label>
               )}
 
               <div className="flex items-center justify-between gap-2">
@@ -2453,6 +2639,28 @@ export const BookingModal: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            {autoRemovalApplies && lastCompletedSystemInfo && (
+              <label
+                className="hidden md:flex mt-2 items-start gap-2.5 rounded-xl px-3 py-2 cursor-pointer select-none"
+                style={{
+                  background: 'linear-gradient(180deg, #FFFDF8 0%, #FBF5E8 100%)',
+                  border: '1px solid rgba(212,175,55,0.45)',
+                  boxShadow: '0 0 10px rgba(232, 201, 120, 0.12)',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={nailsCleanConfirmed}
+                  onChange={(e) => setNailsCleanConfirmed(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-[#C89D3C] rounded"
+                />
+                <span className="text-[11px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
+                  <span className="font-bold text-[#7A5A12]">Ya tengo mis uñas limpias</span> (sujeto a revisión en estudio).{' '}
+                  <span className="text-[#8A6A1F]/85">Retiro por antigüedad ({lastCompletedSystemInfo.systemLabel}): {nailsCleanConfirmed ? 'no se cobrará' : `+S/. ${lastCompletedSystemInfo.option.price.toFixed(2)}`}</span>
+                </span>
+              </label>
+            )}
 
             {/* Escritorio: diseño original intacto */}
             <div className="hidden md:flex items-center justify-between gap-3">

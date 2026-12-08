@@ -240,6 +240,44 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
     });
   }, [appointments, currentUser]);
 
+  // Última cita completada (servicio/sistema) para recordatorio de mantenimiento.
+  const lastCompletedServiceApt = useMemo(() => {
+    const completed = userServiceAppointments.filter((apt) => apt.status === 'completed' && apt.serviceType !== 'removal');
+    completed.sort((a: any, b: any) => {
+      const da = new Date(`${a.date}T${a.timeSlot || '00:00'}`).getTime();
+      const db = new Date(`${b.date}T${b.timeSlot || '00:00'}`).getTime();
+      if (db !== da) return db - da;
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    });
+    return completed[0] || null;
+  }, [userServiceAppointments]);
+
+  const maintenanceReminder = useMemo(() => {
+    if (!lastCompletedServiceApt?.date) return null;
+    const last = new Date(`${lastCompletedServiceApt.date}T12:00:00`);
+    const today = new Date();
+    const todayNoon = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12, 0, 0);
+    if (Number.isNaN(last.getTime())) return null;
+    const days = Math.round((todayNoon.getTime() - last.getTime()) / 86400000);
+    const rawSystem = String((lastCompletedServiceApt as any).customDetails?.system || '').toLowerCase();
+    const hint = `${rawSystem} ${String(lastCompletedServiceApt.serviceName || '').toLowerCase()} ${String(lastCompletedServiceApt.promoDesignTitle || '').toLowerCase()}`;
+    let systemLabel = 'tu último sistema';
+    if (rawSystem.includes('acril')) systemLabel = 'Acrílico';
+    else if (rawSystem === 'softgel') systemLabel = 'Soft Gel';
+    else if (rawSystem === 'polygel') systemLabel = 'Polygel';
+    else if (rawSystem === 'builder_gel' || rawSystem === 'builder') systemLabel = 'Builder Gel';
+    else if (rawSystem === 'esmaltado_gel' || (rawSystem.includes('gel') && !rawSystem.includes('softgel'))) systemLabel = 'Gel';
+    else if (lastCompletedServiceApt.serviceType === 'promotion') systemLabel = 'Soft Gel/Polygel/Builder';
+    else if (hint.includes('acril')) systemLabel = 'Acrílico';
+    else if (hint.includes('softgel') || hint.includes('polygel') || hint.includes('builder')) systemLabel = 'Soft Gel/Polygel/Builder';
+
+    let tone: 'soon' | 'window' | 'late' | null = null;
+    if (days >= 25 && days <= 30) tone = 'soon';
+    else if (days >= 31 && days <= 61) tone = 'window';
+    else if (days > 61) tone = 'late';
+    return { days, systemLabel, tone, lastDate: lastCompletedServiceApt.date };
+  }, [lastCompletedServiceApt]);
+
   // Filtered Press On Orders (Includes Press-On Store Orders & Press-On Appointments; Excludes BeeCoins & Cuidado/Bienestar Store Items)
   const userPressOnOrders = useMemo(() => {
     if (!currentUser) return [];
@@ -1584,6 +1622,52 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
               /* VISTA 2: MIS CITAS & PEDIDOS (HISTORIAL Y RESEÑAS)             */
               /* ============================================================== */
               <div className="space-y-5 animate-fadeIn">
+                {maintenanceReminder && maintenanceReminder.tone && (
+                  <div
+                    className="rounded-2xl p-4"
+                    style={{
+                      background: 'linear-gradient(180deg, #FFFDF8 0%, #FBF5E8 100%)',
+                      border: '1px solid rgba(212, 175, 55, 0.55)',
+                      boxShadow: '0 0 0 1px rgba(255, 244, 214, 0.9), 0 10px 28px rgba(212, 175, 55, 0.12), 0 0 20px rgba(232, 201, 120, 0.18)',
+                    }}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div
+                        className="shrink-0 w-10 h-10 rounded-full flex items-center justify-center"
+                        style={{
+                          background: 'radial-gradient(circle at 30% 30%, #FFF6D8, #F3E3B2)',
+                          border: '1px solid rgba(212,175,55,0.45)',
+                          boxShadow: '0 0 12px rgba(232, 201, 120, 0.35)',
+                        }}
+                      >
+                        <span className="text-[#B88A1B] text-base leading-none">✦</span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#7A5A12]">
+                          Recordatorio de mantenimiento
+                        </p>
+                        <p className="mt-1 text-[12px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
+                          Han pasado <strong className="font-bold text-[#7A5A12]">{maintenanceReminder.days} día{maintenanceReminder.days === 1 ? '' : 's'}</strong> desde tu última cita completada ({maintenanceReminder.systemLabel}).
+                        </p>
+                        {maintenanceReminder.tone === 'soon' && (
+                          <p className="mt-1.5 text-[12px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
+                            Estás a pocos días de cumplir 30 días. Agenda tu mantenimiento dentro de este periodo para conservar tus uñas en óptimas condiciones.
+                          </p>
+                        )}
+                        {maintenanceReminder.tone === 'window' && (
+                          <p className="mt-1.5 text-[12px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
+                            Tu próxima reserva cae en la ventana de 31 a 61 días: al agendar se considerará automáticamente el retiro correspondiente a tu último sistema. Si llegas con las uñas limpias, podrás indicarlo al reservar para retirar ese cobro al instante (sujeto a revisión en estudio).
+                          </p>
+                        )}
+                        {maintenanceReminder.tone === 'late' && (
+                          <p className="mt-1.5 text-[12px] font-['Marcellus'] text-[#6B5316] leading-relaxed">
+                            Han pasado más de 61 días. No se asumirá un cobro automático por antigüedad; en estudio se evaluará el estado de tus uñas para definir el servicio adecuado.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {/* Filtros internos */}
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                   {([
