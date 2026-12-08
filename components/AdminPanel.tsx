@@ -685,6 +685,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     clientName: string;
     clientPhone: string;
     clientInstagram: string;
+    clientEmail: string;
+    clientUserId: string;
     serviceChoice: string;
     serviceChoiceLabel: string;
     serviceType: 'promotion' | 'custom' | 'removal';
@@ -712,6 +714,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     clientName: '',
     clientPhone: '',
     clientInstagram: '',
+    clientEmail: '',
+    clientUserId: '',
     serviceChoice: servicesCatalog[0] ? `service:${servicesCatalog[0].id}` : 'legacy:custom',
     serviceChoiceLabel: servicesCatalog[0]?.title || 'Servicio Personalizado',
     serviceType: 'custom',
@@ -736,6 +740,33 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     paymentMethod: 'yape',
     notes: '',
   });
+
+  const [showClientSuggestions, setShowClientSuggestions] = useState(false);
+  const clientNameSuggestions = useMemo(() => {
+    const q = appointmentForm.clientName.trim().toLowerCase();
+    if (!q) return [];
+    return (allUsers || [])
+      .filter((u: any) => {
+        const full = `${u.firstName || ''} ${u.lastName || ''}`.trim().toLowerCase();
+        const email = String(u.email || '').toLowerCase();
+        const phone = String(u.phone || '').toLowerCase();
+        return full.includes(q) || email.includes(q) || phone.includes(q);
+      })
+      .slice(0, 6);
+  }, [allUsers, appointmentForm.clientName]);
+
+  const selectRegisteredClient = (u: any) => {
+    const fullName = `${u.firstName || ''} ${u.lastName || ''}`.trim();
+    setAppointmentForm((p) => ({
+      ...p,
+      clientName: fullName || p.clientName,
+      clientPhone: u.phone || p.clientPhone,
+      clientInstagram: u.instagram || p.clientInstagram,
+      clientEmail: u.email || '',
+      clientUserId: u.id || '',
+    }));
+    setShowClientSuggestions(false);
+  };
 
   const selectedManualPromo = useMemo(
     () =>
@@ -1218,14 +1249,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       return matchesStatus && matchesSearch;
     })
     .sort((a, b) => {
-      // Más nueva arriba -> más antigua abajo (fecha/hora de cita; fallback createdAt)
+      // Más recientes/recién creadas arriba; más antiguas abajo.
+      const ca = new Date(a.createdAt || 0).getTime();
+      const cb = new Date(b.createdAt || 0).getTime();
+      if (cb !== ca) return cb - ca;
       const da = String(a.date || '').trim();
       const db = String(b.date || '').trim();
-      if (da !== db) return db.localeCompare(da); // YYYY-MM-DD lexicographic desc
-      const ta = slotToMinutes(a.timeSlot);
-      const tb = slotToMinutes(b.timeSlot);
-      if (ta !== tb) return tb - ta;
-      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+      if (da !== db) return db.localeCompare(da);
+      return slotToMinutes(b.timeSlot) - slotToMinutes(a.timeSlot);
     });
 
   // Filtered Users List for user_accounts and loyalty_vip tabs
@@ -1248,6 +1279,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       clientName: '',
       clientPhone: '+51 ',
       clientInstagram: '',
+      clientEmail: '',
+      clientUserId: '',
       serviceChoice: servicesCatalog[0] ? `service:${servicesCatalog[0].id}` : 'legacy:custom',
       serviceChoiceLabel: servicesCatalog[0]?.title || 'Servicio Personalizado',
       serviceType: 'custom',
@@ -1299,6 +1332,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       clientName: apt.clientName,
       clientPhone: apt.clientPhone,
       clientInstagram: apt.clientInstagram || '',
+      clientEmail: apt.clientEmail || '',
+      clientUserId: (apt as any).userId || '',
       serviceChoice,
       serviceChoiceLabel,
       serviceType: apt.serviceType,
@@ -1387,11 +1422,32 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       : selectedService?.id === 'retiro_sistema' || !!selectedService?.removalOptions?.length
       ? 'removal'
       : 'custom';
+    const normalizeServiceSystemId = (srv?: { id?: string; title?: string }) => {
+      const id = String(srv?.id || '').trim().toLowerCase();
+      const title = String(srv?.title || '').trim().toLowerCase();
+      const hint = `${id} ${title}`;
+      if (id === 'softgel' || title.includes('soft gel') || title.includes('softgel')) return 'softgel';
+      if (id === 'polygel' || title.includes('polygel')) return 'polygel';
+      if (id === 'builder_gel' || id === 'builder' || title.includes('builder')) return 'builder_gel';
+      if (id === 'acrilico' || title.includes('acril')) return 'acrilico';
+      if (id === 'esmaltado_gel' || title.includes('esmaltado')) return 'esmaltado_gel';
+      if (id === 'rubber' || title.includes('rubber')) return 'rubber';
+      if (hint.includes('press')) return '';
+      return ''; // desconocido: no guardar ID interno
+    };
+    const inferRemovalType = (srv?: { id?: string; title?: string }): 'gel' | 'sistemas' | 'acrilico' => {
+      const hint = `${String(srv?.id || '')} ${String(srv?.title || '')}`.toLowerCase();
+      if (hint.includes('acril')) return 'acrilico';
+      if (hint.includes('sistema') || hint.includes('polygel') || hint.includes('builder') || hint.includes('softgel')) return 'sistemas';
+      if (hint.includes('gel')) return 'gel';
+      return 'sistemas';
+    };
+    const selectedServiceTitle = (selectedService?.title || '').trim();
     const designFields = {
       level: appointmentForm.designLevel,
       system: isPromo
         ? selectedPromo?.recommendedSystem || 'Sistema'
-        : selectedService?.id || appointmentForm.serviceChoiceLabel,
+        : (normalizeServiceSystemId(selectedService) || selectedServiceTitle || appointmentForm.serviceChoiceLabel),
       shape: appointmentForm.nailShapeId,
       lengthId: appointmentForm.nailLengthId,
       addons: {
@@ -1414,6 +1470,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       clientName: appointmentForm.clientName.trim(),
       clientPhone: appointmentForm.clientPhone.trim(),
       clientInstagram: appointmentForm.clientInstagram.trim() || undefined,
+      clientEmail: appointmentForm.clientEmail.trim() || undefined,
+      ...(appointmentForm.clientUserId.trim() ? { userId: appointmentForm.clientUserId.trim() } : {}),
       serviceType,
       promoDesignId: isPromo ? selectedPromo?.id || undefined : undefined,
       promoDesignTitle: isPromo ? selectedPromo?.title || appointmentForm.serviceChoiceLabel : undefined,
@@ -1435,9 +1493,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
             price: selectedPromo?.price ?? existingAppointment?.promoCompanion?.price,
           }
         : undefined,
-      serviceName: isPromo ? undefined : selectedService?.title || appointmentForm.serviceChoiceLabel,
+      serviceName: isPromo ? undefined : (selectedServiceTitle || appointmentForm.serviceChoiceLabel),
       customDetails: designFields,
-      removalDetails: serviceType === 'removal' ? { type: 'sistemas', spaManicure: false } : undefined,
+      removalDetails: serviceType === 'removal' ? { type: inferRemovalType(selectedService), spaManicure: false } : undefined,
       date: appointmentForm.date,
       timeSlot: appointmentForm.timeSlot,
       locationType: appointmentForm.locationType,
@@ -7417,18 +7475,51 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
 
             <form onSubmit={handleSaveAppointment} className="p-6 overflow-y-auto space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
+                <div className="relative">
                   <label className="block font-semibold text-[#48372A] mb-1">
                     Nombre de la Clienta *
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="Ej: Luciana Morales"
+                    placeholder="Buscar cuenta registrada o escribir nombre..."
                     value={appointmentForm.clientName}
-                    onChange={(e) => setAppointmentForm((p) => ({ ...p, clientName: e.target.value }))}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setAppointmentForm((p) => ({ ...p, clientName: v, clientUserId: '', clientEmail: '' }));
+                      setShowClientSuggestions(true);
+                    }}
+                    onFocus={() => setShowClientSuggestions(true)}
+                    onBlur={() => setTimeout(() => setShowClientSuggestions(false), 150)}
                     className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
+                    autoComplete="off"
                   />
+                  {showClientSuggestions && clientNameSuggestions.length > 0 && (
+                    <div className="absolute z-20 mt-1 w-full rounded-xl border border-[#E7DCCB] bg-[#FFFDF8] shadow-lg overflow-hidden max-h-56 overflow-y-auto">
+                      {clientNameSuggestions.map((u: any) => {
+                        const fullName = `${u.firstName || ''} ${u.lastName || ''}`.trim() || 'Sin nombre';
+                        return (
+                          <button
+                            key={u.id || `${u.email}-${u.phone}`}
+                            type="button"
+                            onMouseDown={(ev) => ev.preventDefault()}
+                            onClick={() => selectRegisteredClient(u)}
+                            className="w-full text-left px-3 py-2.5 hover:bg-[#FBF5E8] border-b last:border-b-0 border-[#EFE5D7] cursor-pointer"
+                          >
+                            <p className="text-[11px] font-semibold text-[#3E2C20]">{fullName}</p>
+                            <p className="text-[10px] text-[#7A6758] font-mono">
+                              {u.email || 'Sin correo'}{u.phone ? ` · ${u.phone}` : ''}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {appointmentForm.clientUserId && (
+                    <p className="mt-1 text-[10px] text-[#7A5A12] font-['Marcellus']">
+                      Cuenta vinculada: {appointmentForm.clientEmail || 'registrada'} (historial de mantenimiento activo)
+                    </p>
+                  )}
                 </div>
 
                 <div>
