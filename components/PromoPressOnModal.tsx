@@ -515,7 +515,7 @@ export const PromoPressOnModal: React.FC = () => {
         serviceType: 'promotion',
         promoDesignId: selectedPromoPressOnDesign.id,
         promoDesignTitle: orderSetName,
-        date: new Date().toISOString().split('T')[0],
+        date: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()),
         timeSlot: 'Por coordinar',
         locationType: deliveryType === 'studio' ? 'studio' : 'home',
         homeAddress: deliveryType === 'delivery'

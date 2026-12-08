@@ -671,7 +671,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
         : activeTabMode === 'catalog'
         ? `Press On: ${currentSet.name}`
         : 'Press On: Pedido Personalizado',
-      date: new Date().toISOString().split('T')[0],
+      date: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()),
       timeSlot: 'Press On Order',
       locationType: deliveryType === 'studio' ? 'studio' : 'home',
       homeAddress: deliveryType === 'delivery' ? addressFormatted : undefined,

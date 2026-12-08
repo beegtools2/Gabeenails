@@ -472,33 +472,34 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     title?: string;
   } | null>(null);
 
-  // Reagendar cita (admin)
-  const REGULAR_TIME_SLOTS = ['09:30', '11:30', '13:30', '15:30', '17:30', '19:30'];
-  const SPECIAL_TIME_SLOTS = ['21:30', '23:00', '01:00', '03:00', '05:00', '07:00'];
+  // Reagendar cita (admin) - mismos horarios exactos que el flujo de reserva
+  const REGULAR_TIME_SLOTS = ['09:30 AM', '12:00 PM', '02:30 PM', '05:00 PM', '07:30 PM'];
+  const SPECIAL_TIME_SLOTS = ['07:00 AM', '10:00 PM'];
+  const normalizeSlot = (value: string | undefined | null) => String(value || '').trim().replace(/\s+/g, ' ').toUpperCase();
+  const sameSlot = (a: string | undefined | null, b: string | undefined | null) => normalizeSlot(a) === normalizeSlot(b);
   const [rescheduleModal, setRescheduleModal] = useState<{
     appointmentId: string;
     date: string;
     timeSlot: string;
   } | null>(null);
 
-  const getLocalIsoDate = (d: Date) => {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  };
   const rescheduleDates = useMemo(() => {
-    const today = new Date();
+    const todayIso = formatLocalIsoDate(new Date()); // YYYY-MM-DD en America/Lima
+    const [ty, tm, td] = todayIso.split('-').map(Number);
+    const base = new Date(Date.UTC(ty, tm - 1, td, 12, 0, 0));
     const arr: { iso: string; label: string; dayName: string; dayNum: string; month: string }[] = [];
     for (let i = 0; i < 21; i++) {
-      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
-      const iso = getLocalIsoDate(d);
+      const d = new Date(base);
+      d.setUTCDate(base.getUTCDate() + i);
+      const iso = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+      // Mostrar etiquetas en zona Lima (no UTC del navegador)
+      const labelDate = new Date(`${iso}T12:00:00-05:00`);
       arr.push({
         iso,
-        label: d.toLocaleDateString('es-PE', { weekday: 'short', day: '2-digit', month: 'short' }),
-        dayName: d.toLocaleDateString('es-PE', { weekday: 'short' }).replace('.', ''),
-        dayNum: d.toLocaleDateString('es-PE', { day: '2-digit' }),
-        month: d.toLocaleDateString('es-PE', { month: 'short' }).replace('.', ''),
+        label: labelDate.toLocaleDateString('es-PE', { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'America/Lima' }),
+        dayName: labelDate.toLocaleDateString('es-PE', { weekday: 'short', timeZone: 'America/Lima' }).replace('.', ''),
+        dayNum: labelDate.toLocaleDateString('es-PE', { day: '2-digit', timeZone: 'America/Lima' }),
+        month: labelDate.toLocaleDateString('es-PE', { month: 'short', timeZone: 'America/Lima' }).replace('.', ''),
       });
     }
     return arr;
@@ -507,7 +508,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
   const openRescheduleModal = (apt: Appointment) => {
     setRescheduleModal({
       appointmentId: apt.id,
-      date: apt.date || getLocalIsoDate(new Date()),
+      date: apt.date || formatLocalIsoDate(new Date()),
       timeSlot: apt.timeSlot || '',
     });
   };
@@ -516,18 +517,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     if (!rescheduleModal) return;
     const apt = appointments.find((a) => a.id === rescheduleModal.appointmentId);
     if (!apt) { setRescheduleModal(null); return; }
-    if (!rescheduleModal.date || !rescheduleModal.timeSlot) return;
-    // Seguridad: no permitir guardar si el slot está ocupado por otra cita.
+    const nextDate = String(rescheduleModal.date || '').trim();
+    const nextSlot = String(rescheduleModal.timeSlot || '').trim();
+    if (!nextDate || !nextSlot) return;
+    // Seguridad: no permitir guardar si el slot está ocupado por otra cita (comparación exacta fecha YYYY-MM-DD + hora normalizada).
     const occupied = appointments.some((a) =>
       a.id !== apt.id &&
-      a.date === rescheduleModal.date &&
-      a.timeSlot === rescheduleModal.timeSlot &&
+      String(a.date || '').trim() === nextDate &&
+      sameSlot(a.timeSlot, nextSlot) &&
       a.status !== 'cancelled'
     );
-    const disabled = (settings.disabledPresencialTimeSlots?.[rescheduleModal.date] || []).includes(rescheduleModal.timeSlot);
+    const disabled = (settings.disabledPresencialTimeSlots?.[nextDate] || []).some((s) => sameSlot(s, nextSlot));
     if (occupied || disabled) return;
-    updateAppointment(apt.id, { date: rescheduleModal.date, timeSlot: rescheduleModal.timeSlot });
-    triggerToast(`✅ Cita #${apt.code} reagendada a ${rescheduleModal.date} ${rescheduleModal.timeSlot}.`);
+    updateAppointment(apt.id, { date: nextDate, timeSlot: nextSlot });
+    triggerToast(`✅ Cita #${apt.code} reagendada a ${nextDate} ${nextSlot}.`);
     setRescheduleModal(null);
   };
 
@@ -722,7 +725,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     companionLevel: 'moderado',
     paymentOperationNumber: '',
     referencePhoto: '',
-    date: new Date().toISOString().split('T')[0],
+    date: formatLocalIsoDate(new Date()),
     timeSlot: '02:30 PM',
     locationType: 'studio',
     homeAddress: '',
@@ -1239,7 +1242,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       companionLevel: 'moderado',
       paymentOperationNumber: '',
       referencePhoto: '',
-      date: new Date().toISOString().split('T')[0],
+      date: formatLocalIsoDate(new Date()),
       timeSlot: '02:30 PM',
       locationType: 'studio',
       homeAddress: '',
@@ -10485,19 +10488,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       {rescheduleModal && (() => {
         const apt = appointments.find((a) => a.id === rescheduleModal.appointmentId);
         if (!apt) return null;
-        const selectedDate = rescheduleModal.date;
-        const isDateDisabled = (settings.disabledPresencialDates || []).includes(selectedDate);
+        const selectedDate = String(rescheduleModal.date || '').trim();
+        const isDateDisabled = (settings.disabledPresencialDates || []).map((d) => String(d).trim()).includes(selectedDate);
         const disabledSlots = settings.disabledPresencialTimeSlots?.[selectedDate] || [];
         const renderSlot = (slot: string, special = false) => {
-          const isDisabledBySettings = disabledSlots.includes(slot) || isDateDisabled;
+          const isDisabledBySettings = disabledSlots.some((s) => sameSlot(s, slot)) || isDateDisabled;
           const isOccupiedByOther = appointments.some((a) =>
             a.id !== apt.id &&
-            a.date === selectedDate &&
-            a.timeSlot === slot &&
+            String(a.date || '').trim() === selectedDate &&
+            sameSlot(a.timeSlot, slot) &&
             a.status !== 'cancelled'
           );
-          const isCurrent = apt.date === selectedDate && apt.timeSlot === slot;
-          const isSelected = rescheduleModal.timeSlot === slot;
+          const isCurrent = String(apt.date || '').trim() === selectedDate && sameSlot(apt.timeSlot, slot);
+          const isSelected = sameSlot(rescheduleModal.timeSlot, slot);
           const blocked = isDisabledBySettings || isOccupiedByOther;
           return (
             <button
@@ -10525,10 +10528,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
           );
         };
 
-        const canConfirm = !!rescheduleModal.date && !!rescheduleModal.timeSlot && !isDateDisabled &&
-          !disabledSlots.includes(rescheduleModal.timeSlot) &&
-          !appointments.some((a) => a.id !== apt.id && a.date === selectedDate && a.timeSlot === rescheduleModal.timeSlot && a.status !== 'cancelled') &&
-          !(apt.date === rescheduleModal.date && apt.timeSlot === rescheduleModal.timeSlot);
+        const canConfirm = !!selectedDate && !!String(rescheduleModal.timeSlot || '').trim() && !isDateDisabled &&
+          !disabledSlots.some((s) => sameSlot(s, rescheduleModal.timeSlot)) &&
+          !appointments.some((a) => a.id !== apt.id && String(a.date || '').trim() === selectedDate && sameSlot(a.timeSlot, rescheduleModal.timeSlot) && a.status !== 'cancelled') &&
+          !(String(apt.date || '').trim() === selectedDate && sameSlot(apt.timeSlot, rescheduleModal.timeSlot));
 
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">

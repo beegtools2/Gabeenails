@@ -389,9 +389,18 @@ export const BookingModal: React.FC = () => {
       if ((apt as any).serviceType === 'press_on' || apt.pressOnDetails) return false;
       return true;
     });
+    const slotToTs = (dateStr?: string, slot?: string) => {
+      const d = String(dateStr || '').trim();
+      const t = String(slot || '').trim();
+      const m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+      let hh = 0; let mm = 0;
+      if (m) { hh = parseInt(m[1], 10) % 12; if (m[3].toUpperCase() === 'PM') hh += 12; mm = parseInt(m[2], 10); }
+      const ts = new Date(`${d}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00-05:00`).getTime(); // Lima
+      return Number.isNaN(ts) ? 0 : ts;
+    };
     completed.sort((a, b) => {
-      const da = new Date(`${a.date}T${a.timeSlot || '00:00'}`).getTime();
-      const db = new Date(`${b.date}T${b.timeSlot || '00:00'}`).getTime();
+      const da = slotToTs(a.date, a.timeSlot);
+      const db = slotToTs(b.date, b.timeSlot);
       if (db !== da) return db - da;
       return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
     });
