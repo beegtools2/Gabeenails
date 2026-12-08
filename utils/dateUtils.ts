@@ -1,26 +1,45 @@
 /**
- * Date Utilities for Local Timezone (Peru GMT-5 / Local Browser)
+ * Date Utilities for Peru (America/Lima).
  * Prevents UTC offset shifts when converting between Date objects and "YYYY-MM-DD" strings.
  */
 
-/**
- * Formats a Date object as "YYYY-MM-DD" using local year, month, and day.
- * Avoids toISOString() which converts to UTC and shifts dates back 1 day in negative timezones.
- */
+const LIMA_TZ = 'America/Lima';
+
+/** Returns "YYYY-MM-DD" for the given instant in America/Lima (never UTC-shifted). */
 export function formatLocalIsoDate(date: Date = new Date()): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  // en-CA yields YYYY-MM-DD
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: LIMA_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
 }
 
-/**
- * Returns tomorrow's date formatted as "YYYY-MM-DD" in local time.
- */
+/** Today's date as YYYY-MM-DD in America/Lima. */
+export function getLocalTodayIso(): string {
+  return formatLocalIsoDate(new Date());
+}
+
+/** Returns tomorrow's date formatted as "YYYY-MM-DD" in America/Lima. */
 export function getLocalTomorrowIso(): string {
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  return formatLocalIsoDate(tomorrow);
+  // Build from Lima "today" at noon to avoid DST/edge issues, then +1 day.
+  const todayIso = getLocalTodayIso();
+  const [y, m, d] = todayIso.split('-').map(Number);
+  const base = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  base.setUTCDate(base.getUTCDate() + 1);
+  const yy = base.getUTCFullYear();
+  const mm = String(base.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(base.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+/** Normalize a time slot string for exact comparisons (trim + collapse spaces + uppercase AM/PM). */
+export function normalizeTimeSlot(value: string | undefined | null): string {
+  return String(value || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toUpperCase();
 }
 
 /**
