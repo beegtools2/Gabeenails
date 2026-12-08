@@ -1214,9 +1214,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     const cd = apt.customDetails;
     const systemLabel = cd?.system ? (SERVICE_SYSTEM_LABELS[cd.system] || cd.system) : '';
     const isEsmaltado = cd?.system === 'esmaltado_gel';
+    const literalServiceName = (() => {
+      const v = String(apt.serviceName || '').trim();
+      if (v && !/^srv[-_]/i.test(v)) return v;
+      return '';
+    })();
     return (
       <div className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E7DDCE] text-[11px] space-y-1 mt-1 font-['Marcellus']">
-        <p>• <strong>Servicio:</strong> {isEsmaltado ? 'Esmaltado en gel' : (systemLabel || apt.serviceName || 'Nuestros Servicios')}</p>
+        <p>• <strong>Servicio:</strong> {literalServiceName || systemLabel || (isEsmaltado ? 'Esmaltado en gel' : 'Nuestros Servicios')}</p>
         {cd?.level && <p>• <strong>Complejidad del Diseño:</strong> {cd.level === 'sencillo' ? 'Sutil (S)' : cd.level === 'complejo' ? 'Complejo (C)' : 'Moderado (M)'}</p>}
         {cd?.shape && <p>• <strong>Forma de la uña:</strong> {NAIL_SHAPES.find((s) => s.id === cd.shape)?.name || cd.shape}</p>}
         {cd?.lengthId && <p>• <strong>Largo de la uña:</strong> {NAIL_LENGTHS.find((l) => l.id === cd.lengthId)?.range?.replace(' - ', ' | ') || cd.lengthId}</p>}
@@ -2924,7 +2929,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                           if (apt.serviceType === 'promotion') {
                             return clean(apt.promoDesignTitle) || clean(apt.serviceName) || 'Promoción';
                           }
-                          if (apt.serviceType === 'removal' || apt.removalDetails) {
+                          if (apt.serviceType === 'removal') {
                             const rem = REMOVAL_SERVICE_OPTIONS.find((o) => o.id === apt.removalDetails?.type)?.title;
                             return clean(rem) || clean(apt.serviceName) || 'Retiro de Sistema';
                           }
