@@ -372,17 +372,28 @@ export const BookingModal: React.FC = () => {
   const [applyBirthdayDiscount, setApplyBirthdayDiscount] = useState<boolean>(false);
   const [nailsCleanConfirmed, setNailsCleanConfirmed] = useState<boolean>(false);
 
-  // Última cita completada de la clienta (por usuario/email/teléfono). Se usa para mantenimiento/retiro automático.
+    // Última cita ATENDIDA (completed) vinculada a la clienta logueada. Se usa para mantenimiento/retiro automático.
   const lastCompletedAppointment = useMemo(() => {
     if (!currentUser) return null;
+    const norm = (v: any) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const digits = (v: any) => String(v || '').replace(/\D/g, '');
+    const currentName = norm(`${(currentUser as any).firstName || ''} ${(currentUser as any).lastName || ''}`) || norm((currentUser as any).name);
+    const currentEmail = norm((currentUser as any).email);
+    const currentPhone = digits((currentUser as any).phone);
+    const currentId = String((currentUser as any).id || '').trim();
     const matchesUser = (apt: Appointment) => {
-      if (currentUser.id && (apt as any).userId === currentUser.id) return true;
-      if (currentUser.email && apt.clientEmail?.toLowerCase() === currentUser.email.toLowerCase()) return true;
-      if (currentUser.phone && apt.clientPhone && String(apt.clientPhone).replace(/\D/g, '').includes(String(currentUser.phone).replace(/\D/g, ''))) return true;
+      const aptUserId = String((apt as any).userId || '').trim();
+      if (currentId && aptUserId && aptUserId === currentId) return true;
+      const aptEmail = norm((apt as any).clientEmail);
+      if (currentEmail && aptEmail && aptEmail === currentEmail) return true;
+      const aptPhone = digits((apt as any).clientPhone);
+      if (currentPhone && aptPhone && (aptPhone.endsWith(currentPhone.slice(-9)) || currentPhone.endsWith(aptPhone.slice(-9)))) return true;
+      const aptName = norm((apt as any).clientName);
+      if (currentName && aptName && aptName === currentName) return true;
       return false;
     };
     const completed = appointments.filter((apt) => {
-      if (apt.status !== 'completed') return false;
+      if (String(apt.status || '').toLowerCase() !== 'completed') return false; // ATENDIDA
       if (!matchesUser(apt)) return false;
       // Ignorar retiros/press-on: no representan un "sistema" puesto en la uña.
       if (apt.serviceType === 'removal') return false;
@@ -427,30 +438,36 @@ export const BookingModal: React.FC = () => {
       removalOptionId = 'sistemas';
       systemLabel = rawSystem === 'softgel' ? 'Soft Gel' : rawSystem === 'polygel' ? 'Polygel' : rawSystem === 'rubber' ? 'Rubber' : 'Builder Gel';
     } else if (lastCompletedAppointment.serviceType === 'promotion') {
-      // Promos del estudio: Softgel / Polygel / Builder Gel.
       removalOptionId = 'sistemas';
       systemLabel = 'Soft Gel/Polygel/Builder';
     } else if (hint.includes('acril')) {
       removalOptionId = 'acrilico';
       systemLabel = 'Acrílico';
-    } else if (hint.includes('softgel') || hint.includes('polygel') || hint.includes('builder')) {
+    } else if (hint.includes('softgel') || hint.includes('polygel') || hint.includes('builder') || hint.includes('rubber')) {
       removalOptionId = 'sistemas';
       systemLabel = 'Soft Gel/Polygel/Builder';
     } else if (hint.includes('esmaltado') || (hint.includes('gel') && !hint.includes('softgel'))) {
       removalOptionId = 'gel';
       systemLabel = 'Gel';
+    } else {
+      // Fallback seguro: si hubo cita atendida pero no se detecta sistema, usar retiro de sistemas (caso más común).
+      removalOptionId = 'sistemas';
+      systemLabel = 'tu último sistema';
     }
 
-    if (!removalOptionId) return null;
-    const option = removalOptions.find((o) => o.id === removalOptionId) || null;
+    const option = removalOptions.find((o) => o.id === removalOptionId) || removalOptions.find((o) => o.group === 'retiros') || null;
     if (!option) return null;
     return { removalOptionId, systemLabel, option };
   }, [lastCompletedAppointment, removalOptions]);
 
   const daysSinceLastCompleted = useMemo(() => {
-    if (!lastCompletedAppointment?.date || !selectedDate) return null;
-    const last = new Date(`${lastCompletedAppointment.date}T12:00:00`);
-    const next = new Date(`${selectedDate}T12:00:00`);
+    if (!lastCompletedAppointment?.date) return null;
+    // Fecha base: fecha de la nueva cita elegida; si no hay, fecha actual en Lima.
+    const baseDateStr = String(selectedDate || '').trim() || new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const lastStr = String(lastCompletedAppointment.date || '').trim();
+    // Comparación por calendario (YYYY-MM-DD) en Lima, sin UTC drift.
+    const last = new Date(`${lastStr}T12:00:00-05:00`);
+    const next = new Date(`${baseDateStr}T12:00:00-05:00`);
     if (Number.isNaN(last.getTime()) || Number.isNaN(next.getTime())) return null;
     return Math.round((next.getTime() - last.getTime()) / 86400000);
   }, [lastCompletedAppointment, selectedDate]);
