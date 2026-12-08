@@ -472,6 +472,65 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     title?: string;
   } | null>(null);
 
+  // Reagendar cita (admin)
+  const REGULAR_TIME_SLOTS = ['09:30', '11:30', '13:30', '15:30', '17:30', '19:30'];
+  const SPECIAL_TIME_SLOTS = ['21:30', '23:00', '01:00', '03:00', '05:00', '07:00'];
+  const [rescheduleModal, setRescheduleModal] = useState<{
+    appointmentId: string;
+    date: string;
+    timeSlot: string;
+  } | null>(null);
+
+  const getLocalIsoDate = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+  const rescheduleDates = useMemo(() => {
+    const today = new Date();
+    const arr: { iso: string; label: string; dayName: string; dayNum: string; month: string }[] = [];
+    for (let i = 0; i < 21; i++) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+      const iso = getLocalIsoDate(d);
+      arr.push({
+        iso,
+        label: d.toLocaleDateString('es-PE', { weekday: 'short', day: '2-digit', month: 'short' }),
+        dayName: d.toLocaleDateString('es-PE', { weekday: 'short' }).replace('.', ''),
+        dayNum: d.toLocaleDateString('es-PE', { day: '2-digit' }),
+        month: d.toLocaleDateString('es-PE', { month: 'short' }).replace('.', ''),
+      });
+    }
+    return arr;
+  }, []);
+
+  const openRescheduleModal = (apt: Appointment) => {
+    setRescheduleModal({
+      appointmentId: apt.id,
+      date: apt.date || getLocalIsoDate(new Date()),
+      timeSlot: apt.timeSlot || '',
+    });
+  };
+
+  const confirmReschedule = () => {
+    if (!rescheduleModal) return;
+    const apt = appointments.find((a) => a.id === rescheduleModal.appointmentId);
+    if (!apt) { setRescheduleModal(null); return; }
+    if (!rescheduleModal.date || !rescheduleModal.timeSlot) return;
+    // Seguridad: no permitir guardar si el slot está ocupado por otra cita.
+    const occupied = appointments.some((a) =>
+      a.id !== apt.id &&
+      a.date === rescheduleModal.date &&
+      a.timeSlot === rescheduleModal.timeSlot &&
+      a.status !== 'cancelled'
+    );
+    const disabled = (settings.disabledPresencialTimeSlots?.[rescheduleModal.date] || []).includes(rescheduleModal.timeSlot);
+    if (occupied || disabled) return;
+    updateAppointment(apt.id, { date: rescheduleModal.date, timeSlot: rescheduleModal.timeSlot });
+    triggerToast(`✅ Cita #${apt.code} reagendada a ${rescheduleModal.date} ${rescheduleModal.timeSlot}.`);
+    setRescheduleModal(null);
+  };
+
 
 
 
@@ -2922,6 +2981,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                             title="Modificar datos de la cita si hubo un error"
                           >
                             <Edit2 className="w-3.5 h-3.5 text-[#8C6B1C]" />
+                          </button>
+
+                          {/* Reagendar cita */}
+                          <button
+                            type="button"
+                            onClick={() => openRescheduleModal(apt)}
+                            className="p-1.5 rounded-lg border border-[#D4AF37]/50 bg-[#FFF9EE] text-[#7A5A12] hover:bg-[#F8EED8] transition-colors cursor-pointer shadow-2xs flex items-center justify-center"
+                            title="Reagendar cita (cambiar fecha y hora)"
+                          >
+                            <Calendar className="w-3.5 h-3.5 text-[#B88A1B]" />
                           </button>
 
                           {/* Eliminar Cita (Tacho Rojo) */}
@@ -10412,6 +10481,149 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       {/* ========================================================= */}
       {/* MODAL 4: IN-APP CONFIRMATION MODAL (ELIMINAR SEGURO) */}
       {/* ========================================================= */}
+      {/* MODAL: REAGENDAR CITA */}
+      {rescheduleModal && (() => {
+        const apt = appointments.find((a) => a.id === rescheduleModal.appointmentId);
+        if (!apt) return null;
+        const selectedDate = rescheduleModal.date;
+        const isDateDisabled = (settings.disabledPresencialDates || []).includes(selectedDate);
+        const disabledSlots = settings.disabledPresencialTimeSlots?.[selectedDate] || [];
+        const renderSlot = (slot: string, special = false) => {
+          const isDisabledBySettings = disabledSlots.includes(slot) || isDateDisabled;
+          const isOccupiedByOther = appointments.some((a) =>
+            a.id !== apt.id &&
+            a.date === selectedDate &&
+            a.timeSlot === slot &&
+            a.status !== 'cancelled'
+          );
+          const isCurrent = apt.date === selectedDate && apt.timeSlot === slot;
+          const isSelected = rescheduleModal.timeSlot === slot;
+          const blocked = isDisabledBySettings || isOccupiedByOther;
+          return (
+            <button
+              key={slot}
+              type="button"
+              disabled={blocked}
+              onClick={() => {
+                if (blocked) return;
+                setRescheduleModal((prev) => prev ? { ...prev, timeSlot: slot } : prev);
+              }}
+              className={`relative py-2.5 px-2 rounded-xl text-[11px] font-['Cinzel'] font-bold border transition-all ${
+                blocked
+                  ? 'bg-[#F3ECE3] text-[#A89A8C] border-[#DDD1BF] line-through decoration-[#B8A89A] cursor-not-allowed opacity-80'
+                  : isSelected
+                    ? 'bg-[#F8EED8] text-[#5D3704] border-[#C5A059] shadow-xs'
+                    : 'bg-white text-[#5D3704] border-[#D5C6B1] hover:bg-[#FAF7F2] hover:border-[#C5A059] cursor-pointer'
+              }`}
+              title={blocked ? (isOccupiedByOther ? 'Horario ocupado/reservado' : 'Horario deshabilitado') : (isCurrent ? 'Horario actual' : 'Seleccionar horario')}
+            >
+              <span>{slot}</span>
+              {special && !blocked && <span className="block text-[8px] font-['Marcellus'] text-[#8C6B1C] mt-0.5">Especial</span>}
+              {isOccupiedByOther && <span className="block text-[8px] font-['Marcellus'] mt-0.5 no-underline" style={{ textDecoration: 'none' }}>Ocupado</span>}
+              {isCurrent && !isOccupiedByOther && <span className="block text-[8px] font-['Marcellus'] text-[#8C6B1C] mt-0.5 no-underline" style={{ textDecoration: 'none' }}>Actual</span>}
+            </button>
+          );
+        };
+
+        const canConfirm = !!rescheduleModal.date && !!rescheduleModal.timeSlot && !isDateDisabled &&
+          !disabledSlots.includes(rescheduleModal.timeSlot) &&
+          !appointments.some((a) => a.id !== apt.id && a.date === selectedDate && a.timeSlot === rescheduleModal.timeSlot && a.status !== 'cancelled') &&
+          !(apt.date === rescheduleModal.date && apt.timeSlot === rescheduleModal.timeSlot);
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
+            <div className="bg-[#FCFAF7] border border-[#E3D6C3] rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+              <div className="flex items-start justify-between gap-3 mb-4">
+                <div>
+                  <p className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#8C6B1C]">Gestión de citas</p>
+                  <h4 className="text-lg font-display font-bold text-[#302117] mt-1">Reagendar cita #{apt.code}</h4>
+                  <p className="text-xs text-[#6F5B4D] mt-1 font-['Marcellus']">
+                    {apt.clientName} · Actual: <span className="font-bold text-[#5D3704]">{apt.date} {apt.timeSlot}</span>
+                  </p>
+                </div>
+                <button type="button" onClick={() => setRescheduleModal(null)} className="p-2 rounded-full hover:bg-[#F2ECE2] text-[#7A6758] cursor-pointer">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-2">Nueva fecha</label>
+                  <div className="flex gap-2 overflow-x-auto pb-2">
+                    {rescheduleDates.map((d) => {
+                      const blockedDate = (settings.disabledPresencialDates || []).includes(d.iso);
+                      const selected = rescheduleModal.date === d.iso;
+                      return (
+                        <button
+                          key={d.iso}
+                          type="button"
+                          disabled={blockedDate}
+                          onClick={() => !blockedDate && setRescheduleModal((prev) => prev ? { ...prev, date: d.iso, timeSlot: prev.date === d.iso ? prev.timeSlot : '' } : prev)}
+                          className={`min-w-[68px] p-2 rounded-2xl border text-center transition-all ${
+                            blockedDate
+                              ? 'bg-[#F3ECE3] text-[#A89A8C] border-[#DDD1BF] line-through cursor-not-allowed opacity-70'
+                              : selected
+                                ? 'bg-[#F8EED8] text-[#5D3704] border-[#C5A059] shadow-xs'
+                                : 'bg-white text-[#5D3704] border-[#D5C6B1] hover:bg-[#FAF7F2] cursor-pointer'
+                          }`}
+                        >
+                          <span className="block text-[9px] uppercase font-['Cinzel'] font-bold">{d.dayName}</span>
+                          <span className="block text-base font-bold font-mono my-0.5">{d.dayNum}</span>
+                          <span className="block text-[9px] uppercase font-['Marcellus']">{d.month}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {isDateDisabled && <p className="mt-1 text-[11px] text-rose-700 font-['Marcellus']">Esta fecha está deshabilitada.</p>}
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <label className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]">Horarios del día</label>
+                    <span className="text-[10px] font-['Marcellus'] text-[#7A6758]">Los ocupados aparecen tachados y deshabilitados</span>
+                  </div>
+                  <p className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]/70 mb-2">Horario regular (estudio)</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+                    {REGULAR_TIME_SLOTS.map((s) => renderSlot(s, false))}
+                  </div>
+                  <p className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]/70 mt-4 mb-2">Horario especial</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+                    {SPECIAL_TIME_SLOTS.map((s) => renderSlot(s, true))}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-[#E7DCCB] bg-[#FBF7F1] px-4 py-3 text-[11px] font-['Marcellus'] text-[#6F5B4D]">
+                  <p><span className="font-bold text-[#5D3704]">Se conservarán:</span> datos de la clienta, servicio, adelanto y estado.</p>
+                  <p className="mt-1"><span className="font-bold text-[#5D3704]">Se actualizará:</span> solo fecha y hora (misma cita, sin duplicar).</p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-5">
+                <button
+                  type="button"
+                  onClick={() => setRescheduleModal(null)}
+                  className="py-2.5 px-4 rounded-xl border border-[#D5C6B1] text-xs font-['Cinzel'] font-bold text-[#574334] hover:bg-[#F2ECE2] cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmReschedule}
+                  disabled={!canConfirm}
+                  className={`py-2.5 px-4 rounded-xl text-xs font-['Cinzel'] font-bold border transition-all ${
+                    canConfirm
+                      ? 'bg-[#F8EED8] text-[#5D3704] border-[#C5A059] hover:bg-[#F3E3B8] cursor-pointer shadow-xs'
+                      : 'bg-[#F3ECE3] text-[#A89A8C] border-[#DDD1BF] cursor-not-allowed'
+                  }`}
+                >
+                  Confirmar reagendado
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {deleteConfirmation && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
           <div className="bg-white border border-[#E3D6C3] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 text-center">
