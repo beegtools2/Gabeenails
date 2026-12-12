@@ -473,11 +473,11 @@ export const BookingModal: React.FC = () => {
   }, [lastCompletedAppointment, selectedDate]);
 
   const autoRemovalApplies = useMemo(() => {
-    if (!lastCompletedSystemInfo) return false;
+    if (!lastCompletedAppointment) return false; // debe existir al menos 1 cita completada/atendida
     if (daysSinceLastCompleted == null) return false;
     if (bookingServiceType === 'removal') return false; // ya está reservando un retiro
     return daysSinceLastCompleted >= 31 && daysSinceLastCompleted <= 61;
-  }, [lastCompletedSystemInfo, daysSinceLastCompleted, bookingServiceType]);
+  }, [lastCompletedAppointment, daysSinceLastCompleted, bookingServiceType]);
 
   const autoRemovalFee = autoRemovalApplies && !nailsCleanConfirmed ? (lastCompletedSystemInfo?.option.price || 0) : 0;
 
@@ -523,13 +523,15 @@ export const BookingModal: React.FC = () => {
 
   // Descuento porcentual permanente asignado a la clienta en su ficha admin.
   // Solo se aplica si hay sesión iniciada; se calcula sobre el total bruto.
-  const clientDiscountPercent = Math.min(
-    100,
-    Math.max(0, Number(currentUser?.discountPercent) || 0)
-  );
-  const clientDiscountAmount =
-    Math.round(totalPrice * clientDiscountPercent) / 100;
-
+    // Regla de negocio: descuento de clienta SOLO para "Nuestros Servicios" (custom).
+  // NUNCA para promociones ni retiros. Si es 0, no se aplica ni se muestra.
+  const isClientDiscountEligible = bookingServiceType === 'custom';
+  const clientDiscountPercent = isClientDiscountEligible
+    ? Math.min(100, Math.max(0, Number(currentUser?.discountPercent) || 0))
+    : 0;
+  const clientDiscountAmount = clientDiscountPercent > 0
+    ? Math.round(totalPrice * clientDiscountPercent) / 100
+    : 0;
   // Regla del 50% de adelanto obligatorio para Servicios y Sistemas (Nuestros Servicios & Promociones)
   const finalPrice = Math.max(
     0,
@@ -1804,6 +1806,9 @@ export const BookingModal: React.FC = () => {
                           <span className="block text-[10px] text-[#8A6A1F]/85 mt-0.5">Si lo marcas, se descuenta este retiro del total al instante.</span>
                         </span>
                       </label>
+                      <p className="mt-2 text-[10px] font-['Marcellus'] text-[#8A6A1F]/75 leading-relaxed">
+                        Última cita atendida detectada: <span className="font-semibold">{lastCompletedAppointment?.date || '—'}</span> · Días calculados: <span className="font-semibold">{daysSinceLastCompleted ?? '—'}</span> · Fecha comparada: <span className="font-semibold">{selectedDate || new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())}</span>
+                      </p>
                     </div>
                   </div>
                 </div>

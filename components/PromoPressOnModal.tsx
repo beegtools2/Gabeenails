@@ -402,11 +402,14 @@ export const PromoPressOnModal: React.FC = () => {
 
   // Descuento porcentual permanente asignado a la clienta en su ficha admin.
   // Solo se aplica si hay sesión iniciada; se calcula sobre el subtotal bruto.
-  const clientDiscountPercent = Math.min(
-    100,
-    Math.max(0, Number(currentUser?.discountPercent) || 0)
-  );
-  const clientDiscountAmount = Math.round(calculatedTotal * clientDiscountPercent) / 100;
+  // Regla de negocio: NUNCA aplicar descuento de clienta en promociones.
+  const isClientDiscountEligible = false;
+  const clientDiscountPercent = isClientDiscountEligible
+    ? Math.min(100, Math.max(0, Number(currentUser?.discountPercent) || 0))
+    : 0;
+  const clientDiscountAmount = clientDiscountPercent > 0
+    ? Math.round(calculatedTotal * clientDiscountPercent) / 100
+    : 0;
 
   // Final total estimated after applying roulette and client discounts
   const finalTotal = Math.max(
