@@ -21,7 +21,7 @@ import { CoursesSection } from './CoursesSection';
 import { CuidadoBienestarSection } from './CuidadoBienestarSection';
 import { ReviewsSection } from './ReviewsSection';
 import { siteImageEndpoint } from '../data/siteImages';
-import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
+import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI, getFallbackImageByName } from '../utils/imageUtils';
 
 const ORIGINAL_LOGO = siteImageEndpoint('hero-logo');
 
@@ -174,7 +174,7 @@ export const HeroCover: React.FC = () => {
                       <img
                         src={resolveImageUrl(srv.image) || IMAGE_FALLBACK_DATA_URI}
                         alt={srv.title}
-                        onError={(e) => handleImageError(e)}
+                        onError={(e) => handleImageError(e, getFallbackImageByName(srv.title || srv.id) || IMAGE_FALLBACK_DATA_URI)}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         loading="lazy"
                       />
@@ -230,7 +230,7 @@ export const HeroCover: React.FC = () => {
                 <div className="rounded-2xl overflow-hidden border border-[#E6DBC9] shadow-xs relative h-72 sm:h-80 w-full bg-[#FAF7F2]">
                   <img
                     src={resolveImageUrl(siteImageEndpoint('press-on-cover')) || IMAGE_FALLBACK_DATA_URI}
-                    onError={(e) => handleImageError(e)}
+                    onError={(e) => handleImageError(e, getFallbackImageByName(srv.title || srv.id) || IMAGE_FALLBACK_DATA_URI)}
                     alt="Press On Nails - Diseños Artísticos Gabee Studio"
                     className="w-full h-full object-cover object-center select-none"
                   />

@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext';
 import { sortByCardOrder, CardOrders, CardOrderSection } from '../utils/cardOrderUtils';
 import { ServiceItem, PressOnItem, InventoryItem, PromoDesign } from '../types';
 import { Sparkles, ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react';
-import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
+import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI, getFallbackImageByName } from '../utils/imageUtils';
 
 export type ShowcaseItemType = 'service' | 'press_on' | 'inventory' | 'promo';
 
@@ -537,7 +537,7 @@ export const ShowcaseCarousel: React.FC = () => {
                   src={resolveImageUrl(card.image) || IMAGE_FALLBACK_DATA_URI}
                   alt={card.title}
                   draggable={false}
-                  onError={(e) => handleImageError(e)}
+                  onError={(e) => handleImageError(e, getFallbackImageByName(card.title || card.id) || IMAGE_FALLBACK_DATA_URI)}
                   className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-110 filter brightness-[0.96] group-hover:brightness-100"
                   loading="lazy"
                 />
