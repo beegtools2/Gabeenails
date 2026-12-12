@@ -9,6 +9,7 @@ export interface AdditionalItem {
   badge?: string;
   active?: boolean;
   targetSection?: 'servicios' | 'press_on' | 'both';
+  updatedAt?: string;
 }
 
 export const ADDITIONALS_DATA: AdditionalItem[] = [
