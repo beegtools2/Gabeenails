@@ -147,20 +147,7 @@ function normalizeAistudioPath(path: string): string {
   const canonicalCompact = AISTUDIO_BY_LOWER.get(compact);
   if (canonicalCompact) return `/assets/aistudio/${canonicalCompact}`;
 
-  // Heurística por nombre para rutas locales antiguas/renombradas que ya no existen.
-  const base = compact.replace(/\.[a-z0-9]+$/i, '');
-  if (base.includes('2x1') && base.includes('rubber')) return '/assets/aistudio/2X1RU.jpeg';
-  if (base.includes('2x1')) return '/assets/aistudio/2X1.jpeg';
-  if (base.includes('rubber')) return '/assets/aistudio/RUBBER.jpg';
-  if (base.includes('acril')) return '/assets/aistudio/ACRILICAS.jpeg';
-  if (base.includes('polygel')) return '/assets/aistudio/POLYGEL.jpeg';
-  if (base.includes('softgel')) return '/assets/aistudio/SOFTGEL.jpeg';
-  if (base.includes('builder')) return '/assets/aistudio/BUILDER GEL.jpeg';
-  if (base.includes('esmaltado')) return '/assets/aistudio/ESMALTADOGEL.jpeg';
-  if (base.includes('retiro')) return '/assets/aistudio/RETIRO.jpeg';
-  if (base.includes('aceite')) return '/assets/aistudio/ACEITE.jpg';
-  if (base.includes('luxury')) return '/assets/aistudio/LUXURY NAILS.jpeg';
-  if (base.includes('press')) return '/assets/aistudio/PRESS ON NAILS.jpeg';
+  // Sin coincidencia segura: conservar ruta original.
   return path;
 }
 
