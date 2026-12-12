@@ -334,6 +334,7 @@ export interface PressOnItem {
   isTrending?: boolean;
   isBestSeller?: boolean;
   featuredInCarousel?: boolean;
+  updatedAt?: string;
 }
 
 export interface InventoryVariant {
@@ -354,6 +355,7 @@ export interface InventoryItem {
   featuredInCarousel?: boolean;
   allowBeeCoins?: boolean;
   variants?: InventoryVariant[];
+  updatedAt?: string;
 }
 
 export interface CourseItem {
@@ -364,6 +366,7 @@ export interface CourseItem {
   image: string;
   whatYouWillLearn: string[];
   description?: string;
+  updatedAt?: string;
   hotmartUrl: string;
   active?: boolean;
   featuredInCarousel?: boolean;
