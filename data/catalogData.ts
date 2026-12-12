@@ -56,7 +56,7 @@ export const INITIAL_SETTINGS: StudioSettings = {
   plinQrCode: '',
   bcpQrCode: '',
   aboutBio: `Soy Gaby, el corazón y las manos detrás de Gabee Studio. Cada set es una pequeña obra de arte creada con técnica, paciencia y un profundo amor por el detalle.\n\nMi compromiso es brindarte una experiencia cercana, segura y de calidad, cuidando la salud de tus uñas mientras realzamos tu estilo con diseños elegantes y atemporales.\n\nGracias por confiar en mi trabajo y permitir que el amor y el arte se encuentren en cada una de tus citas. ♥`,
-  aboutPhoto: '',
+  aboutPhoto: '/assets/aistudio/MASDEMI.jpg',
   waTemplateNuestrosServicios: `*✦ CONFIRMACIÓN DE CITA | GABEE STUDIO ✦*
 *✧ Reserva:* {codigo}
 ──────────────────────────
@@ -529,7 +529,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 105,
     price: 60,
-    image: "/assets/aistudio/LUXURY NAILS.jpeg",
+    image: '/assets/aistudio/LUXURY.jpeg',
     tags: ["Cat-Eye", "Cromo 3D", "Lazos", "Tendencia 2026", "Elegante"],
     featured: true,
     active: true,
@@ -548,7 +548,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 90,
     price: 60,
-    image: "/assets/aistudio/SKY BLUE FLOWERS.jpeg",
+    image: '/assets/aistudio/SKYBLUE.jpeg',
     tags: ["Margaritas", "Milky Nude", "Botánico", "Primavera", "Almendra"],
     featured: true,
     active: true,
@@ -567,7 +567,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 100,
     price: 60,
-    image: "/assets/aistudio/2K NAILS.jpeg",
+    image: '/assets/aistudio/2K NAILS.jpeg',
     tags: ["Y2K", "Estrellas", "Destellos", "Plata", "Aesthetic"],
     featured: true,
     active: true,
@@ -586,7 +586,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 100,
     price: 60,
-    image: "/assets/aistudio/FAIRY MAGICAL NAILS.jpeg",
+    image: '/assets/aistudio/FAIRYMAGICAL.jpeg',
     tags: ["Limones", "Amalfi", "Verano", "Frutas", "Fresca"],
     featured: false,
     active: true,
@@ -605,7 +605,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 95,
     price: 60,
-    image: "https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=800&q=80",
+    image: '/assets/aistudio/BTS.jpeg',
     tags: ["Coquette", "Polka Dot", "Lazos", "Black & White", "Cuadrada"],
     featured: false,
     active: true,
@@ -624,7 +624,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 110,
     price: 60,
-    image: "/assets/aistudio/SKY BLUE FLOWERS.jpeg",
+    image: '/assets/aistudio/EVANESCENCE.jpeg',
     tags: ["Sirena", "Seashell", "Perlas", "3D Texture", "Océano"],
     featured: true,
     active: true,
@@ -643,7 +643,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 45,
     price: 50,
-    image: "/assets/aistudio/PRESS ON NAILS.jpeg",
+    image: '/assets/aistudio/BTSPURPLE.jpeg',
     tags: ["Press On", "Coquette", "Lazos", "Reutilizable"],
     featured: true,
     active: true,
@@ -659,12 +659,89 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 45,
     price: 50,
-    image: "/assets/aistudio/PRESS ON NAILS.jpeg",
+    image: '/assets/aistudio/MONKEY NAILS.jpeg',
     tags: ["Press On", "Glazed Donut", "Estrellas", "Cromo"],
     featured: true,
     active: true,
     recommendedSystem: "Press On Set",
     category: "press_on",
+  }
+,
+  {
+    id: "promo-2x1-gel",
+    title: "2x1 Gel",
+    collection: "Promos",
+    description: "Promoci?n 2x1 Gel. Dise?o y acabados profesionales Gabee Studio.",
+    technique: "Aplicaci?n profesional en gel seg?n dise?o seleccionado.",
+    level: "moderado",
+    durationMinutes: 120,
+    price: 60,
+    image: "/assets/aistudio/2x1.jpeg",
+    tags: ["2x1", "Gel", "Promoci?n"],
+    featured: true,
+    active: true,
+    recommendedSystem: "Softgel o Builder Gel",
+    category: "salon",
+    promoType: '2x1',
+    promoDetailsTitle: DEFAULT_PROMO_DETAILS_TITLE,
+    promoDetailsBlocks: DEFAULT_PROMO_DETAILS_BLOCKS.map((block) => ({ ...block })),
+  },
+  {
+    id: "promo-2x1-rubber",
+    title: "2x1 Rubber",
+    collection: "Promos",
+    description: "Promoci?n 2x1 Rubber. Dise?o y acabados profesionales Gabee Studio.",
+    technique: "Aplicaci?n profesional rubber seg?n dise?o seleccionado.",
+    level: "moderado",
+    durationMinutes: 120,
+    price: 60,
+    image: "/assets/aistudio/2x1.jpeg",
+    tags: ["2x1", "Rubber", "Promoci?n"],
+    featured: true,
+    active: true,
+    recommendedSystem: "Rubber Base",
+    category: "salon",
+    promoType: '2x1',
+    promoDetailsTitle: DEFAULT_PROMO_DETAILS_TITLE,
+    promoDetailsBlocks: DEFAULT_PROMO_DETAILS_BLOCKS.map((block) => ({ ...block })),
+  },
+  {
+    id: "promo-verano",
+    title: "Promo Verano",
+    collection: "Promos",
+    description: "Promo Verano Gabee Studio. Dise?o fresco y profesional.",
+    technique: "Aplicaci?n profesional seg?n dise?o seleccionado.",
+    level: "moderado",
+    durationMinutes: 100,
+    price: 60,
+    image: "/assets/aistudio/PROMOverano.jpg",
+    tags: ["Verano", "Promoci?n"],
+    featured: true,
+    active: true,
+    recommendedSystem: "Softgel o Polygel",
+    category: "salon",
+    promoType: 'clasica',
+    promoDetailsTitle: DEFAULT_PROMO_DETAILS_TITLE,
+    promoDetailsBlocks: DEFAULT_PROMO_DETAILS_BLOCKS.map((block) => ({ ...block })),
+  },
+  {
+    id: "promo-ink-star-jk",
+    title: "Ink & Star JK",
+    collection: "Promos",
+    description: "Ink & Star JK. Dise?o inspirado en BTS con acabado profesional.",
+    technique: "Aplicaci?n profesional con detalles art?sticos.",
+    level: "moderado",
+    durationMinutes: 100,
+    price: 60,
+    image: "/assets/aistudio/BTS.jpeg",
+    tags: ["BTS", "Ink", "Star", "Promoci?n"],
+    featured: true,
+    active: true,
+    recommendedSystem: "Softgel o Polygel",
+    category: "salon",
+    promoType: 'clasica',
+    promoDetailsTitle: DEFAULT_PROMO_DETAILS_TITLE,
+    promoDetailsBlocks: DEFAULT_PROMO_DETAILS_BLOCKS.map((block) => ({ ...block })),
   }
 ];
 
@@ -709,55 +786,82 @@ export const TERMS_AND_CONDITIONS = [
 export const INITIAL_PRESS_ON_ITEMS: PressOnItem[] = [
   {
     id: 'set-1',
-    name: 'VELVET CAT-EYE & CROMO',
-    price: 80.0,
-    shortDesc: 'Diseño magnético aterciopelado con reflejos dorados y relieves 3D...',
-    fullDesc:
-      'Diseño magnético aterciopelado con reflejos dorados y relieves 3D cromados hechos a mano con gel de alta densidad, cruz gótica y base nude translúcida.',
-    image: '/assets/aistudio/PRESS ON NAILS.jpeg',
-    gallery: [
-      '/assets/aistudio/PRESS ON NAILS.jpeg',
-      '/assets/aistudio/LUXURY NAILS.jpeg',
-    ],
+    name: 'Pink Y2K Star',
+    price: 60.0,
+    shortDesc: 'Set press on Pink Y2K Star, hecho a mano y reutilizable.',
+    fullDesc: 'Set press on Pink Y2K Star, hecho a mano con acabado profesional. Incluye kit de aplicaci?n y puede personalizarse seg?n tu talla.',
+    image: '/assets/aistudio/2KNAILS.jpeg',
+    gallery: ['/assets/aistudio/2KNAILS.jpeg'],
     defaultTip: 'almendra',
-    includedKit: 'premium',
+    includedKit: 'standard',
     stock: 3,
     isBestSeller: true,
     featuredInCarousel: true,
   },
   {
     id: 'set-2',
-    name: '3D GEL SCULPTED & CELESTIAL',
+    name: 'Skyblue Gold',
     price: 60.0,
-    shortDesc: 'Figuras en relieve esculpidas, estrellas de 4 puntas plateadas, micro gemas...',
-    fullDesc:
-      'Pétalos florales 3D turquesa esculpidos en relief con micro destellos aqua esmeralda, delicados lazos cromados, estrellas plateadas y acabado vitrificado anti-rayaduras.',
-    image: '/assets/aistudio/PRESS ON NAILS.jpeg',
-    gallery: [
-      '/assets/aistudio/PRESS ON NAILS.jpeg',
-      '/assets/aistudio/2K NAILS.jpeg',
-    ],
+    shortDesc: 'Set press on Skyblue Gold, elegante y reutilizable.',
+    fullDesc: 'Set press on Skyblue Gold, hecho a mano con acabado profesional. Incluye kit de aplicaci?n y puede personalizarse seg?n tu talla.',
+    image: '/assets/aistudio/SKYBLUE.jpeg',
+    gallery: ['/assets/aistudio/SKYBLUE.jpeg'],
     defaultTip: 'almendra',
     includedKit: 'standard',
-    stock: 2,
+    stock: 3,
     isTrending: true,
     featuredInCarousel: true,
   },
   {
     id: 'set-3',
-    name: 'GLAZED DONUT & FRENCH ROSE',
-    price: 75.0,
-    shortDesc: 'Efecto perla satinada ultra brillante inspirado en Hailey Bieber con borde...',
-    fullDesc:
-      'Efecto perla cromada ultra brillante inspirado en Hailey Bieber con bordes franceses micro delineados en oro y delicados acentos botánicos satinados.',
-    image: '/assets/aistudio/PRESS ON NAILS.jpeg',
-    gallery: [
-      '/assets/aistudio/PRESS ON NAILS.jpeg',
-      '/assets/aistudio/SKY BLUE FLOWERS.jpeg',
-    ],
+    name: 'Luxury',
+    price: 70.0,
+    shortDesc: 'Set press on Luxury, acabado premium y reutilizable.',
+    fullDesc: 'Set press on Luxury, hecho a mano con acabado profesional premium. Incluye kit de aplicaci?n y puede personalizarse seg?n tu talla.',
+    image: '/assets/aistudio/LUXURY.jpeg',
+    gallery: ['/assets/aistudio/LUXURY.jpeg'],
+    defaultTip: 'almendra',
+    includedKit: 'premium',
+    stock: 3,
+    featuredInCarousel: true,
+  },
+  {
+    id: 'set-4',
+    name: 'Fairy Magical',
+    price: 65.0,
+    shortDesc: 'Set press on Fairy Magical, delicado y reutilizable.',
+    fullDesc: 'Set press on Fairy Magical, hecho a mano con acabado profesional. Incluye kit de aplicaci?n y puede personalizarse seg?n tu talla.',
+    image: '/assets/aistudio/FAIRYMAGICAL.jpeg',
+    gallery: ['/assets/aistudio/FAIRYMAGICAL.jpeg'],
     defaultTip: 'almendra',
     includedKit: 'standard',
-    stock: 5,
+    stock: 3,
+    featuredInCarousel: true,
+  },
+  {
+    id: 'set-5',
+    name: 'Purple Heart Bts',
+    price: 65.0,
+    shortDesc: 'Set press on Purple Heart Bts, dise?o ?nico y reutilizable.',
+    fullDesc: 'Set press on Purple Heart Bts, hecho a mano con acabado profesional. Incluye kit de aplicaci?n y puede personalizarse seg?n tu talla.',
+    image: '/assets/aistudio/BTSPURPLE.jpeg',
+    gallery: ['/assets/aistudio/BTSPURPLE.jpeg'],
+    defaultTip: 'almendra',
+    includedKit: 'standard',
+    stock: 3,
+    featuredInCarousel: true,
+  },
+  {
+    id: 'set-6',
+    name: 'Sunny Monkey',
+    price: 65.0,
+    shortDesc: 'Set press on Sunny Monkey, divertido y reutilizable.',
+    fullDesc: 'Set press on Sunny Monkey, hecho a mano con acabado profesional. Incluye kit de aplicaci?n y puede personalizarse seg?n tu talla.',
+    image: '/assets/aistudio/MONKEY.jpeg',
+    gallery: ['/assets/aistudio/MONKEY.jpeg'],
+    defaultTip: 'almendra',
+    includedKit: 'standard',
+    stock: 3,
     featuredInCarousel: true,
   },
 ];
@@ -835,7 +939,7 @@ export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
     title: 'Softgel',
     tag: 'Tips Completos de Gel',
     priceLabel: 'Desde S/. 60',
-    image: '/assets/aistudio/LUXURY NAILS.jpeg',
+    image: '/assets/aistudio/SOFTGEL1.jpeg',
     description:
       'Tips de gel flexible prensado y adherido con base coat curado en cabina UV. Máxima ligereza, flexibilidad y acabado ultranatural sin olor a monómero.',
     active: true,
@@ -855,7 +959,7 @@ export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
     title: 'Polygel',
     tag: 'Híbrido de Alta Resistencia',
     priceLabel: 'Desde S/. 60',
-    image: '/assets/aistudio/SKY BLUE FLOWERS.jpeg',
+    image: '/assets/aistudio/POLYGEL.jpeg',
     description:
       'Fórmula híbrida que une la durabilidad del acrílico con la flexibilidad del gel. Esculpido perfecto con dual forms o molde sin dañar la lámina ungueal.',
     active: true,
@@ -875,7 +979,7 @@ export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
     title: 'Builder Gel',
     tag: 'Gel de Construcción & Capping',
     priceLabel: 'Desde S/. 60',
-    image: '/assets/aistudio/2K NAILS.jpeg',
+    image: '/assets/aistudio/buildergel.jpeg',
     description:
       'Gel autonivelante de alta densidad ideal para aportar estructura, alineación de placa ungueal, capping fortalecedor y extensiones sutiles.',
     active: true,
@@ -895,7 +999,7 @@ export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
     title: 'Uñas Acrílicas',
     tag: 'Esculpido Estructural',
     priceLabel: 'Desde S/. 80',
-    image: '/assets/aistudio/PRESS ON NAILS.jpeg',
+    image: '/assets/aistudio/ACRILICAS.jpeg',
     description:
       'Esculpido tradicional con monómero y polvo polímero de alta gama. Máxima dureza y resistencia para longitudes pronunciadas o uñas quebradizas.',
     active: true,
@@ -915,7 +1019,7 @@ export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
     title: 'Esmaltado en Gel',
     tag: 'Semipermanente Ruso',
     priceLabel: 'Desde S/. 40',
-    image: 'https://images.unsplash.com/photo-1632345031435-8727f6897d53?auto=format&fit=crop&w=600&q=80',
+    image: '/assets/aistudio/ESMALTADOENGEL.jpeg',
     description:
       'Manicura combinada rusa profunda y esmaltado semipermanente de brillo efecto espejo con duración intacta por más de 21 días.',
     active: true,
@@ -935,7 +1039,7 @@ export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
     title: 'Retiro de Sistema',
     tag: 'Técnica Segura & Cuidadosa',
     priceLabel: 'Desde S/. 20',
-    image: 'https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=600&q=80',
+    image: '/assets/aistudio/RETIRO.jpeg',
     description:
       'Retiro profesional de acrílico, polygel o softgel utilizando micromotor con fresas de carburo cerámicas que preservan la integridad de tu uña natural.',
     active: true,
@@ -956,38 +1060,23 @@ export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
 /** Imagen por defecto del inventario (archivo real incluido en /public/assets/aistudio). */
 export const INVENTORY_FALLBACK_IMAGE = '/assets/aistudio/CREMAS.jpg';
 
-/** Rutas antiguas que nunca existieron en el repositorio y dejaban la tarjeta sin foto. */
+/** Rutas antiguas que nunca existieron en el repositorio (dejaban la tarjeta rota). */
 const LEGACY_INVENTORY_IMAGES = new Set([
   '/assets/aistudio/PO_1_f5e6a392.JPG',
-  '/assets/aistudio/PRESS ON NAILS.jpeg',
-  '/assets/aistudio/PRESS ON NAILS.jpeg',
   '/assets/aistudio/PRESS ON NAILS.jpeg',
 ]);
 
 /**
- * Normaliza la foto de un producto de Cuidado & Bienestar sin importar si viene
- * del catálogo inicial, localStorage, Firestore o un snapshot remoto de Supabase.
- * Las URLs públicas (Supabase Storage u otro CDN) se conservan tal cual.
+ * Normaliza la foto de un producto de Cuidado & Bienestar.
+ * - Conserva la imagen configurada/asignada (Supabase/admin/ruta real en public/assets/aistudio).
+ * - Si falta o es una ruta legacy rota conocida, devuelve '' para que la UI use IMAGE_FALLBACK_DATA_URI (neutro).
+ * - Nunca reemplaza por la foto de otro producto.
  */
-export function normalizeInventoryImage(image?: string | null, name = ''): string {
+export function normalizeInventoryImage(image?: string | null, _name = ''): string {
   const raw = typeof image === 'string' ? image.trim() : '';
-  const value = raw ? resolveImageUrl(raw) : '';
-  const label = name.toLowerCase();
-  const isAceite = label.includes('aceite') || label.includes('cuticula') || label.includes('cutícula') || label.includes('cut');
-  const isCrema = label.includes('crema');
-  const isEsponja = label.includes('esponja');
-
-  // Corrige duplicación conocida: Aceite de Cutícula usando imagen de Crema.
-  if (isAceite && (!value || value === INVENTORY_FALLBACK_IMAGE || /\/CREMAS\.jpg$/i.test(value))) {
-    return '/assets/aistudio/ACEITE.jpg';
-  }
-
-  if (!value || LEGACY_INVENTORY_IMAGES.has(value) || LEGACY_INVENTORY_IMAGES.has(raw)) {
-    if (isAceite) return '/assets/aistudio/ACEITE.jpg';
-    if (isEsponja) return '/assets/aistudio/ESPONJAS.jpg';
-    if (isCrema) return INVENTORY_FALLBACK_IMAGE;
-    return INVENTORY_FALLBACK_IMAGE;
-  }
+  if (!raw) return '';
+  const value = resolveImageUrl(raw) || raw;
+  if (LEGACY_INVENTORY_IMAGES.has(value) || LEGACY_INVENTORY_IMAGES.has(raw)) return '';
   return value;
 }
 export function normalizeInventoryList(items: InventoryItem[]): InventoryItem[] {
