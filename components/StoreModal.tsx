@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
 import { sortByCardOrder } from '../utils/cardOrderUtils';
 import { InventoryItem, InventoryVariant, StoreOrder } from '../types';
-import { INVENTORY_FALLBACK_IMAGE, normalizeInventoryImage } from '../data/catalogData';
+import { normalizeInventoryImage } from '../data/catalogData';
 import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
 import { GabeeBeeMark } from './GabeeBeeMark';
 import { BeeCoinIcon } from './BeeCoinIcon';

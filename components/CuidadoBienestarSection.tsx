@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { sortByCardOrder } from '../utils/cardOrderUtils';
-import { INVENTORY_FALLBACK_IMAGE, normalizeInventoryImage } from '../data/catalogData';
+import { normalizeInventoryImage } from '../data/catalogData';
 import { ShoppingBag } from 'lucide-react';
 import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
 
