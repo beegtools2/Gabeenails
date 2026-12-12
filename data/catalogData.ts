@@ -1,4 +1,5 @@
 import { PromoDesign, NailShape, NailLength, NailSystem, StudioSettings, PressOnItem, ServiceItem, InventoryItem, CourseItem, CatbeeKnowledgeItem, CatbeeConfig, RemovalType, RemovalServiceOption, PromoDetailBlock } from '../types';
+import { resolveImageUrl, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
 
 export const INITIAL_SETTINGS: StudioSettings = {
   studioName: "GABEE STUDIO",
@@ -969,20 +970,23 @@ const LEGACY_INVENTORY_IMAGES = new Set([
  * Las URLs públicas (Supabase Storage u otro CDN) se conservan tal cual.
  */
 export function normalizeInventoryImage(image?: string | null, name = ''): string {
-  const value = image?.trim();
-  if (!value || LEGACY_INVENTORY_IMAGES.has(value)) {
+  const raw = typeof image === 'string' ? image.trim() : '';
+  const value = raw ? resolveImageUrl(raw) : '';
+  if (!value || LEGACY_INVENTORY_IMAGES.has(value) || LEGACY_INVENTORY_IMAGES.has(raw)) {
     const label = name.toLowerCase();
-    if (label.includes('aceite') || label.includes('cutícula') || label.includes('cuticula')) {
+    if (label.includes('aceite') || label.includes('cut')) {
       return '/assets/aistudio/ACEITE.jpg';
     }
     if (label.includes('esponja')) {
       return '/assets/aistudio/ESPONJAS.jpg';
     }
+    if (label.includes('crema')) {
+      return INVENTORY_FALLBACK_IMAGE;
+    }
     return INVENTORY_FALLBACK_IMAGE;
   }
   return value;
 }
-
 export function normalizeInventoryList(items: InventoryItem[]): InventoryItem[] {
   if (!Array.isArray(items)) return INITIAL_INVENTORY_DATA;
   return items.map((item) => ({
