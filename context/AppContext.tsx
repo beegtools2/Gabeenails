@@ -79,6 +79,7 @@ import {
   loadSiteStateFromSupabase,
   loadSiteStateResult,
   saveSiteStateToSupabase,
+  uploadImageToSupabaseStorage,
 } from '../services/supabaseStateService';
 import {
   resetPasswordOnServer,
@@ -284,7 +285,7 @@ interface AppContextType {
   createAppointment: (
     appointmentData: Omit<Appointment, 'id' | 'code' | 'createdAt'>,
     options?: { notifyTelegram?: boolean }
-  ) => Appointment;
+  ) => Promise<Appointment>;
   updateAppointment: (id: string, updates: Partial<Appointment>) => void;
   updateAppointmentStatus: (id: string, status: Appointment['status'], depositPaid?: boolean) => void;
   deleteAppointment: (id: string) => void;
@@ -341,7 +342,7 @@ interface AppContextType {
   isStoreModalOpen: boolean;
   setIsStoreModalOpen: (open: boolean) => void;
   storeOrders: StoreOrder[];
-  createStoreOrder: (data: Omit<StoreOrder, 'id' | 'code' | 'createdAt' | 'status'>) => StoreOrder;
+  createStoreOrder: (data: Omit<StoreOrder, 'id' | 'code' | 'createdAt' | 'status'>) => Promise<StoreOrder>;
   updateStoreOrderStatus: (orderId: string, status: 'pending' | 'confirmed' | 'cancelled' | 'delivered' | 'completed' | 'packing' | 'shipped') => void;
   updateStoreOrder: (orderId: string, updates: Partial<StoreOrder>) => void;
   deleteStoreOrder: (orderId: string) => void;
@@ -1378,7 +1379,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, []);
 
-  const createStoreOrder = (data: Omit<StoreOrder, 'id' | 'code' | 'createdAt' | 'status'>): StoreOrder => {
+  const createStoreOrder = async (data: Omit<StoreOrder, 'id' | 'code' | 'createdAt' | 'status'>): Promise<StoreOrder> => {
     // Dynamic Year Prefix: "TG26_" in 2026, "TG27_" in 2027, etc.
     const yearShort = new Date().getFullYear().toString().slice(-2);
     let randomSuffix = Math.floor(1000 + Math.random() * 9000).toString();
@@ -1448,6 +1449,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return updated;
     });
 
+    const flushed = await flushSupabaseSiteStateNowRef.current();
+    if (!flushed) {
+      console.warn('[storeOrders] no se pudo confirmar flush inmediato a Supabase; queda en localStorage y se reintentará.');
+    }
     return newOrder;
   };
 
@@ -3402,10 +3407,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     deletePromoDesignFromFirestore(id);
   };
 
-  const createAppointment = (
+  const createAppointment = async (
     appointmentData: Omit<Appointment, 'id' | 'code' | 'createdAt'>,
     options?: { notifyTelegram?: boolean }
-  ): Appointment => {
+  ): Promise<Appointment> => {
     const currentYearShort = new Date().getFullYear().toString().slice(-2);
     const isPressOn = !!appointmentData.pressOnDetails;
     const isPromo = appointmentData.serviceType === 'promotion';
@@ -3418,8 +3423,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const randomDigits = Math.floor(1000 + Math.random() * 9000).toString();
     const newCode = `${prefix}${randomDigits}`;
 
+    // Sube fotos de referencia (dataURL) a Supabase Storage para no inflar site_state.
+    let referenceImage = appointmentData.referenceImage;
+    let referenceImages = Array.isArray(appointmentData.referenceImages) ? [...appointmentData.referenceImages] : undefined;
+    try {
+      if (referenceImage && referenceImage.startsWith('data:image/')) {
+        const uploaded = await uploadImageToSupabaseStorage(referenceImage, 'appointments/references');
+        if (uploaded) referenceImage = uploaded;
+      }
+      if (referenceImages && referenceImages.length > 0) {
+        referenceImages = await Promise.all(referenceImages.map(async (img) => {
+          if (typeof img === 'string' && img.startsWith('data:image/')) {
+            const uploaded = await uploadImageToSupabaseStorage(img, 'appointments/references');
+            return uploaded || img;
+          }
+          return img;
+        }));
+      }
+    } catch (err) {
+      console.warn('[appointments] image upload fallback:', err);
+    }
+
     const newAppointment: Appointment = {
       ...appointmentData,
+      referenceImage,
+      referenceImages,
       id: `apt-${Date.now()}`,
       code: newCode,
       createdAt: new Date().toISOString(),
@@ -3433,10 +3461,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return updated;
     });
     saveAppointmentToFirestore(newAppointment);
+    // Persistencia compartida obligatoria (Supabase site_state) antes de confirmar.
+    const flushed = await flushSupabaseSiteStateNowRef.current();
+    if (!flushed) {
+      console.warn('[appointments] no se pudo confirmar flush inmediato a Supabase; queda en localStorage y se reintentará.');
+    }
     if (options?.notifyTelegram !== false) {
       void notifyTelegramAppointment(newAppointment);
     }
-    setTimeout(() => { void flushSupabaseSiteStateNowRef.current(); }, 0);
     return newAppointment;
   };
 
