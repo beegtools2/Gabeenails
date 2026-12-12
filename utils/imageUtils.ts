@@ -172,19 +172,29 @@ export function getFallbackImageByName(nameOrId: string = ''): string {
   return '';
 }
 
+const AISTUDIO_ASSET_VERSION = 'v=20260412';
+
+function withAistudioVersion(path: string): string {
+  if (!path || /^(data:|blob:)/i.test(path)) return path;
+  if (/^https?:\/\//i.test(path)) return path;
+  if (!/\/assets\/aistudio\//i.test(path)) return path;
+  if (/[?&](v=)/i.test(path)) return path;
+  return path + (path.includes('?') ? '&' : '?') + AISTUDIO_ASSET_VERSION;
+}
+
 export function resolveImageUrl(url: unknown, fallbackName: string = ''): string {
   if (typeof url !== 'string') {
-    return getFallbackImageByName(fallbackName);
+    return withAistudioVersion(getFallbackImageByName(fallbackName));
   }
   const trimmed = url.trim();
-  if (!trimmed) return getFallbackImageByName(fallbackName);
+  if (!trimmed) return withAistudioVersion(getFallbackImageByName(fallbackName));
   const mapped = BROKEN_IMAGE_URL_MAP[trimmed] || BROKEN_IMAGE_URL_MAP[trimmed.replace(/\\/g, '/')] || trimmed;
   if (/^(data:|blob:|https?:\/\/)/i.test(mapped)) return mapped;
   const withSlash = mapped.startsWith('/') ? mapped : `/${mapped.replace(/^\.?\//, '')}`;
   const normalized = normalizeAistudioPath(withSlash);
   // Si la ruta local normalizada apunta a un archivo conocido, �sala.
   // Si no existe coincidencia conocida, conserva la ruta original (puede ser v�lida) en vez de vaciarla.
-  return normalized || getFallbackImageByName(fallbackName) || trimmed;
+  return withAistudioVersion(normalized || getFallbackImageByName(fallbackName) || trimmed);
 }
 
 export function handleImageError(
