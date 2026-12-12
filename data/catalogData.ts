@@ -972,17 +972,20 @@ const LEGACY_INVENTORY_IMAGES = new Set([
 export function normalizeInventoryImage(image?: string | null, name = ''): string {
   const raw = typeof image === 'string' ? image.trim() : '';
   const value = raw ? resolveImageUrl(raw) : '';
+  const label = name.toLowerCase();
+  const isAceite = label.includes('aceite') || label.includes('cuticula') || label.includes('cutícula') || label.includes('cut');
+  const isCrema = label.includes('crema');
+  const isEsponja = label.includes('esponja');
+
+  // Corrige duplicación conocida: Aceite de Cutícula usando imagen de Crema.
+  if (isAceite && (!value || value === INVENTORY_FALLBACK_IMAGE || /\/CREMAS\.jpg$/i.test(value))) {
+    return '/assets/aistudio/ACEITE.jpg';
+  }
+
   if (!value || LEGACY_INVENTORY_IMAGES.has(value) || LEGACY_INVENTORY_IMAGES.has(raw)) {
-    const label = name.toLowerCase();
-    if (label.includes('aceite') || label.includes('cut')) {
-      return '/assets/aistudio/ACEITE.jpg';
-    }
-    if (label.includes('esponja')) {
-      return '/assets/aistudio/ESPONJAS.jpg';
-    }
-    if (label.includes('crema')) {
-      return INVENTORY_FALLBACK_IMAGE;
-    }
+    if (isAceite) return '/assets/aistudio/ACEITE.jpg';
+    if (isEsponja) return '/assets/aistudio/ESPONJAS.jpg';
+    if (isCrema) return INVENTORY_FALLBACK_IMAGE;
     return INVENTORY_FALLBACK_IMAGE;
   }
   return value;
