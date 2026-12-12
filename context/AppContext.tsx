@@ -57,6 +57,7 @@ import {
   DEFAULT_ADMIN_PASSWORD,
   persistAdminPassword,
 } from '../utils/adminPasswordUtils';
+import { resolveImageUrl } from '../utils/imageUtils';
 import {
   googleSignIn,
   googleLogout,
@@ -430,22 +431,9 @@ const filterActiveSalesRecords = <T extends SalesRecord>(
     (record) => !!record?.id && !deletedIds.includes(record.id) && !isLegacySampleSalesRecord(record)
   );
 
-const BROKEN_IMAGE_URL_MAP: Record<string, string> = {
-  '/src/assets/images/nail_chrome_cateye_1792392507727.jpg': '/assets/aistudio/LUXURY NAILS.jpeg',
-  '/src/assets/images/nail_floral_botanical_1792392507089.jpg': '/assets/aistudio/SKY BLUE FLOWERS.jpeg',
-  '/src/assets/images/nail_celestial_stars_1792392507735.jpg': '/assets/aistudio/2K NAILS.jpeg',
-  '/assets/aistudio/PO_2_4dd05dab.JPG': '/assets/aistudio/PRESS ON NAILS.jpeg',
-  '/assets/aistudio/PO_3_401fe5ea.JPG': '/assets/aistudio/PRESS ON NAILS.jpeg',
-  '/assets/aistudio/PO_glazed_rose.jpg': '/assets/aistudio/PRESS ON NAILS.jpeg',
-  'https://images.unsplash.com/photo-1632345031435-8727f6897d53?auto=format&fit=crop&w=800&q=80': '/assets/aistudio/FAIRY MAGICAL NAILS.jpeg',
-  'https://images.unsplash.com/photo-1519014816548-bf785122c2a2?auto=format&fit=crop&w=800&q=80': '/assets/aistudio/SKY BLUE FLOWERS.jpeg',
-};
-
 const sanitizeImageUrl = (url: unknown): string | undefined => {
-  if (typeof url !== 'string') return undefined;
-  const trimmed = url.trim();
-  if (!trimmed) return undefined;
-  return BROKEN_IMAGE_URL_MAP[trimmed] || trimmed;
+  const resolved = resolveImageUrl(url);
+  return resolved || undefined;
 };
 
 const sanitizeImageList = (urls: unknown): string[] | undefined => {
