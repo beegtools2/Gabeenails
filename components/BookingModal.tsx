@@ -734,7 +734,7 @@ export const BookingModal: React.FC = () => {
     }
   };
 
-  const handleFinalSubmit = () => {
+  const handleFinalSubmit = async () => {
     const trimmedFirstName = clientFirstName.trim();
     const trimmedLastName = clientLastName.trim();
     const effectiveClientName = `${trimmedFirstName} ${trimmedLastName}`.trim() || clientName.trim();
@@ -828,7 +828,7 @@ export const BookingModal: React.FC = () => {
           createdAt: appointments.find((a) => a.id === pendingAptId)?.createdAt || new Date().toISOString(),
         } as Appointment);
     } else {
-      finalApt = createAppointment(appointmentPayload);
+      finalApt = await createAppointment(appointmentPayload);
     }
 
     setConfirmedApt(finalApt);
@@ -2527,7 +2527,7 @@ export const BookingModal: React.FC = () => {
                   {step === 1 && <BeeCoinsFooterBadge totalEstimated={finalPrice} isPromo={bookingServiceType === 'promotion'} />}
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       if (step === 1) {
                         setStep(2);
                       } else if (step === 2) {
@@ -2539,7 +2539,7 @@ export const BookingModal: React.FC = () => {
                           return;
                         }
                         if (!pendingAptId) {
-                          const newApt = createAppointment({
+                          const newApt = await createAppointment({
                             clientName: clientName.trim() || (currentUser ? `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() : 'Clienta en reserva'),
                             clientPhone: clientPhone.trim() || currentUser?.phone || '',
                             clientInstagram: clientInstagram.trim() || currentUser?.instagram || undefined,
@@ -2698,7 +2698,7 @@ export const BookingModal: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     if (step === 1) {
                       setStep(2);
                     } else if (step === 2) {
@@ -2710,7 +2710,7 @@ export const BookingModal: React.FC = () => {
                         return;
                       }
                       if (!pendingAptId) {
-                        const newApt = createAppointment({
+                        const newApt = await createAppointment({
                           clientName: clientName.trim() || (currentUser ? `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() : 'Clienta en reserva'),
                           clientPhone: clientPhone.trim() || currentUser?.phone || '',
                           clientInstagram: clientInstagram.trim() || currentUser?.instagram || undefined,

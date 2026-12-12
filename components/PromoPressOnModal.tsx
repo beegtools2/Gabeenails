@@ -511,7 +511,7 @@ export const PromoPressOnModal: React.FC = () => {
     setIsSubmitting(true);
 
     try {
-      const createdApt = createAppointment({
+      const createdApt = await await createAppointment({
         clientName: `${firstName.trim()} ${lastName.trim()}`.trim(),
         clientPhone: phone.trim(),
         clientInstagram: instagram.trim() || undefined,

@@ -201,7 +201,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({ isOpen, onClose }) => {
 
 
 
-const handleCheckout = (e: React.FormEvent) => {
+const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) {
       setShowAuthRequiredModal(true);
@@ -260,7 +260,7 @@ const handleCheckout = (e: React.FormEvent) => {
     }
 
     // 1. Crear el pedido mediante createStoreOrder (gestiona inventario, BeeCoins, Firestore y localStorage)
-    const newOrder = createStoreOrder({
+    const newOrder = await createStoreOrder({
       userId: currentUser.id,
       clientName: `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() || 'Clienta Gabee',
       clientPhone: currentUser.phone || '',
