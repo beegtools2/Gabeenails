@@ -29,6 +29,7 @@ import { BirthdayDiscountButton } from './BirthdayDiscountButton';
 import { calculateBirthdayDiscount } from '../utils/birthdayDiscountUtils';
 import { OperationCodeInput } from './OperationCodeInput';
 import { validateOperationCode } from '../utils/validationUtils';
+import { resolveImageUrl, handleImageError, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
 import {
   renderWhatsAppTemplate,
   getWhatsAppTemplate,
@@ -944,9 +945,10 @@ export const PromoPressOnModal: React.FC = () => {
                   title="Clic para ampliar imagen"
                 >
                   <img
-                    src={selectedPromoPressOnDesign.image}
+                    src={resolveImageUrl(selectedPromoPressOnDesign.image) || IMAGE_FALLBACK_DATA_URI}
                     alt={selectedPromoPressOnDesign.title}
                     referrerPolicy="no-referrer"
+                    onError={(e) => handleImageError(e, IMAGE_FALLBACK_DATA_URI)}
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
 
@@ -1053,9 +1055,10 @@ export const PromoPressOnModal: React.FC = () => {
                                   >
                                     <div className="w-12 h-12 rounded-lg overflow-hidden border border-[#DFD1BD] bg-[#F0E9DF] shrink-0">
                                       <img
-                                        src={design.image}
+                                        src={resolveImageUrl(design.image) || IMAGE_FALLBACK_DATA_URI}
                                         alt={design.title}
                                         referrerPolicy="no-referrer"
+                                        onError={(e) => handleImageError(e, IMAGE_FALLBACK_DATA_URI)}
                                         className="w-full h-full object-cover"
                                       />
                                     </div>
@@ -1706,11 +1709,11 @@ export const PromoPressOnModal: React.FC = () => {
                   {(paymentMethod === 'yape' || paymentMethod === 'plin') && (
                     <div className="p-2.5 bg-white rounded-2xl border border-[#D4AF37]/60 shadow-[0_2px_10px_rgba(212,175,55,0.15)] shrink-0 flex flex-col items-center justify-center">
                       <img
-                        src={settings.yapeQrImage || '/assets/aistudio/AgendaPago1_0aeaaf79.JPG'}
+                        src={settings.yapeQrImage || '/assets/aistudio/yape.jpg'}
                         alt="QR Oficial Yape / Plin"
                         onError={(e) => {
                           e.currentTarget.onerror = null;
-                          e.currentTarget.src = '/assets/aistudio/AgendaPago1_0aeaaf79.JPG';
+                          e.currentTarget.src = '/assets/aistudio/yape.jpg';
                         }}
                         className="w-28 h-28 sm:w-32 sm:h-32 object-contain rounded-xl transition-all duration-300"
                       />
@@ -2007,9 +2010,10 @@ export const PromoPressOnModal: React.FC = () => {
             </button>
 
             <img
-              src={selectedPromoPressOnDesign.image}
+              src={resolveImageUrl(selectedPromoPressOnDesign.image) || IMAGE_FALLBACK_DATA_URI}
               alt={selectedPromoPressOnDesign.title}
               referrerPolicy="no-referrer"
+              onError={(e) => handleImageError(e, IMAGE_FALLBACK_DATA_URI)}
               className="w-auto h-auto max-w-full max-h-[82vh] object-contain rounded-3xl border border-white/20 shadow-2xl"
             />
           </div>

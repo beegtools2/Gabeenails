@@ -36,7 +36,6 @@ import {
   DEFAULT_PROMO_DETAILS_BLOCKS,
   DEFAULT_PRESS_ON_PROMO_DETAILS_TITLE,
   DEFAULT_PRESS_ON_PROMO_DETAILS_BLOCKS,
-  INVENTORY_FALLBACK_IMAGE,
   normalizeInventoryImage,
 } from '../data/catalogData';
 import { AdditionalItem } from '../data/additionalsData';
@@ -44,7 +43,7 @@ import { siteImageEndpoint } from '../data/siteImages';
 import { BeeCoinIcon } from './BeeCoinIcon';
 import { safeGetLocalStorage, safeSetLocalStorage } from '../utils/storageUtils';
 import { sortByCardOrder, CardOrderSection } from '../utils/cardOrderUtils';
-import { compressImage } from '../utils/imageUtils';
+import { compressImage, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
 import { uploadImageToSupabaseStorage } from '../services/supabaseStateService';
 import {
   ShieldCheck,
@@ -3236,7 +3235,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                             draggable={false}
                             onError={(e) => {
                               e.currentTarget.onerror = null;
-                              e.currentTarget.src = INVENTORY_FALLBACK_IMAGE;
+                              e.currentTarget.onerror = null; e.currentTarget.src = IMAGE_FALLBACK_DATA_URI;
                             }}
                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                           />
@@ -9146,7 +9145,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                         alt="Preview"
                         onError={(e) => {
                           e.currentTarget.onerror = null;
-                          e.currentTarget.src = INVENTORY_FALLBACK_IMAGE;
+                          e.currentTarget.onerror = null; e.currentTarget.src = IMAGE_FALLBACK_DATA_URI;
                         }}
                         className="w-full h-full object-cover"
                       />

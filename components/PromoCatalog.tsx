@@ -23,7 +23,7 @@ import {
   AlertCircle,
   ShieldCheck,
 } from 'lucide-react';
-import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
+import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI, getAssignedAistudioImage } from '../utils/imageUtils';
 
 export interface PromoCatalogProps {
   isEmbedded?: boolean;
@@ -171,10 +171,10 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
                       onClick={() => setSelectedPromoForDetails(design)}
                     >
                       <img
-                        src={resolveImageUrl(design.image) || IMAGE_FALLBACK_DATA_URI}
+                        src={resolveImageUrl(design.image) || getAssignedAistudioImage({ id: design.id, name: design.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI}
                         alt={design.title}
                         referrerPolicy="no-referrer"
-                        onError={(e) => handleImageError(e, IMAGE_FALLBACK_DATA_URI)}
+                        onError={(e) => handleImageError(e, getAssignedAistudioImage({ id: design.id, name: design.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI)}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         loading="lazy"
                       />
@@ -322,10 +322,10 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
               {/* Photo Banner */}
               <div className="relative h-60 rounded-2xl overflow-hidden border border-[#E8DFC9] bg-[#EFE8DD] shrink-0">
                 <img
-                  src={resolveImageUrl(selectedPromoForDetails.image) || IMAGE_FALLBACK_DATA_URI}
+                  src={resolveImageUrl(selectedPromoForDetails.image) || getAssignedAistudioImage({ id: selectedPromoForDetails.id, name: selectedPromoForDetails.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI}
                   alt={selectedPromoForDetails.title}
                   referrerPolicy="no-referrer"
-                  onError={(e) => handleImageError(e, IMAGE_FALLBACK_DATA_URI)}
+                  onError={(e) => handleImageError(e, getAssignedAistudioImage({ id: selectedPromoForDetails.id, name: selectedPromoForDetails.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI)}
                   className="w-full h-full object-cover"
                 />
               </div>

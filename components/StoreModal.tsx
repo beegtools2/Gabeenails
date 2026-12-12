@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { sortByCardOrder } from '../utils/cardOrderUtils';
 import { InventoryItem, InventoryVariant, StoreOrder } from '../types';
 import { normalizeInventoryImage } from '../data/catalogData';
-import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
+import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI, getAssignedAistudioImage } from '../utils/imageUtils';
 import { GabeeBeeMark } from './GabeeBeeMark';
 import { BeeCoinIcon } from './BeeCoinIcon';
 import { OperationCodeInput } from './OperationCodeInput';
@@ -586,9 +586,9 @@ const handleCheckout = async (e: React.FormEvent) => {
                             <div className="flex flex-col items-center gap-1.5 shrink-0">
                               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-[#F0E6D8] border border-[#DDD1BF]">
                                 <img
-                                  src={resolveImageUrl(normalizeInventoryImage(prod.image, prod.name)) || IMAGE_FALLBACK_DATA_URI}
+                                  src={resolveImageUrl(normalizeInventoryImage(prod.image, prod.name)) || getAssignedAistudioImage({ id: prod.id, name: prod.name, kind: 'inventory' }) || IMAGE_FALLBACK_DATA_URI}
                                   alt={prod.name}
-                                  onError={(e) => handleImageError(e, IMAGE_FALLBACK_DATA_URI)}
+                                  onError={(e) => handleImageError(e, getAssignedAistudioImage({ id: prod.id, name: prod.name, kind: 'inventory' }) || IMAGE_FALLBACK_DATA_URI)}
                                   className="w-full h-full object-cover"
                                 />
                               </div>
@@ -907,11 +907,11 @@ const handleCheckout = async (e: React.FormEvent) => {
                       {/* Vista de Tarjeta QR Oficial Yape/Plin con borde fino sutil y recoloreado marrón cálido corporativo */}
                       <div className="p-2.5 bg-white rounded-2xl border border-[#D4AF37]/60 shadow-[0_2px_10px_rgba(212,175,55,0.15)] shrink-0 flex flex-col items-center justify-center">
                         <img
-                          src={settings.yapeQrImage || '/assets/aistudio/AgendaPago1_0aeaaf79.JPG'}
+                          src={settings.yapeQrImage || '/assets/aistudio/yape.jpg'}
                           alt="QR Oficial Yape / Plin"
                           onError={(e) => {
                             e.currentTarget.onerror = null;
-                            e.currentTarget.src = '/assets/aistudio/AgendaPago1_0aeaaf79.JPG';
+                            e.currentTarget.src = '/assets/aistudio/yape.jpg';
                           }}
                           className="w-28 h-28 sm:w-32 sm:h-32 object-contain rounded-xl transition-all duration-300"
                         />
@@ -1143,11 +1143,11 @@ const handleCheckout = async (e: React.FormEvent) => {
                           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 bg-white rounded-xl border border-[#D4AF37]/50">
                             <div className="p-2 bg-[#FAF7F2] rounded-xl border border-[#D4AF37]/40 shrink-0 flex flex-col items-center">
                               <img
-                                src={settings.yapeQrImage || '/assets/aistudio/AgendaPago1_0aeaaf79.JPG'}
+                                src={settings.yapeQrImage || '/assets/aistudio/yape.jpg'}
                                 alt="QR Oficial Yape / Plin"
                                 onError={(e) => {
                                   e.currentTarget.onerror = null;
-                                  e.currentTarget.src = '/assets/aistudio/AgendaPago1_0aeaaf79.JPG';
+                                  e.currentTarget.src = '/assets/aistudio/yape.jpg';
                                 }}
                                 className="w-20 h-20 sm:w-24 sm:h-24 object-contain rounded-lg"
                               />

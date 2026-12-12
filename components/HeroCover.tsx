@@ -21,7 +21,7 @@ import { CoursesSection } from './CoursesSection';
 import { CuidadoBienestarSection } from './CuidadoBienestarSection';
 import { ReviewsSection } from './ReviewsSection';
 import { siteImageEndpoint } from '../data/siteImages';
-import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
+import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI, getAssignedAistudioImage, ASSIGNED_SITE_IMAGES } from '../utils/imageUtils';
 
 const ORIGINAL_LOGO = siteImageEndpoint('hero-logo');
 
@@ -172,9 +172,9 @@ export const HeroCover: React.FC = () => {
                   >
                     <div className="aspect-4/3 overflow-hidden bg-[#F0E6D8] relative w-full shrink-0">
                       <img
-                        src={resolveImageUrl(srv.image) || IMAGE_FALLBACK_DATA_URI}
+                        src={resolveImageUrl(srv.image) || getAssignedAistudioImage({ id: srv.id, name: srv.title, kind: 'service' }) || IMAGE_FALLBACK_DATA_URI}
                         alt={srv.title}
-                        onError={(e) => handleImageError(e, IMAGE_FALLBACK_DATA_URI)}
+                        onError={(e) => handleImageError(e, getAssignedAistudioImage({ id: srv.id, name: srv.title, kind: 'service' }) || IMAGE_FALLBACK_DATA_URI)}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         loading="lazy"
                       />

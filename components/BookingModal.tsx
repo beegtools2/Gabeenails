@@ -2352,11 +2352,11 @@ export const BookingModal: React.FC = () => {
                 {(paymentMethod === 'yape' || paymentMethod === 'plin') && (
                   <div className="p-2.5 bg-white rounded-2xl border border-[#D4AF37]/60 shadow-[0_2px_10px_rgba(212,175,55,0.15)] shrink-0 flex flex-col items-center justify-center">
                     <img
-                      src={settings.yapeQrImage || '/assets/aistudio/AgendaPago1_0aeaaf79.JPG'}
+                      src={settings.yapeQrImage || '/assets/aistudio/yape.jpg'}
                       alt="QR Oficial Yape / Plin"
                       onError={(e) => {
                         e.currentTarget.onerror = null;
-                        e.currentTarget.src = '/assets/aistudio/AgendaPago1_0aeaaf79.JPG';
+                        e.currentTarget.src = '/assets/aistudio/yape.jpg';
                       }}
                       className="w-28 h-28 sm:w-32 sm:h-32 object-contain rounded-xl transition-all duration-300"
                     />
