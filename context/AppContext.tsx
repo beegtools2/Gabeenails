@@ -433,7 +433,7 @@ const filterActiveSalesRecords = <T extends SalesRecord>(
   );
 
 const sanitizeImageUrl = (url: unknown, fallbackName: string = ''): string | undefined => {
-  const resolved = resolveImageUrl(url, fallbackName);
+  const resolved = resolveImageUrl(url);
   return resolved || undefined;
 };
 
