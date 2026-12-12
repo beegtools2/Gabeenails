@@ -22,8 +22,7 @@ export const IMAGE_FALLBACK_DATA_URI =
 
 const AISTUDIO_REAL_FILES = [
   '2K NAILS.jpeg',
-  '2X1.jpeg',
-  '2x111.jpeg',
+  '2x1.jpeg',
   '2X1RU.jpeg',
   'ACEITE.jpg',
   'ACRI.jpeg',
@@ -98,9 +97,11 @@ const BROKEN_IMAGE_URL_MAP: Record<string, string> = {
 };
 
 const AISTUDIO_ALIAS_BY_LOWER: Record<string, string> = {
-  '2x1 gel.jpeg': '2X1.jpeg',
-  '2x1 gel.jpg': '2X1.jpeg',
-  '2x1 gel.png': '2X1.jpeg',
+  '2x111.jpeg': '2x1.jpeg',
+  '2x111.jpg': '2x1.jpeg',
+  '2x1 gel.jpeg': '2x1.jpeg',
+  '2x1 gel.jpg': '2x1.jpeg',
+  '2x1 gel.png': '2x1.jpeg',
   '2x1 rubber.jpeg': '2X1RU.jpeg',
   '2x1 rubber.jpg': '2X1RU.jpeg',
   '2x1 rubber.png': '2X1RU.jpeg',
@@ -155,14 +156,14 @@ export function getFallbackImageByName(nameOrId: string = ''): string {
   const t = String(nameOrId || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   if (!t) return '';
   if (t.includes('2x1') && t.includes('rubber')) return '/assets/aistudio/2X1RU.jpeg';
-  if (t.includes('2x1') && (t.includes('gel') || t.includes('esmalt'))) return '/assets/aistudio/2X1.jpeg';
-  if (t.includes('2x1')) return '/assets/aistudio/2X1.jpeg';
+  if (t.includes('2x1') && (t.includes('gel') || t.includes('esmalt'))) return '/assets/aistudio/2x1.jpeg';
+  if (t.includes('2x1')) return '/assets/aistudio/2x1.jpeg';
   if (t.includes('rubber')) return '/assets/aistudio/RUBBER.jpg';
   if (t.includes('acril')) return '/assets/aistudio/ACRILICAS.jpeg';
   if (t.includes('polygel')) return '/assets/aistudio/POLYGEL.jpeg';
   if (t.includes('softgel') || t.includes('soft gel')) return '/assets/aistudio/SOFTGEL.jpeg';
   if (t.includes('builder')) return '/assets/aistudio/BUILDER GEL.jpeg';
-  if (t.includes('esmaltado')) return '/assets/aistudio/ESMALTADOGEL.jpeg';
+  if (t.includes('esmaltado')) return '/assets/aistudio/ESMALTADOENGEL.jpeg';
   if (t.includes('retiro')) return '/assets/aistudio/RETIRO.jpeg';
   if (t.includes('aceite')) return '/assets/aistudio/ACEITE.jpg';
   if (t.includes('cuticula')) return '/assets/aistudio/ACEITE.jpg';
