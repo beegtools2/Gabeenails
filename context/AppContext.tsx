@@ -2705,10 +2705,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   flushSupabaseSiteStateNowRef.current = async () => {
     if (!isSupabaseStateConfigured()) return false;
     if (!supabaseHydratedRef.current) return false;
-    if (!supabaseRemoteOkRef.current) {
-      console.warn('[supabaseState] flush omitido: no se pudo leer el remoto.');
-      return false;
-    }
     try {
       const latest = await loadSiteStateResult<any>(SUPABASE_SITE_STATE_ID);
       if (!latest.ok) {
@@ -3253,10 +3249,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (!supabaseHydratedRef.current) return;
     if (!isSupabaseStateConfigured()) return;
-    if (!supabaseRemoteOkRef.current) {
-      console.warn('[supabaseState] save omitido: no se pudo leer el remoto. Evitando sobrescribir cuentas con localStorage local.');
-      return;
-    }
     if (supabaseSaveTimerRef.current) clearTimeout(supabaseSaveTimerRef.current);
     supabaseSaveTimerRef.current = setTimeout(async () => {
       try {
@@ -3444,6 +3436,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (options?.notifyTelegram !== false) {
       void notifyTelegramAppointment(newAppointment);
     }
+    setTimeout(() => { void flushSupabaseSiteStateNowRef.current(); }, 0);
     return newAppointment;
   };
 
@@ -3467,6 +3460,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         recordOperationCode(updates.paymentOperationNumber, 'appointment');
       }
       saveAppointmentToFirestore(updatedAppointment);
+      setTimeout(() => { void flushSupabaseSiteStateNowRef.current(); }, 0);
       // Si se agrega/actualiza el número de operación o datos clave tras la reserva provisional,
       // reenviar notificación a Telegram para que no quede como "No registrado".
       const prevOp = String(previousAppointment?.paymentOperationNumber || '').trim();
