@@ -21,82 +21,77 @@ export const IMAGE_FALLBACK_DATA_URI =
   );
 
 const AISTUDIO_REAL_FILES = [
-  '2K NAILS.jpeg',
-  '2x1.jpeg',
-  '2X1RU.jpeg',
-  'ACEITE.jpg',
-  'ACRI.jpeg',
-  'ACRILICAS.jpeg',
-  'BEECOINS.png',
-  'BTS NAILS.jpeg',
-  'BTS PURPLE NAILS.jpeg',
-  'BUILDER GEL.jpeg',
-  'CONCAVA.png',
-  'CONVEXA.png',
-  'CREMAS.jpg',
-  'Curso Press on Master.jpg',
-  'ESMALTADOENGEL.jpeg',
-  'ESMALTADOGEL.jpeg',
-  'ESPONJAS.jpg',
-  'EVANESCENCE NAILS.jpeg',
-  'FAIRY MAGICAL NAILS.jpeg',
-  'Fondo_Abeja2_aea45fa5.jpeg',
-  'Francesamoño.jpg',
-  'gatobeja_transparent.png',
-  'Inicio_5d3704_dd6e8988.png',
-  'Logo Gabeenails Original sin fondo.png',
-  'Logo original.png',
-  'logoabejita.png',
-  'Logo_Abejita_Sin_Circulo_Gold.PNG',
-  'Logo_Abejita_Sin_Circulo_Original.png',
-  'LUXURY NAILS.jpeg',
-  'Mariposaa.jpg',
-  'MASDEMI.jpg',
-  'MONKEY NAILS.jpeg',
-  'M_TODO_DE_LA_CINTA_93ee9fef.png',
-  'M_TODO_DE_LA_MONEDA_fc5fdd97.png',
-  'page_beneficios_01.png',
-  'page_beneficios_02.png',
-  'page_beneficios_03.png',
-  'page_TyC_01.PNG',
-  'page_TyC_02.PNG',
-  'page_TyC_03.PNG',
-  'page_TyC_04.PNG',
-  'PLANA.png',
-  'POLYGEL.jpeg',
-  'PRESS ON NAILS.jpeg',
-  'PROMO INVIERNO.jpg',
-  'RETIRO.jpeg',
-  'RUBBER.jpg',
-  'RUBBER2.jpg',
-  'SKY BLUE FLOWERS.jpeg',
-  'SOFTGEL.jpeg',
-  'SOFTGEL1.jpeg',
-  'yape.jpg',
-  'ca574cfa-671c-4b72-b5e3-bc9316501650.jpg',
-  'catbee_avatar.png',
+  "2K NAILS.jpeg",
+  "2x1.jpeg",
+  "2X1RU.jpeg",
+  "ACEITE.jpg",
+  "ACRILICAS.jpeg",
+  "BEECOINS.png",
+  "BTS.jpeg",
+  "BTSPURPLE.jpeg",
+  "BUILDER GEL.jpeg",
+  "catbee_avatar.png",
+  "CONCAVA.png",
+  "CONVEXA.png",
+  "CREMAS.jpg",
+  "Curso Press on Master.jpg",
+  "ESMALTADOENGEL.jpeg",
+  "ESMALTADOGEL.jpeg",
+  "ESPONJAS.jpg",
+  "EVANESCENCE.jpeg",
+  "FAIRYMAGICAL.jpeg",
+  "Fondo_Abeja2_aea45fa5.jpeg",
+  "Francesamoño.jpg",
+  "gatobeja_transparent.png",
+  "Inicio_5d3704_dd6e8988.png",
+  "Logo Gabeenails Original sin fondo.png",
+  "Logo original.png",
+  "Logo_Abejita_Sin_Circulo_Gold.PNG",
+  "Logo_Abejita_Sin_Circulo_Original.png",
+  "logoabejita.png",
+  "LUXURY.jpeg",
+  "M_TODO_DE_LA_CINTA_93ee9fef.png",
+  "M_TODO_DE_LA_MONEDA_fc5fdd97.png",
+  "Mariposaa.jpg",
+  "MASDEMI.jpg",
+  "MONKEY NAILS.jpeg",
+  "page_beneficios_01.png",
+  "page_beneficios_02.png",
+  "page_beneficios_03.png",
+  "page_TyC_01.PNG",
+  "page_TyC_02.PNG",
+  "page_TyC_03.PNG",
+  "page_TyC_04.PNG",
+  "PLANA.png",
+  "POLYGEL.jpeg",
+  "PRESS ON NAILS.jpeg",
+  "PROMO INVIERNO.jpg",
+  "RETIRO.jpeg",
+  "RUBBER.jpg",
+  "RUBBER2.jpg",
+  "SKYBLUE.jpeg",
+  "SOFTGEL.jpeg",
+  "SOFTGEL1.jpeg",
+  "yape.jpg",
 ] as const;
 
 const AISTUDIO_BY_LOWER = new Map(AISTUDIO_REAL_FILES.map((name) => [name.toLowerCase(), name]));
 
-const BROKEN_IMAGE_URL_MAP: Record<string, string> = {
-  '/src/assets/images/nail_chrome_cateye_1792392507727.jpg': '/assets/aistudio/LUXURY NAILS.jpeg',
-  '/src/assets/images/nail_floral_botanical_1792392507089.jpg': '/assets/aistudio/SKY BLUE FLOWERS.jpeg',
-  '/src/assets/images/nail_celestial_stars_1792392507735.jpg': '/assets/aistudio/2K NAILS.jpeg',
-  '/assets/aistudio/PO_2_4dd05dab.JPG': '/assets/aistudio/PRESS ON NAILS.jpeg',
-  '/assets/aistudio/PO_3_401fe5ea.JPG': '/assets/aistudio/PRESS ON NAILS.jpeg',
-  '/assets/aistudio/PO_glazed_rose.jpg': '/assets/aistudio/PRESS ON NAILS.jpeg',
-  '/assets/aistudio/PO_1_f5e6a392.JPG': '/assets/aistudio/PRESS ON NAILS.jpeg',
-  '/assets/aistudio/PRESS ON NAILS.jpeg': '/assets/aistudio/PRESS ON NAILS.jpeg',
-  // Unsplash externos usados antes en defaults (pueden fallar en producción / no deseados)
-  'https://images.unsplash.com/photo-1632345031435-8727f6897d53?auto=format&fit=crop&w=800&q=80': '/assets/aistudio/ESMALTADOGEL.jpeg',
-  'https://images.unsplash.com/photo-1632345031435-8727f6897d53?auto=format&fit=crop&w=600&q=80': '/assets/aistudio/ESMALTADOGEL.jpeg',
-  'https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=600&q=80': '/assets/aistudio/RETIRO.jpeg',
-  'https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=800&q=80': '/assets/aistudio/FAIRY MAGICAL NAILS.jpeg',
-  'https://images.unsplash.com/photo-1519014816548-bf785122c2a2?auto=format&fit=crop&w=800&q=80': '/assets/aistudio/SKY BLUE FLOWERS.jpeg',
-};
+// Sin remapeos cruzados: cada imagen debe resolver a su propia ruta configurada.
+// Si una imagen falta o falla al cargar, los componentes usan IMAGE_FALLBACK_DATA_URI (neutro).
+const BROKEN_IMAGE_URL_MAP: Record<string, string> = {};
 
 const AISTUDIO_ALIAS_BY_LOWER: Record<string, string> = {
+  // Mismo asset con nombre variante (no cruza disenos)
+  'luxury nails.jpeg': 'LUXURY.jpeg',
+  'luxury nails.jpg': 'LUXURY.jpeg',
+  'sky blue flowers.jpeg': 'SKYBLUE.jpeg',
+  'sky blue flowers.jpg': 'SKYBLUE.jpeg',
+  'fairy magical nails.jpeg': 'FAIRYMAGICAL.jpeg',
+  'fairy magical nails.jpg': 'FAIRYMAGICAL.jpeg',
+  'bts nails.jpeg': 'BTS.jpeg',
+  'bts purple nails.jpeg': 'BTSPURPLE.jpeg',
+  'evanescence nails.jpeg': 'EVANESCENCE.jpeg',
   '2x111.jpeg': '2x1.jpeg',
   '2x111.jpg': '2x1.jpeg',
   '2x1 gel.jpeg': '2x1.jpeg',
@@ -111,8 +106,7 @@ const AISTUDIO_ALIAS_BY_LOWER: Record<string, string> = {
   'rubber.png': 'RUBBER.jpg',
   'acrilicas.jpg': 'ACRILICAS.jpeg',
   'acrilicas.png': 'ACRILICAS.jpeg',
-  'acrílicas.jpeg': 'ACRILICAS.jpeg',
-  'acrílicas.jpg': 'ACRILICAS.jpeg',
+  'acrilicas.jpeg': 'ACRILICAS.jpeg',
   'polygel.jpg': 'POLYGEL.jpeg',
   'polygel.png': 'POLYGEL.jpeg',
   'softgel.jpg': 'SOFTGEL.jpeg',
@@ -127,9 +121,8 @@ const AISTUDIO_ALIAS_BY_LOWER: Record<string, string> = {
   'aceite de cuticula.jpeg': 'ACEITE.jpg',
   'aceite_cuticula.jpg': 'ACEITE.jpg',
   'aceite_cuticula.jpeg': 'ACEITE.jpg',
-  'luxury.jpeg': 'LUXURY NAILS.jpeg',
-  'luxury.jpg': 'LUXURY NAILS.jpeg',
-  'luxury nails.jpg': 'LUXURY NAILS.jpeg',
+  'luxury.jpeg': 'LUXURY.jpeg',
+  'luxury.jpg': 'LUXURY.jpeg',
 };
 
 function normalizeAistudioPath(path: string): string {
@@ -152,7 +145,73 @@ function normalizeAistudioPath(path: string): string {
   return path;
 }
 
-// Desactivado intencionalmente: no asignar fotos de otros ítems por nombre.
+
+function normKey(s: string): string {
+  return String(s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+const ASSIGNED_AISTUDIO_BY_SERVICE_ID: Record<string, string> = {
+  acrilicas: '/assets/aistudio/ACRILICAS.jpeg',
+  polygel: '/assets/aistudio/POLYGEL.jpeg',
+  builder_gel: '/assets/aistudio/buildergel.jpeg',
+  softgel: '/assets/aistudio/SOFTGEL1.jpeg',
+  rubber: '/assets/aistudio/RUBBER.jpg',
+  esmaltado_gel: '/assets/aistudio/ESMALTADOENGEL.jpeg',
+  retiro_sistema: '/assets/aistudio/RETIRO.jpeg',
+};
+
+const ASSIGNED_AISTUDIO_BY_NAME: Array<{ test: (n: string) => boolean; src: string }> = [
+  { test: (n) => n.includes('acril'), src: '/assets/aistudio/ACRILICAS.jpeg' },
+  { test: (n) => n.includes('polygel'), src: '/assets/aistudio/POLYGEL.jpeg' },
+  { test: (n) => n.includes('builder') && n.includes('gel'), src: '/assets/aistudio/buildergel.jpeg' },
+  { test: (n) => n.includes('softgel'), src: '/assets/aistudio/SOFTGEL1.jpeg' },
+  { test: (n) => n === 'rubber' || (n.includes('rubber') && !n.includes('2x1') && !n.includes('promo')), src: '/assets/aistudio/RUBBER.jpg' },
+  { test: (n) => n.includes('esmaltado'), src: '/assets/aistudio/ESMALTADOENGEL.jpeg' },
+  { test: (n) => n.includes('retiro'), src: '/assets/aistudio/RETIRO.jpeg' },
+  { test: (n) => n.includes('pink') && n.includes('y2k'), src: '/assets/aistudio/2KNAILS.jpeg' },
+  { test: (n) => n.includes('skyblue') || (n.includes('skyblue') && n.includes('gold')) || (n.includes('sky') && n.includes('blue')), src: '/assets/aistudio/SKYBLUE.jpeg' },
+  { test: (n) => n === 'luxury' || n.includes('luxury'), src: '/assets/aistudio/LUXURY.jpeg' },
+  { test: (n) => n.includes('fairy') && n.includes('magical'), src: '/assets/aistudio/FAIRYMAGICAL.jpeg' },
+  { test: (n) => n.includes('purple') && n.includes('heart') && n.includes('bts'), src: '/assets/aistudio/BTSPURPLE.jpeg' },
+  { test: (n) => n.includes('sunny') && n.includes('monkey'), src: '/assets/aistudio/MONKEY.jpeg' },
+  { test: (n) => n.includes('ink') && n.includes('star') && n.includes('jk'), src: '/assets/aistudio/BTS.jpeg' },
+  { test: (n) => n.includes('2x1') && n.includes('gel') && !n.includes('rubber'), src: '/assets/aistudio/2x1.jpeg' },
+  { test: (n) => n.includes('2x1') && n.includes('rubber'), src: '/assets/aistudio/2x1.jpeg' },
+  { test: (n) => n.includes('promo') && n.includes('verano'), src: '/assets/aistudio/PROMOverano.jpg' },
+  { test: (n) => n.includes('crema') && n.includes('manos'), src: '/assets/aistudio/CREMAS.jpg' },
+  { test: (n) => n.includes('aceite') && n.includes('cuticula'), src: '/assets/aistudio/ACEITE.jpg' },
+  { test: (n) => n.includes('mas de mi') || n === 'masdemi', src: '/assets/aistudio/MASDEMI.jpg' },
+];
+
+export function getAssignedAistudioImage(opts: { id?: string; name?: string; kind?: 'service' | 'presson' | 'promo' | 'inventory' | 'site' } = {}): string {
+  const id = String(opts.id || '').trim();
+  const name = normKey(opts.name || '');
+  if (opts.kind === 'service' && id && ASSIGNED_AISTUDIO_BY_SERVICE_ID[id]) return ASSIGNED_AISTUDIO_BY_SERVICE_ID[id];
+  if (id && ASSIGNED_AISTUDIO_BY_SERVICE_ID[id]) return ASSIGNED_AISTUDIO_BY_SERVICE_ID[id];
+
+  // ID/name aliases exactos solicitados
+  const idNorm = normKey(id);
+  const key = name || idNorm;
+  if (!key) return '';
+  for (const rule of ASSIGNED_AISTUDIO_BY_NAME) {
+    if (rule.test(key) || rule.test(idNorm)) return rule.src;
+  }
+  return '';
+}
+
+export const ASSIGNED_SITE_IMAGES = {
+  pressOnCover: '/assets/aistudio/PRESSONNAILS.jpeg',
+  yapeQr: '/assets/aistudio/yape.jpg',
+  masDeMi: '/assets/aistudio/MASDEMI.jpg',
+} as const;
+
+// Desactivado: no asignar fotos de otros items por nombre.
+// Para respaldos estables por item, usar getAssignedAistudioImage().
 export function getFallbackImageByName(_nameOrId: string = ''): string {
   return '';
 }
