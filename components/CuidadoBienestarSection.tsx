@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext';
 import { sortByCardOrder } from '../utils/cardOrderUtils';
 import { INVENTORY_FALLBACK_IMAGE, normalizeInventoryImage } from '../data/catalogData';
 import { ShoppingBag } from 'lucide-react';
-import { handleImageError, resolveImageUrl } from '../utils/imageUtils';
+import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
 
 export const CuidadoBienestarSection: React.FC = () => {
   const { inventoryList, setIsStoreModalOpen, cardOrders } = useApp();
@@ -93,9 +93,9 @@ export const CuidadoBienestarSection: React.FC = () => {
                 }`}
               >
                 <img
-                  src={resolveImageUrl(normalizeInventoryImage(product.image, product.name)) || INVENTORY_FALLBACK_IMAGE}
+                  src={resolveImageUrl(normalizeInventoryImage(product.image, product.name)) || IMAGE_FALLBACK_DATA_URI}
                   alt={product.name}
-                  onError={(e) => handleImageError(e, INVENTORY_FALLBACK_IMAGE)}
+                  onError={(e) => handleImageError(e, IMAGE_FALLBACK_DATA_URI)}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out select-none"
                 />
 

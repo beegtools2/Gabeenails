@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { sortByCardOrder } from '../utils/cardOrderUtils';
 import { InventoryItem, InventoryVariant, StoreOrder } from '../types';
 import { INVENTORY_FALLBACK_IMAGE, normalizeInventoryImage } from '../data/catalogData';
-import { handleImageError, resolveImageUrl } from '../utils/imageUtils';
+import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
 import { GabeeBeeMark } from './GabeeBeeMark';
 import { BeeCoinIcon } from './BeeCoinIcon';
 import { OperationCodeInput } from './OperationCodeInput';
@@ -586,9 +586,9 @@ const handleCheckout = async (e: React.FormEvent) => {
                             <div className="flex flex-col items-center gap-1.5 shrink-0">
                               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-[#F0E6D8] border border-[#DDD1BF]">
                                 <img
-                                  src={resolveImageUrl(normalizeInventoryImage(prod.image, prod.name)) || INVENTORY_FALLBACK_IMAGE}
+                                  src={resolveImageUrl(normalizeInventoryImage(prod.image, prod.name)) || IMAGE_FALLBACK_DATA_URI}
                                   alt={prod.name}
-                                  onError={(e) => handleImageError(e, INVENTORY_FALLBACK_IMAGE)}
+                                  onError={(e) => handleImageError(e, IMAGE_FALLBACK_DATA_URI)}
                                   className="w-full h-full object-cover"
                                 />
                               </div>

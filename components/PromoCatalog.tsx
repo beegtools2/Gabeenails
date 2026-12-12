@@ -23,7 +23,7 @@ import {
   AlertCircle,
   ShieldCheck,
 } from 'lucide-react';
-import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI, getFallbackImageByName } from '../utils/imageUtils';
+import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
 
 export interface PromoCatalogProps {
   isEmbedded?: boolean;
@@ -174,7 +174,7 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
                         src={resolveImageUrl(design.image) || IMAGE_FALLBACK_DATA_URI}
                         alt={design.title}
                         referrerPolicy="no-referrer"
-                        onError={(e) => handleImageError(e, getFallbackImageByName(design.title || design.id) || IMAGE_FALLBACK_DATA_URI)}
+                        onError={(e) => handleImageError(e, IMAGE_FALLBACK_DATA_URI)}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         loading="lazy"
                       />
@@ -325,7 +325,7 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
                   src={resolveImageUrl(selectedPromoForDetails.image) || IMAGE_FALLBACK_DATA_URI}
                   alt={selectedPromoForDetails.title}
                   referrerPolicy="no-referrer"
-                  onError={(e) => handleImageError(e, getFallbackImageByName(selectedPromoForDetails.title || selectedPromoForDetails.id) || IMAGE_FALLBACK_DATA_URI)}
+                  onError={(e) => handleImageError(e, IMAGE_FALLBACK_DATA_URI)}
                   className="w-full h-full object-cover"
                 />
               </div>
