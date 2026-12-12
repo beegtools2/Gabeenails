@@ -431,8 +431,8 @@ const filterActiveSalesRecords = <T extends SalesRecord>(
     (record) => !!record?.id && !deletedIds.includes(record.id) && !isLegacySampleSalesRecord(record)
   );
 
-const sanitizeImageUrl = (url: unknown): string | undefined => {
-  const resolved = resolveImageUrl(url);
+const sanitizeImageUrl = (url: unknown, fallbackName: string = ''): string | undefined => {
+  const resolved = resolveImageUrl(url, fallbackName);
   return resolved || undefined;
 };
 
@@ -444,14 +444,14 @@ const sanitizeImageList = (urls: unknown): string[] | undefined => {
 
 const sanitizePromoDesign = (p: PromoDesign): PromoDesign => ({
   ...p,
-  image: sanitizeImageUrl(p.image) || p.image,
+  image: sanitizeImageUrl(p.image, p.title || p.collection || p.id) || p.image,
   gallery: sanitizeImageList(p.gallery) || p.gallery,
 });
 
 const sanitizeServiceItem = (s: ServiceItem): ServiceItem => {
   const base: ServiceItem = {
     ...s,
-    image: sanitizeImageUrl(s.image) || s.image,
+    image: sanitizeImageUrl(s.image, s.title || s.id) || s.image,
   };
   // Fuente única: el servicio de retiro debe llevar siempre removalOptions editables (snapshot/Supabase).
   const isRemovalService = base.id === 'retiro_sistema' || (base.title || '').toLowerCase().includes('retiro');
@@ -500,13 +500,13 @@ const mergeServicesCatalogById = (
 
 const sanitizePressOnItem = (p: PressOnItem): PressOnItem => ({
   ...p,
-  image: sanitizeImageUrl(p.image) || p.image,
+  image: sanitizeImageUrl(p.image, p.name || p.id) || p.image,
   gallery: sanitizeImageList(p.gallery) || p.gallery,
 });
 
 const sanitizeCourseItem = (c: CourseItem): CourseItem => ({
   ...c,
-  image: sanitizeImageUrl(c.image) || c.image,
+  image: sanitizeImageUrl(c.image, c.title || c.id) || c.image,
 });
 
 /**
