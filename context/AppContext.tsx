@@ -2799,7 +2799,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             const localInventory = safeGetLocalStorage<InventoryItem[]>(GABEE_STUDIO_INVENTORY_KEY, []);
             const merged = normalizeInventoryList(
               filterByDeletedIds(
-                mergeCatalogById(localInventory, remote.inventoryList as InventoryItem[], (i) => ({ ...i, image: sanitizeImageUrl(i.image) || i.image })),
+                mergeCatalogById(localInventory, remote.inventoryList as InventoryItem[], (i) => ({ ...i, image: sanitizeImageUrl(i.image, i.name || i.id) || i.image })),
                 deletedInventoryIdsRef.current
               )
             );
@@ -3072,7 +3072,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setInventoryList((prev) => {
           const merged = normalizeInventoryList(
             filterByDeletedIds(
-              mergeCatalogById(prev, remote.inventoryList as InventoryItem[], (i) => ({ ...i, image: sanitizeImageUrl(i.image) || i.image })),
+              mergeCatalogById(prev, remote.inventoryList as InventoryItem[], (i) => ({ ...i, image: sanitizeImageUrl(i.image, i.name || i.id) || i.image })),
               deletedInventoryIdsRef.current
             )
           );
