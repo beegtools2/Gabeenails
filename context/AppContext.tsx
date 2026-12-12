@@ -515,29 +515,37 @@ const sanitizeCourseItem = (c: CourseItem): CourseItem => ({
  * cuando ambas tienen el mismo ID gana la edición más reciente (o la local si
  * ninguna tiene `updatedAt`, para no perder cambios del panel).
  */
-const mergePromoDesignsById = (
-  local: PromoDesign[] | undefined,
-  remote: PromoDesign[] | undefined
-): PromoDesign[] => {
-  const byId = new Map<string, PromoDesign>();
-  for (const design of local || []) {
-    if (design?.id) byId.set(design.id, design);
+const mergeCatalogById = <T extends { id: string; updatedAt?: string }>(
+  local: T[] | undefined,
+  remote: T[] | undefined,
+  sanitize?: (item: T) => T
+): T[] => {
+  const clean = (item: T) => (sanitize ? sanitize(item) : item);
+  const byId = new Map<string, T>();
+  for (const item of local || []) {
+    if (item?.id) byId.set(item.id, clean(item));
   }
-  for (const design of remote || []) {
-    if (!design?.id) continue;
-    const current = byId.get(design.id);
+  for (const item of remote || []) {
+    if (!item?.id) continue;
+    const current = byId.get(item.id);
     if (!current) {
-      byId.set(design.id, design);
+      byId.set(item.id, clean(item));
       continue;
     }
     const localTime = Date.parse(current.updatedAt || '') || 0;
-    const remoteTime = Date.parse(design.updatedAt || '') || 0;
-    const winner = remoteTime > localTime ? design : current;
-    const fallback = winner === design ? current : design;
-    byId.set(design.id, { ...fallback, ...winner });
+    const remoteTime = Date.parse(item.updatedAt || '') || 0;
+    // Empate/sin timestamp: gana local para no pisar ediciones de admin no sincronizadas.
+    const winner = remoteTime > localTime ? item : current;
+    const fallback = winner === item ? current : item;
+    byId.set(item.id, clean({ ...fallback, ...winner, id: item.id } as T));
   }
   return Array.from(byId.values());
 };
+
+const mergePromoDesignsById = (
+  local: PromoDesign[] | undefined,
+  remote: PromoDesign[] | undefined
+): PromoDesign[] => mergeCatalogById(local, remote, sanitizePromoDesign);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentView, setCurrentView] = useState<'home' | 'promotions' | 'custom' | 'admin'>('home');
@@ -1658,6 +1666,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...itemData,
       id: `add_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       active: itemData.active !== undefined ? itemData.active : true,
+      updatedAt: new Date().toISOString(),
     };
     setAdditionalsList((prev) => {
       const updated = [...prev, newItem];
@@ -1676,7 +1685,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAdditionalsList((prev) => {
       const updated = prev.map((item) => {
         if (item.id === id) {
-          updatedItem = { ...item, ...updates };
+          updatedItem = { ...item, ...updates, updatedAt: new Date().toISOString() };
           return updatedItem;
         }
         return item;
@@ -2009,6 +2018,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...itemData,
       id: `inv-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       image: normalizeInventoryImage(itemData.image, itemData.name),
+      updatedAt: new Date().toISOString(),
     };
     setInventoryList((prev) => {
       const updated = normalizeInventoryList([...prev, newItem]);
@@ -2027,7 +2037,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const finalImage = updates.image !== undefined
             ? (updates.image.trim() !== '' ? updates.image.trim() : item.image)
             : item.image;
-          updatedItem = { ...item, ...updates, image: finalImage };
+          updatedItem = { ...item, ...updates, image: finalImage, updatedAt: new Date().toISOString() };
           return updatedItem;
         }
         return item;
@@ -2093,6 +2103,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: `course-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       image: itemData.image && itemData.image.trim() !== '' ? itemData.image.trim() : '/assets/aistudio/LUXURY NAILS.jpeg',
       whatYouWillLearn: itemData.whatYouWillLearn || [],
+      updatedAt: new Date().toISOString(),
     };
     setCoursesList((prev) => {
       const updated = [...prev, newItem];
@@ -2111,7 +2122,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const finalImage = updates.image !== undefined
             ? (updates.image.trim() !== '' ? updates.image.trim() : item.image)
             : item.image;
-          updatedItem = { ...item, ...updates, image: finalImage };
+          updatedItem = { ...item, ...updates, image: finalImage, updatedAt: new Date().toISOString() };
           return updatedItem;
         }
         return item;
@@ -2377,6 +2388,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newItem: PressOnItem = {
       ...itemData,
       id: `po-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      updatedAt: new Date().toISOString(),
     };
     setPressOnCatalog((prev) => {
       const updated = [...prev, newItem];
@@ -2391,7 +2403,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setPressOnCatalog((prev) => {
       const updated = prev.map((item) => {
         if (item.id === id) {
-          updatedItem = { ...item, ...updates };
+          updatedItem = { ...item, ...updates, updatedAt: new Date().toISOString() };
           return updatedItem;
         }
         return item;
@@ -2745,23 +2757,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           mergeRemoteDeletedIds(deletedPromoDesignIdsRef, setDeletedPromoDesignIds, DELETED_PROMO_DESIGN_IDS_STORAGE_KEY, remote.deletedPromoDesignIds);
 
           if (Array.isArray(remote.promoDesigns)) {
-            const remotePromos = filterByDeletedIds((remote.promoDesigns as PromoDesign[]).map(sanitizePromoDesign), deletedPromoDesignIdsRef.current);
-            safeSetLocalStorage(PROMOS_STORAGE_KEY, JSON.stringify(remotePromos));
-            setPromoDesigns(remotePromos);
+            const localPromos = safeGetLocalStorage<PromoDesign[]>(PROMOS_STORAGE_KEY, []);
+            const merged = filterByDeletedIds(
+              mergeCatalogById(localPromos, remote.promoDesigns as PromoDesign[], sanitizePromoDesign),
+              deletedPromoDesignIdsRef.current
+            );
+            setPromoDesigns(merged);
+            safeSetLocalStorage(PROMOS_STORAGE_KEY, JSON.stringify(merged));
           }
-
-          const canApplyRemoteCatalog = <T extends { id: string }>(remoteList: T[], filtered: T[], deletedIds: string[], storageKey: string) => {
-            if (filtered.length > 0) return true;
-            if (remoteList.length > 0) return true;
-            if (deletedIds.length > 0) return true;
-            const local = safeGetLocalStorage<T[]>(storageKey, []);
-            return local.length === 0;
-          };
-
           if (Array.isArray(remote.pressOnCatalog)) {
-            const filtered = filterByDeletedIds((remote.pressOnCatalog as PressOnItem[]).map(sanitizePressOnItem), deletedPressOnIdsRef.current);
-            setPressOnCatalog(filtered);
-            safeSetLocalStorage(PRESS_ON_STORAGE_KEY, JSON.stringify(filtered));
+            const localPressOn = safeGetLocalStorage<PressOnItem[]>(PRESS_ON_STORAGE_KEY, []);
+            const merged = filterByDeletedIds(
+              mergeCatalogById(localPressOn, remote.pressOnCatalog as PressOnItem[], sanitizePressOnItem),
+              deletedPressOnIdsRef.current
+            );
+            setPressOnCatalog(merged);
+            safeSetLocalStorage(PRESS_ON_STORAGE_KEY, JSON.stringify(merged));
           }
           if (Array.isArray(remote.servicesCatalog)) {
             const localServices = safeGetLocalStorage<ServiceItem[]>(SERVICES_CATALOG_STORAGE_KEY, []);
@@ -2774,16 +2785,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
           if (Array.isArray(remote.additionalsList)) {
             const localAdditionalsChangedRecently = Date.now() - lastLocalAdditionalsChangeAtRef.current < 45000;
-            if (!localAdditionalsChangedRecently) {
-              const filtered = filterByDeletedIds(remote.additionalsList as AdditionalItem[], deletedAdditionalIdsRef.current);
-              setAdditionalsList(filtered);
-              safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(filtered));
+            const localAdditionals = safeGetLocalStorage<AdditionalItem[]>(ADDITIONALS_STORAGE_KEY, []);
+            const merged = filterByDeletedIds(
+              mergeCatalogById(localAdditionals, remote.additionalsList as AdditionalItem[]),
+              deletedAdditionalIdsRef.current
+            );
+            if (!localAdditionalsChangedRecently || merged.length >= localAdditionals.length) {
+              setAdditionalsList(merged);
+              safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(merged));
             }
           }
           if (Array.isArray(remote.inventoryList)) {
-            const normalizedInventory = normalizeInventoryList(filterByDeletedIds(remote.inventoryList as InventoryItem[], deletedInventoryIdsRef.current)).map((i) => ({ ...i, image: sanitizeImageUrl(i.image) || i.image }));
-            setInventoryList(normalizedInventory);
-            safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(normalizedInventory));
+            const localInventory = safeGetLocalStorage<InventoryItem[]>(GABEE_STUDIO_INVENTORY_KEY, []);
+            const merged = normalizeInventoryList(
+              filterByDeletedIds(
+                mergeCatalogById(localInventory, remote.inventoryList as InventoryItem[], (i) => ({ ...i, image: sanitizeImageUrl(i.image) || i.image })),
+                deletedInventoryIdsRef.current
+              )
+            );
+            setInventoryList(merged);
+            safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(merged));
           }
           if (Array.isArray(remote.deletedUserIds)) {
             const mergedDeleted = Array.from(
@@ -3001,19 +3022,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       if (Array.isArray(remote.promoDesigns)) {
-        const remotePromos = filterByDeletedIds((remote.promoDesigns as PromoDesign[]).map(sanitizePromoDesign), deletedPromoDesignIdsRef.current);
         setPromoDesigns((prev) => {
-          if (JSON.stringify(prev) === JSON.stringify(remotePromos)) return prev;
-          safeSetLocalStorage(PROMOS_STORAGE_KEY, JSON.stringify(remotePromos));
-          return remotePromos;
+          const merged = filterByDeletedIds(
+            mergeCatalogById(prev, remote.promoDesigns as PromoDesign[], sanitizePromoDesign),
+            deletedPromoDesignIdsRef.current
+          );
+          if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+          safeSetLocalStorage(PROMOS_STORAGE_KEY, JSON.stringify(merged));
+          return merged;
         });
       }
       if (Array.isArray(remote.pressOnCatalog)) {
-        const filtered = filterByDeletedIds((remote.pressOnCatalog as PressOnItem[]).map(sanitizePressOnItem), deletedPressOnIdsRef.current);
         setPressOnCatalog((prev) => {
-          if (JSON.stringify(prev) === JSON.stringify(filtered)) return prev;
-          safeSetLocalStorage(PRESS_ON_STORAGE_KEY, JSON.stringify(filtered));
-          return filtered;
+          const merged = filterByDeletedIds(
+            mergeCatalogById(prev, remote.pressOnCatalog as PressOnItem[], sanitizePressOnItem),
+            deletedPressOnIdsRef.current
+          );
+          if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+          safeSetLocalStorage(PRESS_ON_STORAGE_KEY, JSON.stringify(merged));
+          return merged;
         });
       }
       if (Array.isArray(remote.servicesCatalog)) {
@@ -3030,28 +3057,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (Array.isArray(remote.additionalsList)) {
         const localAdditionalsChangedRecently = Date.now() - lastLocalAdditionalsChangeAtRef.current < 45000;
         if (!localAdditionalsChangedRecently) {
-          const filtered = filterByDeletedIds(remote.additionalsList as AdditionalItem[], deletedAdditionalIdsRef.current);
           setAdditionalsList((prev) => {
-            if (JSON.stringify(prev) === JSON.stringify(filtered)) return prev;
-            safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(filtered));
-            return filtered;
+            const merged = filterByDeletedIds(
+              mergeCatalogById(prev, remote.additionalsList as AdditionalItem[]),
+              deletedAdditionalIdsRef.current
+            );
+            if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+            safeSetLocalStorage(ADDITIONALS_STORAGE_KEY, JSON.stringify(merged));
+            return merged;
           });
         }
       }
       if (Array.isArray(remote.inventoryList)) {
-        const normalizedInventory = normalizeInventoryList(filterByDeletedIds(remote.inventoryList as InventoryItem[], deletedInventoryIdsRef.current)).map((i) => ({ ...i, image: sanitizeImageUrl(i.image) || i.image }));
         setInventoryList((prev) => {
-          if (JSON.stringify(prev) === JSON.stringify(normalizedInventory)) return prev;
-          safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(normalizedInventory));
-          return normalizedInventory;
+          const merged = normalizeInventoryList(
+            filterByDeletedIds(
+              mergeCatalogById(prev, remote.inventoryList as InventoryItem[], (i) => ({ ...i, image: sanitizeImageUrl(i.image) || i.image })),
+              deletedInventoryIdsRef.current
+            )
+          );
+          if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+          safeSetLocalStorage(GABEE_STUDIO_INVENTORY_KEY, JSON.stringify(merged));
+          return merged;
         });
       }
       if (Array.isArray(remote.coursesList)) {
-        const filtered = filterByDeletedIds((remote.coursesList as CourseItem[]).map(sanitizeCourseItem), deletedCourseIdsRef.current);
         setCoursesList((prev) => {
-          if (JSON.stringify(prev) === JSON.stringify(filtered)) return prev;
-          safeSetLocalStorage(COURSES_STORAGE_KEY, JSON.stringify(filtered));
-          return filtered;
+          const merged = filterByDeletedIds(
+            mergeCatalogById(prev, remote.coursesList as CourseItem[], sanitizeCourseItem),
+            deletedCourseIdsRef.current
+          );
+          if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+          safeSetLocalStorage(COURSES_STORAGE_KEY, JSON.stringify(merged));
+          return merged;
         });
       }
       if (remote.cardOrders && typeof remote.cardOrders === 'object') {
