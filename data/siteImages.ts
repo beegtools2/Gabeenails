@@ -25,7 +25,7 @@ export const SITE_IMAGE_GROUPS = [
       { key: 'bee-coin', label: 'Moneda de BeeCoins', fallback: `${ASSETS}BEECOINS.png` },
       { key: 'catbee-floating', label: 'Catbee flotante', fallback: `${ASSETS}gatobeja_transparent.png` },
       { key: 'catbee-chat', label: 'Avatar de Catbee en el chat', fallback: `${ASSETS}catbee_avatar.png` },
-      { key: 'press-on-cover', label: 'Portada de Press On Nails', fallback: `${ASSETS}PRESS ON NAILS.jpeg` },
+      { key: 'press-on-cover', label: 'Portada de Press On Nails', fallback: `${ASSETS}PRESSONNAILS.jpeg` },
     ],
   },
   {
