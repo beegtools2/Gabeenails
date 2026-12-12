@@ -152,23 +152,8 @@ function normalizeAistudioPath(path: string): string {
   return path;
 }
 
-export function getFallbackImageByName(nameOrId: string = ''): string {
-  const t = String(nameOrId || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  if (!t) return '';
-  if (t.includes('2x1') && t.includes('rubber')) return '/assets/aistudio/2X1RU.jpeg';
-  if (t.includes('2x1') && (t.includes('gel') || t.includes('esmalt'))) return '/assets/aistudio/2x1.jpeg';
-  if (t.includes('2x1')) return '/assets/aistudio/2x1.jpeg';
-  if (t.includes('rubber')) return '/assets/aistudio/RUBBER.jpg';
-  if (t.includes('acril')) return '/assets/aistudio/ACRILICAS.jpeg';
-  if (t.includes('polygel')) return '/assets/aistudio/POLYGEL.jpeg';
-  if (t.includes('softgel') || t.includes('soft gel')) return '/assets/aistudio/SOFTGEL.jpeg';
-  if (t.includes('builder')) return '/assets/aistudio/BUILDER GEL.jpeg';
-  if (t.includes('esmaltado')) return '/assets/aistudio/ESMALTADOENGEL.jpeg';
-  if (t.includes('retiro')) return '/assets/aistudio/RETIRO.jpeg';
-  if (t.includes('aceite')) return '/assets/aistudio/ACEITE.jpg';
-  if (t.includes('cuticula')) return '/assets/aistudio/ACEITE.jpg';
-  if (t.includes('luxury')) return '/assets/aistudio/LUXURY NAILS.jpeg';
-  if (t.includes('press')) return '/assets/aistudio/PRESS ON NAILS.jpeg';
+// Desactivado intencionalmente: no asignar fotos de otros ítems por nombre.
+export function getFallbackImageByName(_nameOrId: string = ''): string {
   return '';
 }
 
@@ -182,19 +167,17 @@ function withAistudioVersion(path: string): string {
   return path + (path.includes('?') ? '&' : '?') + AISTUDIO_ASSET_VERSION;
 }
 
-export function resolveImageUrl(url: unknown, fallbackName: string = ''): string {
-  if (typeof url !== 'string') {
-    return withAistudioVersion(getFallbackImageByName(fallbackName));
-  }
+export function resolveImageUrl(url: unknown, _fallbackName: string = ''): string {
+  if (typeof url !== 'string') return '';
   const trimmed = url.trim();
-  if (!trimmed) return withAistudioVersion(getFallbackImageByName(fallbackName));
+  if (!trimmed) return '';
   const mapped = BROKEN_IMAGE_URL_MAP[trimmed] || BROKEN_IMAGE_URL_MAP[trimmed.replace(/\\/g, '/')] || trimmed;
   if (/^(data:|blob:|https?:\/\/)/i.test(mapped)) return mapped;
-  const withSlash = mapped.startsWith('/') ? mapped : `/${mapped.replace(/^\.?\//, '')}`;
+  const withSlash = mapped.startsWith('/') ? mapped : '/' + mapped.replace(/^\.?\//, '');
   const normalized = normalizeAistudioPath(withSlash);
-  // Si la ruta local normalizada apunta a un archivo conocido, �sala.
-  // Si no existe coincidencia conocida, conserva la ruta original (puede ser v�lida) en vez de vaciarla.
-  return withAistudioVersion(normalized || getFallbackImageByName(fallbackName) || trimmed);
+  // Conserva la ruta configurada (o su normalización de mayúsculas/extensión cuando coincide con archivo real).
+  // Nunca reemplaza por la foto de otro ítem.
+  return withAistudioVersion(normalized || withSlash);
 }
 
 export function handleImageError(
