@@ -47,7 +47,7 @@ import {
 import { BirthdayDiscountButton } from './BirthdayDiscountButton';
 import { OperationCodeInput } from './OperationCodeInput';
 import { validateOperationCode } from '../utils/validationUtils';
-import { compressImage } from '../utils/imageUtils';
+import { compressImage, resolveImageUrl, handleImageError, getFallbackImageByName, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
 
 interface PressOnModalProps {
   isOpen: boolean;
@@ -1269,8 +1269,9 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                             {/* Card Main Photo */}
                             <div className="relative aspect-4/3 w-full overflow-hidden bg-[#F0E6D8]">
                               <img
-                                src={item.image}
+                                src={resolveImageUrl(item.image, item.name || item.id) || IMAGE_FALLBACK_DATA_URI}
                                 alt={item.name}
+                                onError={(e) => handleImageError(e, getFallbackImageByName(item.name || item.id) || IMAGE_FALLBACK_DATA_URI)}
                                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                               />
 
@@ -1347,8 +1348,9 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                           className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border border-[#DFD1BD] bg-[#F0E6D8] cursor-pointer group shrink-0 shadow-xs hover:shadow-md transition-all"
                         >
                           <img
-                            src={currentSet.image}
+                            src={resolveImageUrl(currentSet.image, currentSet.name || currentSet.id) || IMAGE_FALLBACK_DATA_URI}
                             alt={currentSet.name}
+                            onError={(e) => handleImageError(e, getFallbackImageByName(currentSet.name || currentSet.id) || IMAGE_FALLBACK_DATA_URI)}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           />
                           <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
