@@ -23,6 +23,7 @@ import {
   AlertCircle,
   ShieldCheck,
 } from 'lucide-react';
+import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
 
 export interface PromoCatalogProps {
   isEmbedded?: boolean;
@@ -170,9 +171,10 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
                       onClick={() => setSelectedPromoForDetails(design)}
                     >
                       <img
-                        src={design.image}
+                        src={resolveImageUrl(design.image) || IMAGE_FALLBACK_DATA_URI}
                         alt={design.title}
                         referrerPolicy="no-referrer"
+                        onError={(e) => handleImageError(e)}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         loading="lazy"
                       />
@@ -320,9 +322,10 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
               {/* Photo Banner */}
               <div className="relative h-60 rounded-2xl overflow-hidden border border-[#E8DFC9] bg-[#EFE8DD] shrink-0">
                 <img
-                  src={selectedPromoForDetails.image}
+                  src={resolveImageUrl(selectedPromoForDetails.image) || IMAGE_FALLBACK_DATA_URI}
                   alt={selectedPromoForDetails.title}
                   referrerPolicy="no-referrer"
+                  onError={(e) => handleImageError(e)}
                   className="w-full h-full object-cover"
                 />
               </div>

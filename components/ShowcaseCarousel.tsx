@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { sortByCardOrder, CardOrders, CardOrderSection } from '../utils/cardOrderUtils';
 import { ServiceItem, PressOnItem, InventoryItem, PromoDesign } from '../types';
 import { Sparkles, ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react';
+import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
 
 export type ShowcaseItemType = 'service' | 'press_on' | 'inventory' | 'promo';
 
@@ -220,7 +221,9 @@ export const ShowcaseCarousel: React.FC = () => {
 
   // Handle card click according to item type
   const handleCardClick = (card: ShowcaseCardData) => {
-    if (dragDistanceRef.current > 8) {
+    const moved = dragDistanceRef.current;
+    dragDistanceRef.current = 0;
+    if (moved >= 6) {
       return;
     }
 
@@ -313,7 +316,6 @@ export const ShowcaseCarousel: React.FC = () => {
         el &&
         !isDraggingRef.current &&
         !isInertiaRef.current &&
-        !isHoveredRef.current &&
         ts >= smoothScrollUntilRef.current
       ) {
         el.scrollLeft += (pixelsPerSecond * dt) / 1000;
@@ -532,9 +534,10 @@ export const ShowcaseCarousel: React.FC = () => {
               {/* High-Resolution Photography (recorte propio para esquinas redondeadas) */}
               <div className="absolute inset-0 overflow-hidden rounded-3xl bg-[#2D1F16]">
                 <img
-                  src={card.image}
+                  src={resolveImageUrl(card.image) || IMAGE_FALLBACK_DATA_URI}
                   alt={card.title}
                   draggable={false}
+                  onError={(e) => handleImageError(e)}
                   className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-110 filter brightness-[0.96] group-hover:brightness-100"
                   loading="lazy"
                 />

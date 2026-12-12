@@ -21,6 +21,7 @@ import { CoursesSection } from './CoursesSection';
 import { CuidadoBienestarSection } from './CuidadoBienestarSection';
 import { ReviewsSection } from './ReviewsSection';
 import { siteImageEndpoint } from '../data/siteImages';
+import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
 
 const ORIGINAL_LOGO = siteImageEndpoint('hero-logo');
 
@@ -171,8 +172,9 @@ export const HeroCover: React.FC = () => {
                   >
                     <div className="aspect-4/3 overflow-hidden bg-[#F0E6D8] relative w-full shrink-0">
                       <img
-                        src={srv.image}
+                        src={resolveImageUrl(srv.image) || IMAGE_FALLBACK_DATA_URI}
                         alt={srv.title}
+                        onError={(e) => handleImageError(e)}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         loading="lazy"
                       />
@@ -227,7 +229,8 @@ export const HeroCover: React.FC = () => {
               <div className="space-y-3 mb-6">
                 <div className="rounded-2xl overflow-hidden border border-[#E6DBC9] shadow-xs relative h-72 sm:h-80 w-full bg-[#FAF7F2]">
                   <img
-                    src={siteImageEndpoint('press-on-cover')}
+                    src={resolveImageUrl(siteImageEndpoint('press-on-cover')) || IMAGE_FALLBACK_DATA_URI}
+                    onError={(e) => handleImageError(e)}
                     alt="Press On Nails - Diseños Artísticos Gabee Studio"
                     className="w-full h-full object-cover object-center select-none"
                   />
