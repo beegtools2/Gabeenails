@@ -202,6 +202,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     updateCatbeeKnowledge,
     deleteCatbeeKnowledge,
     resetCatbeeKnowledge,
+    supabaseSaveState,
+    flushSupabaseNow,
   } = useApp();
 
   // Orden de tarjetas: cada sección se calcula por separado y no modifica los items.
@@ -2512,6 +2514,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
               <h2 className="text-2xl font-display font-bold text-[#302117]">
                 Gestión de Gabee Estudio
               </h2>
+            </div>
+            <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-2">
+              <div className={`px-3 py-2 rounded-xl border text-xs font-['Marcellus'] ${
+                supabaseSaveState?.status === 'saved' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' :
+                supabaseSaveState?.status === 'saving' ? 'bg-amber-50 border-amber-200 text-amber-800' :
+                supabaseSaveState?.status === 'error' ? 'bg-rose-50 border-rose-200 text-rose-800' :
+                'bg-[#FAF7F2] border-[#E8DEC9] text-[#5D3704]'
+              }`}>
+                <span className="font-bold">Supabase:</span>{' '}
+                {supabaseSaveState?.status === 'saved' ? 'Cambios guardados/sincronizados.' :
+                 supabaseSaveState?.status === 'saving' ? 'Guardando...' :
+                 supabaseSaveState?.status === 'error' ? (supabaseSaveState?.message || 'Error al guardar en Supabase.') :
+                 'Listo para sincronizar.'}
+                {supabaseSaveState?.at ? <span className="opacity-70"> ({new Date(supabaseSaveState.at).toLocaleString()})</span> : null}
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await flushSupabaseNow();
+                  alert(ok ? '✅ Cambios guardados en Supabase correctamente.' : '❌ No se pudo guardar en Supabase. Revisa conexión/configuración e inténtalo otra vez.');
+                }}
+                className="px-3 py-2 rounded-xl border border-[#D4AF37]/60 bg-[#F5EBE1] text-[#5D3704] text-xs font-['Cinzel'] font-bold hover:bg-[#ebdccf]"
+              >
+                Guardar/Verificar en Supabase
+              </button>
             </div>
           </div>
 

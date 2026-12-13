@@ -253,54 +253,60 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
   }, [appointments, currentUser]);
 
   // Última cita completada (servicio/sistema) para recordatorio de mantenimiento.
-  const lastCompletedServiceApt = useMemo(() => {
-    const completed = userServiceAppointments.filter((apt) => {
+    // Última cita de servicio/sistema (incluye citas manuales de admin) para recordatorio de mantenimiento.
+  const lastServiceApt = useMemo(() => {
+    const eligible = userServiceAppointments.filter((apt) => {
       const st = String((apt as any).status || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-      return (st === 'completed' || st === 'atendida' || st === 'atendido') && apt.serviceType !== 'removal';
+      if (st === 'cancelled' || st === 'rejected' || st === 'rechazado' || st === 'cancelado') return false;
+      if (apt.serviceType === 'removal') return false;
+      return Boolean(String(apt.date || '').trim());
     });
     const slotToTs = (dateStr?: string, slot?: string) => {
       const d = String(dateStr || '').trim();
       const t = String(slot || '').trim();
       const m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-      let hh = 0; let mm = 0;
+      let hh = 12; let mm = 0; // si no hay hora (cita manual), usar mediodía
       if (m) { hh = parseInt(m[1], 10) % 12; if (m[3].toUpperCase() === 'PM') hh += 12; mm = parseInt(m[2], 10); }
       const ts = new Date(`${d}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00-05:00`).getTime(); // Lima
-      return Number.isNaN(ts) ? 0 : ts;
+      if (!Number.isNaN(ts)) return ts;
+      const fallback = new Date(`${d}T12:00:00-05:00`).getTime();
+      return Number.isNaN(fallback) ? 0 : fallback;
     };
-    completed.sort((a: any, b: any) => {
+    eligible.sort((a: any, b: any) => {
       const da = slotToTs(a.date, a.timeSlot);
       const db = slotToTs(b.date, b.timeSlot);
       if (db !== da) return db - da;
       return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
     });
-    return completed[0] || null;
+    return eligible[0] || null;
   }, [userServiceAppointments]);
 
   const maintenanceReminder = useMemo(() => {
-    if (!lastCompletedServiceApt?.date) return null;
-    const last = new Date(`${lastCompletedServiceApt.date}T12:00:00`);
+    if (!lastServiceApt?.date) return null;
+    const last = new Date(`${lastServiceApt.date}T12:00:00`);
     const today = new Date();
     const todayNoon = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12, 0, 0);
     if (Number.isNaN(last.getTime())) return null;
     const days = Math.round((todayNoon.getTime() - last.getTime()) / 86400000);
-    const rawSystem = String((lastCompletedServiceApt as any).customDetails?.system || '').toLowerCase();
-    const hint = `${rawSystem} ${String(lastCompletedServiceApt.serviceName || '').toLowerCase()} ${String(lastCompletedServiceApt.promoDesignTitle || '').toLowerCase()}`;
+    if (days < 0) return null;
+    const rawSystem = String((lastServiceApt as any).customDetails?.system || '').toLowerCase();
+    const hint = `${rawSystem} ${String(lastServiceApt.serviceName || '').toLowerCase()} ${String(lastServiceApt.promoDesignTitle || '').toLowerCase()}`;
     let systemLabel = 'tu último sistema';
     if (rawSystem.includes('acril')) systemLabel = 'Acrílico';
     else if (rawSystem === 'softgel') systemLabel = 'Soft Gel';
     else if (rawSystem === 'polygel') systemLabel = 'Polygel';
     else if (rawSystem === 'builder_gel' || rawSystem === 'builder') systemLabel = 'Builder Gel';
     else if (rawSystem === 'esmaltado_gel' || (rawSystem.includes('gel') && !rawSystem.includes('softgel'))) systemLabel = 'Gel';
-    else if (lastCompletedServiceApt.serviceType === 'promotion') systemLabel = 'Soft Gel/Polygel/Builder';
+    else if (lastServiceApt.serviceType === 'promotion') systemLabel = 'Soft Gel/Polygel/Builder';
     else if (hint.includes('acril')) systemLabel = 'Acrílico';
     else if (hint.includes('softgel') || hint.includes('polygel') || hint.includes('builder')) systemLabel = 'Soft Gel/Polygel/Builder';
 
     let tone: 'soon' | 'window' | 'late' | null = null;
-    if (days >= 25 && days <= 30) tone = 'soon';
-    else if (days >= 31 && days <= 61) tone = 'window';
+    if (days >= 25 && days <= 29) tone = 'soon';
+    else if (days >= 30 && days <= 61) tone = 'window';
     else if (days > 61) tone = 'late';
-    return { days, systemLabel, tone, lastDate: lastCompletedServiceApt.date };
-  }, [lastCompletedServiceApt]);
+    return { days, systemLabel, tone, lastDate: lastServiceApt.date, needsMaintenanceNotice: days >= 30 };
+  }, [lastServiceApt]);
 
   // Filtered Press On Orders (Includes Press-On Store Orders & Press-On Appointments; Excludes BeeCoins & Cuidado/Bienestar Store Items)
   const userPressOnOrders = useMemo(() => {
@@ -1306,6 +1312,27 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
                     )}
                   </div>
                 </div>
+
+                {maintenanceReminder?.needsMaintenanceNotice && (
+                  <div className="mt-4 p-4 sm:p-5 rounded-2xl border border-[#D4AF37]/45 bg-gradient-to-r from-[#FFF9F0] via-[#FBF4EA] to-[#FFF9F0] shadow-[0_4px_16px_rgba(93,55,4,0.06)]">
+                    <div className="flex items-start gap-3">
+                      <div className="mt-0.5 w-9 h-9 rounded-full bg-[#F5EBE1] border border-[#D4AF37]/40 flex items-center justify-center shrink-0">
+                        <Sparkles className="w-4 h-4 text-[#C89D3C]" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[11px] sm:text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]">
+                          Un mimo a tiempo para tus uǸas
+                        </p>
+                        <p className="mt-1.5 text-xs sm:text-sm font-['Marcellus'] text-[#6B4A1F] leading-relaxed">
+                          Han pasado <strong className="text-[#5D3704]">{maintenanceReminder.days} d��as</strong> desde tu ǧltima cita de {maintenanceReminder.systemLabel}. Para conservar el acabado impecable y cuidar la salud de tus u��as, te recomendamos agendar tu mantenimiento con anticipaci��n.
+                        </p>
+                        <p className="mt-1.5 text-[11px] sm:text-xs font-['Marcellus'] text-[#8C6B1C] leading-relaxed">
+                          Al reservar dentro del tiempo recomendado evitas cargos adicionales por tiempo transcurrido y mantienes tus beneficios con Gabee Studio.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Editable Profile Data Accordion (Collapsed by Default) */}
                 <div ref={profileAccordionRef} className="bg-[#FDFBF7] rounded-2xl border border-[#C5A059]/60 shadow-xs overflow-hidden">

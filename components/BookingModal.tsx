@@ -393,13 +393,17 @@ export const BookingModal: React.FC = () => {
       return false;
     };
     const completed = appointments.filter((apt) => {
-      const st=String(apt.status||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); if(!(st==='completed'||st==='atendida'||st==='atendido')) return false; // ATENDIDA/COMPLETADA
+      const st = String(apt.status || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      // Incluye citas normales y manuales (admin) siempre que no estén canceladas/rechazadas.
+      if (st === 'cancelled' || st === 'rejected' || st === 'cancelado' || st === 'rechazado') return false;
       if (!matchesUser(apt)) return false;
       // Ignorar retiros/press-on: no representan un "sistema" puesto en la uña.
       if (apt.serviceType === 'removal') return false;
       if ((apt as any).serviceType === 'press_on' || apt.pressOnDetails) return false;
+      if (!String(apt.date || '').trim()) return false;
       return true;
     });
+
     const slotToTs = (dateStr?: string, slot?: string) => {
       const d = String(dateStr || '').trim();
       const t = String(slot || '').trim();
@@ -472,12 +476,20 @@ export const BookingModal: React.FC = () => {
     return Math.round((next.getTime() - last.getTime()) / 86400000);
   }, [lastCompletedAppointment, selectedDate]);
 
-  const autoRemovalApplies = useMemo(() => {
-    if (!lastCompletedAppointment) return false; // debe existir al menos 1 cita completada/atendida
+  const maintenanceNoticeApplies = useMemo(() => {
+    if (!lastCompletedAppointment) return false;
     if (daysSinceLastCompleted == null) return false;
-    if (bookingServiceType === 'removal') return false; // ya está reservando un retiro
-    return daysSinceLastCompleted >= 31 && daysSinceLastCompleted <= 61;
+    if (bookingServiceType === 'removal') return false;
+    if ((bookingServiceType as any) === 'press_on') return false;
+    return daysSinceLastCompleted >= 30;
   }, [lastCompletedAppointment, daysSinceLastCompleted, bookingServiceType]);
+
+  const autoRemovalApplies = useMemo(() => {
+    if (!maintenanceNoticeApplies) return false;
+    if (daysSinceLastCompleted == null) return false;
+    // Cobro adicional por antigüedad: ventana 31-61 días (después de 30 días).
+    return daysSinceLastCompleted >= 31 && daysSinceLastCompleted <= 61;
+  }, [maintenanceNoticeApplies, daysSinceLastCompleted]);
 
   const autoRemovalFee = autoRemovalApplies && !nailsCleanConfirmed ? (lastCompletedSystemInfo?.option.price || 0) : 0;
 
@@ -1148,6 +1160,1238 @@ export const BookingModal: React.FC = () => {
                     })}
                   </div>
                 </div>
+
+              {/* Acordeón de Servicios Adicionales */}
+              <div className="rounded-2xl border border-[#5D3704]/25 bg-[#F5EBE1]/70 backdrop-blur-xs overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setIsAdditionalsAccordionOpen(!isAdditionalsAccordionOpen)}
+                  className="w-full p-3.5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#F5EBE1] transition-colors"
+                >
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#5D3704]" />
+                    <span className="font-['Cinzel'] font-bold text-xs text-[#5D3704]">
+                      Servicios Adicionales: {selectedAdditionals.length > 0 && `(${selectedAdditionals.length} seleccionados)`}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {additionalsTotal > 0 && (
+                      <span className="font-mono font-bold text-xs text-[#5D3704] bg-white px-2 py-0.5 rounded">
+                        +S/. {additionalsTotal.toFixed(2)}
+                      </span>
+                    )}
+                    <ChevronDown
+                      className={`w-4 h-4 text-[#5D3704] transition-transform duration-300 ${
+                        isAdditionalsAccordionOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </div>
+                </button>
+
+                {isAdditionalsAccordionOpen && (
+                  <div className="p-3.5 pt-0 border-t border-[#5D3704]/15 space-y-2 animate-fadeIn">
+                    <p className="text-[11px] font-['Marcellus'] text-[#5D3704]/80 mb-2">
+                      Selecciona los servicios adicionales que desees sumar a tu servicio de retiro (por ejemplo Manicura Spa o Baño de Parafina):
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {sortByCardOrder(additionalsList, 'additionals', cardOrders)
+                        .filter((item) => item.active !== false)
+                        .map((item) => {
+                          const isSelected = selectedAdditionals.includes(item.id);
+                          return (
+                            <label
+                              key={item.id}
+                              className={`p-2.5 rounded-xl border flex items-center justify-between gap-2.5 cursor-pointer transition-all ${
+                                isSelected
+                                  ? 'border-[#5D3704] bg-white shadow-2xs font-bold text-[#5D3704]'
+                                  : 'border-[#5D3704]/20 bg-white/60 hover:bg-white text-[#5D3704]'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={() => toggleAdditional(item.id)}
+                                  className="w-4 h-4 accent-[#5D3704] rounded"
+                                />
+                                <span className="font-['Marcellus'] text-xs">{item.name}</span>
+                                {item.badge?.trim() && (
+                                  <span className="text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider bg-[#F5EBE1] text-[#8C6B1C] border border-[#D4AF37]/50 px-1.5 py-0.5 rounded-md shrink-0">
+                                    {item.badge.trim()}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="font-mono font-bold text-[11px] text-[#5D3704] shrink-0">
+                                +S/. {item.price}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      {sortByCardOrder(additionalsList, 'additionals', cardOrders).filter((item) => item.active !== false).length === 0 && (
+                        <p className="col-span-full text-[11px] font-['Marcellus'] text-[#7A614A] italic py-2">
+                          No hay servicios adicionales disponibles por el momento.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+            </div>
+            </div>
+          )}
+
+          {/* ========================================================= */}
+          {/* PASO 1: PERSONALIZA TU SET (CUSTOM O PROMO)               */}
+          {/* ========================================================= */}
+          {step === 1 && bookingServiceType !== 'removal' && (
+            <div className="space-y-6 animate-fadeIn">
+              {/* Sistema Seleccionado (Selector Interactivo de Sistemas en Promoción o Fijo en Custom) */}
+              {bookingServiceType === 'promotion' && !isTwoForOne ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">
+                      SELECCIONA EL SISTEMA DE TU PROMOCIÓN:
+                    </label>
+                    <span className="text-[11px] sm:text-xs font-mono font-bold text-[#5D3704] bg-[#F5EBE1] px-2.5 sm:px-3 py-1 rounded-full border border-[#D5C6B1] shadow-2xs whitespace-nowrap shrink-0">
+                      S/. {activePromo ? activePromo.price : 60}.00
+                    </span>
+                  </div>
+
+                  {/* Solo los sistemas incluidos en esta promoción */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
+                    {SYSTEM_OPTIONS.filter(
+                      (sys) => effectiveAllowedSystems[sys.allowedKey] !== false
+                    ).map((sys) => {
+                      const isSelected = (customConfig.system || 'polygel') === sys.id;
+                      return (
+                        <button
+                          key={sys.id}
+                          type="button"
+                          onClick={() => setCustomConfig((prev) => ({ ...prev, system: sys.id }))}
+                          className={`py-3 px-2 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
+                            isSelected
+                              ? 'border-[#5D3704] bg-[#F5EBE1] ring-2 ring-[#5D3704]/40 font-bold text-[#5D3704] shadow-xs'
+                              : 'border-[#5D3704]/20 bg-white/80 text-[#5D3704] hover:bg-[#F5EBE1]/60'
+                          }`}
+                        >
+                          <span className="text-xs font-['Cinzel'] font-bold uppercase">{sys.name}</span>
+                          <span className="text-[9px] font-['Cinzel'] font-bold text-[#5D3704]/80 mt-0.5">
+                            Incluido
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Descripciones Dinámicas del Sistema Elegido */}
+                  <div className="p-3.5 rounded-2xl bg-[#F5EBE1] border border-[#5D3704]/25">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-['Cinzel'] font-bold uppercase text-[#5D3704]">
+                        Detalles de {getSystemNameFromId(customConfig.system)}:
+                      </span>
+                    </div>
+                    <p className="text-xs font-['Marcellus'] text-[#5D3704]/90 leading-relaxed pt-1 border-t border-[#5D3704]/15">
+                      {getPromoBookingDescription(activePromo, customConfig.system, settings)}
+                    </p>
+                  </div>
+                </div>
+              ) : bookingServiceType !== 'promotion' ? (
+                (() => {
+                  const srv = selectedService;
+                  return (
+                    <div className="p-3.5 rounded-2xl bg-[#F5EBE1] border border-[#5D3704]/25 flex flex-col space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-widest text-[#5D3704]/80 block">
+                            Sistema Seleccionado:
+                          </span>
+                          <span className="text-sm sm:text-base font-['Cinzel'] font-bold text-[#5D3704] block">
+                            {srv ? srv.title : 'Softgel'}
+                          </span>
+                        </div>
+                        <span className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704] bg-white px-2.5 py-1 rounded-full border border-[#5D3704]/20 shadow-2xs">
+                          {srv ? srv.priceLabel : 'Desde S/. 60.00'}
+                        </span>
+                      </div>
+
+                      <p className="text-xs font-['Marcellus'] text-[#5D3704]/85 leading-relaxed pt-1.5 border-t border-[#5D3704]/15">
+                        {srv ? srv.description : 'Tips de gel flexible prensado y adherido con base coat curado en cabina UV.'}
+                      </p>
+                    </div>
+                  );
+                })()
+              ) : null}
+
+              {/* 1. Complejidad del Diseño (Niveles dinámicos configurados por el admin en la promoción) */}
+              {bookingServiceType === 'promotion' && !isTwoForOne ? (
+                <div className="space-y-2">
+                  <div className="p-2.5 rounded-xl bg-amber-50/90 border border-amber-300/80 text-amber-950 text-[11px] font-['Marcellus'] flex items-center gap-2 shadow-2xs">
+                    <BeeCoinIcon className="w-4 h-4 shrink-0" />
+                    <span>Las tarifas de promoción no acumulan BeeCoins ni beneficios VIP.</span>
+                  </div>
+
+                  {(() => {
+                    // Niveles habilitados por la administración para ESTA promoción
+                    const promoAllowedLevels = effectiveAllowedLevels;
+                    const levelOptions = ([
+                      {
+                        id: 'sencillo' as DesignLevel,
+                        enabled: promoAllowedLevels.sencillo,
+                        title: systemPrices.sutilTitle || 'Sutil (S)',
+                        desc: 'Diseños clásicos y elegantes, con detalles minimalistas muy al estilo old money.',
+                      },
+                      {
+                        id: 'moderado' as DesignLevel,
+                        enabled: promoAllowedLevels.moderado,
+                        title: systemPrices.moderadoTitle || 'Moderado (M)',
+                        desc: 'Diseños a mano alzada y detalles más especializados, incorporando efectos atemporales.',
+                      },
+                      {
+                        id: 'complejo' as DesignLevel,
+                        enabled: promoAllowedLevels.complejo,
+                        title: systemPrices.complejoTitle || 'Complejo (C)',
+                        desc: 'Diseños más elaborados a mano alzada, decoraciones en tendencia, texturas en 3D y efectos únicos con acabados de primera.',
+                      },
+                    ] as const);
+
+                    // Los 3 niveles siguen visibles: los no incluidos se mantienen
+                    // deshabilitados con la etiqueta "No incluido" (no se tocan).
+                    return (
+                      <div>
+                        <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block mb-2">
+                          Nivel de Complejidad Incluido en tu Promoción:
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          {levelOptions.map((lvl) =>
+                            lvl.enabled ? (
+                              <button
+                                key={lvl.id}
+                                type="button"
+                                onClick={() => setCustomConfig((prev) => ({ ...prev, level: lvl.id }))}
+                                className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                                  customConfig.level === lvl.id
+                                    ? 'border-[#5D3704] bg-[#F5EBE1] ring-2 ring-[#5D3704]/40 font-bold text-[#5D3704]'
+                                    : 'border-[#5D3704]/20 bg-white/70 text-[#5D3704] hover:bg-[#F5EBE1]'
+                                }`}
+                              >
+                                <div className="flex justify-between items-center mb-1">
+                                  <span className="font-['Cinzel'] font-bold text-xs">{lvl.title}</span>
+                                  <span className="text-[10px] font-mono font-bold text-[#8C6B1C] bg-white/90 px-1.5 py-0.5 rounded border border-[#D4AF37]/50">
+                                    Incluido
+                                  </span>
+                                </div>
+                                <p className="font-['Marcellus'] text-[11px] text-[#5D3704]/80 leading-relaxed">
+                                  {lvl.desc}
+                                </p>
+                              </button>
+                            ) : (
+                              <div
+                                key={lvl.id}
+                                className="p-3 rounded-xl border border-gray-200 bg-gray-100/80 text-gray-400 text-left flex flex-col cursor-not-allowed opacity-50 select-none"
+                                title="Nivel no incluido en esta promoción"
+                              >
+                                <div className="flex justify-between items-center mb-1">
+                                  <span className="font-['Cinzel'] font-bold text-xs line-through">{lvl.title}</span>
+                                  <span className="text-[10px] font-mono font-bold text-gray-400 bg-white/80 px-1.5 py-0.5 rounded border border-gray-200 no-underline">
+                                    No incluido
+                                  </span>
+                                </div>
+                                <p className="font-['Marcellus'] text-[11px] text-gray-400 leading-relaxed no-underline">
+                                  {lvl.desc}
+                                </p>
+                              </div>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              ) : bookingServiceType !== 'promotion' ? (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]">
+                      Nivel de Complejidad del Diseño:
+                    </label>
+                    <span className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704]/70">
+                      Tarifa según servicio
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {[
+                      {
+                        id: 'sencillo' as DesignLevel,
+                        title: systemPrices.sutilTitle,
+                        desc: systemPrices.sutilDesc,
+                        price: systemPrices.sutil,
+                      },
+                      {
+                        id: 'moderado' as DesignLevel,
+                        title: systemPrices.moderadoTitle,
+                        desc: systemPrices.moderadoDesc,
+                        price: systemPrices.moderado,
+                      },
+                      {
+                        id: 'complejo' as DesignLevel,
+                        title: systemPrices.complejoTitle,
+                        desc: systemPrices.complejoDesc,
+                        price: systemPrices.complejo,
+                      },
+                    ].map((lvl) => (
+                      <button
+                        key={lvl.id}
+                        type="button"
+                        onClick={() =>
+                          setCustomConfig((prev) => ({
+                            ...prev,
+                            level: lvl.id,
+                            calculatedPrice: lvl.price + (selectedShape?.extraCost || 0) + (selectedLength?.extraCost || 0),
+                          }))
+                        }
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                          customConfig.level === lvl.id
+                            ? 'border-[#5D3704] bg-[#F5EBE1] ring-2 ring-[#5D3704]/40 font-bold text-[#5D3704]'
+                            : 'border-[#5D3704]/20 bg-white/70 text-[#5D3704] hover:bg-[#F5EBE1]'
+                        }`}
+                      >
+                        <div className="flex justify-between items-center mb-1">
+                          <span className="font-['Cinzel'] font-bold text-xs">{lvl.title}</span>
+                          <span className="text-[11px] font-mono font-bold text-[#5D3704] bg-white/90 px-1.5 py-0.5 rounded border border-[#5D3704]/20">
+                            S/. {lvl.price}.00
+                          </span>
+                        </div>
+                        <p className="font-['Marcellus'] text-[11px] text-[#5D3704]/80 leading-relaxed">
+                          {lvl.desc}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {/* PROMO 2x1: SELECCIÓN COMPACTA PARA CLIENTA 1 Y CLIENTA 2 */}
+              {isTwoForOne && (
+                (() => {
+                  type ClientChoice = {
+                    key: 'c1' | 'c2';
+                    title: string;
+                    system: string;
+                    level: DesignLevel;
+                    flags: PromoSystemFlags;
+                    levelFlags: PromoLevelFlags;
+                    onSystem: (id: string) => void;
+                    onLevel: (level: DesignLevel) => void;
+                  };
+                  const clients: ClientChoice[] = [
+                    {
+                      key: 'c1',
+                      title: 'Clienta 1',
+                      system: customConfig.system,
+                      level: customConfig.level,
+                      flags: effectiveAllowedSystems,
+                      levelFlags: effectiveAllowedLevels,
+                      onSystem: (id) => setCustomConfig((prev) => ({ ...prev, system: id })),
+                      onLevel: (level) => setCustomConfig((prev) => ({ ...prev, level })),
+                    },
+                    {
+                      key: 'c2',
+                      title: 'Clienta 2',
+                      system: companionSystem,
+                      level: companionLevel,
+                      flags: effectiveCompanionAllowedSystems,
+                      levelFlags: activePromo?.companionAllowedLevels || effectiveAllowedLevels,
+                      onSystem: (id) => setCompanionSystem(id),
+                      onLevel: (level) => setCompanionLevel(level),
+                    },
+                  ];
+                  const levelChoices = [
+                    { id: 'sencillo' as DesignLevel, label: 'Sutil (S)' },
+                    { id: 'moderado' as DesignLevel, label: 'Moderado (M)' },
+                    { id: 'complejo' as DesignLevel, label: 'Complejo (C)' },
+                  ];
+                  return (
+                    <section className="space-y-3">
+                      <div className="flex items-baseline justify-between gap-3 border-b border-[#C5A059]/45 pb-2">
+                        <span className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-[0.18em] text-[#5D3704]">
+                          Personaliza tu Set · 2x1
+                        </span>
+                        <span className="text-[10px] font-mono font-bold text-[#8C6B1C] shrink-0">
+                          S/. {(activePromo?.price ?? 60).toFixed(2)} por ambas
+                        </span>
+                      </div>
+
+                      <div className="p-2.5 rounded-xl border border-[#D4AF37]/50 bg-[#FDF9F2]/80 text-[11px] font-['Marcellus'] text-[#5D3704] flex items-center gap-2">
+                        <BeeCoinIcon className="w-4 h-4 shrink-0 text-[#8C6B1C]" />
+                        <span>Las promociones no acumulan BeeCoins ni beneficios VIP.</span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {clients.map((client) => {
+                          const systems = SYSTEM_OPTIONS.filter(
+                            (sys) => client.flags[sys.allowedKey] !== false
+                          );
+                          const levels = levelChoices.filter(
+                            (lvl) => client.levelFlags[lvl.id] !== false
+                          );
+                          return (
+                            <div
+                              key={client.key}
+                              className="rounded-2xl border border-[#E4D7C5] bg-[#FFFDF9]/80 p-3 space-y-2.5"
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="font-['Cinzel'] font-bold text-xs text-[#5D3704]">
+                                  {client.title}
+                                </span>
+                                <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C]">
+                                  Incluida en el 2x1
+                                </span>
+                              </div>
+
+                              <div>
+                                <span className="block text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#8C6B1C] mb-1.5">
+                                  Sistema:
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {systems.map((sys) => {
+                                    const active = client.system === sys.id;
+                                    return (
+                                      <button
+                                        key={sys.id}
+                                        type="button"
+                                        onClick={() => client.onSystem(sys.id)}
+                                        className={`px-2.5 py-1.5 rounded-full border text-[10px] font-['Cinzel'] font-bold uppercase transition-colors cursor-pointer ${
+                                          active
+                                            ? 'border-[#C5A059] bg-[#F2E5D5] text-[#5D3704] ring-1 ring-[#D4AF37]/35'
+                                            : 'border-[#E4D7C5] bg-white/70 text-[#5D3704]/70 hover:border-[#C5A059]'
+                                        }`}
+                                      >
+                                        {sys.name}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                <p className="mt-1.5 text-[10px] font-['Marcellus'] leading-relaxed text-[#5D3704]/75">
+                                  {getPromoBookingDescription(activePromo, client.system, settings)}
+                                </p>
+                              </div>
+
+                              <div>
+                                <span className="block text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#8C6B1C] mb-1.5">
+                                  Nivel de complejidad:
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {levels.map((lvl) => {
+                                    const active = client.level === lvl.id;
+                                    return (
+                                      <button
+                                        key={lvl.id}
+                                        type="button"
+                                        onClick={() => client.onLevel(lvl.id)}
+                                        className={`px-2.5 py-1.5 rounded-full border text-[10px] font-['Cinzel'] font-bold uppercase transition-colors cursor-pointer ${
+                                          active
+                                            ? 'border-[#C5A059] bg-[#F2E5D5] text-[#5D3704] ring-1 ring-[#D4AF37]/35'
+                                            : 'border-[#E4D7C5] bg-white/70 text-[#5D3704]/70 hover:border-[#C5A059]'
+                                        }`}
+                                      >
+                                        {lvl.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {activePromo?.companionOptions && (
+                        <p className="text-[10px] font-['Marcellus'] text-[#5D3704]/70 leading-relaxed">
+                          {activePromo.companionOptions}
+                        </p>
+                      )}
+                    </section>
+                  );
+                })()
+              )}
+
+              {/* 2. Forma de la Uña + Visor 3D directamente debajo (Omitido en Esmaltado Permanente) */}
+              {!hideNailGeometry && (
+                <div>
+                  <label className="block text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-2">
+                    Forma de la Uña:
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+                    {NAIL_SHAPES.map((shape) => (
+                      <button
+                        key={shape.id}
+                        type="button"
+                        onClick={() =>
+                          setCustomConfig((prev) => ({
+                            ...prev,
+                            shape: shape.id,
+                          }))
+                        }
+                        className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
+                          customConfig.shape === shape.id
+                            ? 'border-[#5D3704] bg-[#F5EBE1] ring-1 ring-[#5D3704] font-bold text-[#5D3704]'
+                            : 'border-[#5D3704]/20 bg-white/70 text-[#5D3704] hover:bg-[#F5EBE1]'
+                        }`}
+                      >
+                        <span className="text-xs font-['Cinzel'] font-bold block">{shape.name}</span>
+                        {shape.extraCost > 0 && (
+                          <span className="text-[10px] font-mono text-[#5D3704] font-bold block mt-0.5">
+                            + S/. {shape.extraCost}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Simulador de forma y largo 3D (directamente debajo de Forma) */}
+                  <div className="rounded-2xl bg-white/80 border border-[#5D3704]/20 p-3 shadow-2xs backdrop-blur-xs">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[11px] font-['Cinzel'] font-bold text-[#5D3704] uppercase tracking-wider">
+                        Simulador de Forma & Largo 3D
+                      </span>
+                      <span className="text-[11px] font-['Cinzel'] font-bold text-[#5D3704]">
+                        {selectedShape.name} · {selectedLength.code}
+                      </span>
+                    </div>
+                    <NailViewer3D
+                      shape={customConfig.shape}
+                      lengthCode={selectedLength.code}
+                      finish={activeFinish}
+                      onShapeChange={(s) =>
+                        setCustomConfig((prev) => ({ ...prev, shape: s }))
+                      }
+                      onFinishChange={(f) => setActiveFinish(f as any)}
+                      className="w-full"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* 3. Selector de Largo con fondo translúcido marroncito suave */}
+              {!hideNailGeometry && (
+                <div>
+                  <label className="block text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-2">
+                    Largo de la Uña:
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+                    {NAIL_LENGTHS.map((len) => (
+                      <button
+                        key={len.id}
+                        type="button"
+                        onClick={() =>
+                          setCustomConfig((prev) => ({
+                            ...prev,
+                            lengthId: len.id,
+                          }))
+                        }
+                        className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
+                          customConfig.lengthId === len.id
+                            ? 'border-[#5D3704] bg-[#F5EBE1] ring-1 ring-[#5D3704] font-bold text-[#5D3704]'
+                            : 'border-[#5D3704]/20 bg-white/70 text-[#5D3704] hover:bg-[#F5EBE1]'
+                        }`}
+                      >
+                        <span className="block text-xs font-['Cinzel'] font-bold">
+                          {len.range.replace(' - ', ' | ')}
+                        </span>
+                        {len.extraCost > 0 && (
+                          <span className="text-[10px] font-mono text-[#8C6B1C] font-semibold block mt-0.5">
+                            + S/. {len.extraCost}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Bloque único y compacto: fotos, detalles y complementos */}
+              <div className="space-y-3 border-t border-[#D4AF37]/40 pt-3">
+                <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-300/80 flex items-start gap-2 shadow-2xs">
+                  <span className="text-amber-800 text-xs shrink-0 mt-0.5">⚠️</span>
+                  <p className="text-[11px] font-['Marcellus'] text-amber-950 leading-relaxed">
+                    <strong>Importante:</strong> La foto o referencia adjunta debe coincidir con la complejidad seleccionada. Si el diseño enviado corresponde a un nivel superior, la diferencia se reajustará al confirmar tu agendamiento o el día de tu cita.
+                  </p>
+                </div>
+
+                {/* 4. Subir foto de referencia */}
+              <div>
+                <label className="block text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-1">
+                  ADJUNTAR FOTOS DE REFERENCIA:
+                </label>
+                <div className="p-4 bg-[#FAF7F2] rounded-2xl border border-dashed border-[#5D3704]/30 text-center space-y-2">
+                  <div className="flex justify-center gap-2 flex-wrap">
+                    {(customConfig.referenceImages || (customConfig.referenceImage ? [customConfig.referenceImage] : [])).map((imgUrl: string, idx: number) => (
+                      <div key={idx} className="relative w-16 h-16 rounded-xl overflow-hidden border border-[#D5C6B1]">
+                        <img src={imgUrl} alt={`Referencia ${idx + 1}`} className="w-full h-full object-contain bg-white" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCustomConfig((prev) => {
+                              const list = prev.referenceImages || (prev.referenceImage ? [prev.referenceImage] : []);
+                              const updated = list.filter((_: string, i: number) => i !== idx);
+                              return { ...prev, referenceImage: updated[0] || undefined, referenceImages: updated };
+                            });
+                          }}
+                          className="absolute top-0.5 right-0.5 bg-black/70 text-white rounded-full p-0.5"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {((customConfig.referenceImages?.length || (customConfig.referenceImage ? 1 : 0)) < 3) && (
+                    <label className="py-2.5 px-4 rounded-xl bg-[#F5EBE1] border border-[#C89D3C] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold inline-flex items-center gap-2 cursor-pointer shadow-xs transition-all">
+                      <Upload className="w-4 h-4 text-[#C89D3C]" />
+                      <span>ADJUNTAR FOTOS</span>
+                      <input
+                        type="file"
+                        accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.HEIC,.heif,.HEIF,image/heic,image/heif"
+                        multiple
+                        onChange={handleImageUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
+                  <p className="text-[10px] font-['Marcellus'] text-[#5D3704]/70">
+                    * Puedes subir hasta 3 fotos claras de tu diseño de referencia.
+                  </p>
+                </div>
+              </div>
+
+              {/* Cuadro de texto justo debajo de la foto */}
+              <div>
+                <label className="block text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-1">
+                  Detalles del Diseño:
+                </label>
+                <textarea
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Aquí puedes escribir el diseño, alguna modificación o si quieres combinar ambos diseños..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#5D3704]/30 bg-white/80 text-xs font-['Marcellus'] text-[#5D3704] focus:outline-none focus:ring-2 focus:ring-[#5D3704]"
+                />
+              </div>
+
+              {/* Acordeón de Servicios Adicionales */}
+              <div className="rounded-2xl border border-[#5D3704]/25 bg-[#F5EBE1]/70 backdrop-blur-xs overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setIsAdditionalsAccordionOpen(!isAdditionalsAccordionOpen)}
+                  className="w-full p-3.5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#F5EBE1] transition-colors"
+                >
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#5D3704]" />
+                    <span className="font-['Cinzel'] font-bold text-xs text-[#5D3704]">
+                      Servicios Adicionales: {selectedAdditionals.length > 0 && `(${selectedAdditionals.length} seleccionados)`}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {additionalsTotal > 0 && (
+                      <span className="font-mono font-bold text-xs text-[#5D3704] bg-white px-2 py-0.5 rounded">
+                        +S/. {additionalsTotal.toFixed(2)}
+                      </span>
+                    )}
+                    <ChevronDown
+                      className={`w-4 h-4 text-[#5D3704] transition-transform duration-300 ${
+                        isAdditionalsAccordionOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </div>
+                </button>
+
+                {isAdditionalsAccordionOpen && (
+                  <div className="p-3.5 pt-0 border-t border-[#5D3704]/15 space-y-2 animate-fadeIn">
+                    <p className="text-[11px] font-['Marcellus'] text-[#5D3704]/80 mb-2">
+                      Selecciona los servicios adicionales que desees sumar a tu servicio de retiro (por ejemplo Manicura Spa o Baño de Parafina):
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {sortByCardOrder(additionalsList, 'additionals', cardOrders)
+                        .filter((item) => item.active !== false)
+                        .map((item) => {
+                          const isSelected = selectedAdditionals.includes(item.id);
+                          return (
+                            <label
+                              key={item.id}
+                              className={`p-2.5 rounded-xl border flex items-center justify-between gap-2.5 cursor-pointer transition-all ${
+                                isSelected
+                                  ? 'border-[#5D3704] bg-white shadow-2xs font-bold text-[#5D3704]'
+                                  : 'border-[#5D3704]/20 bg-white/60 hover:bg-white text-[#5D3704]'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={() => toggleAdditional(item.id)}
+                                  className="w-4 h-4 accent-[#5D3704] rounded"
+                                />
+                                <span className="font-['Marcellus'] text-xs">{item.name}</span>
+                                {item.badge?.trim() && (
+                                  <span className="text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider bg-[#F5EBE1] text-[#8C6B1C] border border-[#D4AF37]/50 px-1.5 py-0.5 rounded-md shrink-0">
+                                    {item.badge.trim()}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="font-mono font-bold text-[11px] text-[#5D3704] shrink-0">
+                                +S/. {item.price}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      {sortByCardOrder(additionalsList, 'additionals', cardOrders).filter((item) => item.active !== false).length === 0 && (
+                        <p className="col-span-full text-[11px] font-['Marcellus'] text-[#7A614A] italic py-2">
+                          No hay servicios adicionales disponibles por el momento.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================= */}
+          {/* PASO 1: PERSONALIZA TU SET (CUSTOM O PROMO)               */}
+          {/* ========================================================= */}
+          {step === 1 && bookingServiceType !== 'removal' && (
+            <div className="space-y-6 animate-fadeIn">
+              {/* Sistema Seleccionado (Selector Interactivo de Sistemas en Promoción o Fijo en Custom) */}
+              {bookingServiceType === 'promotion' && !isTwoForOne ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">
+                      SELECCIONA EL SISTEMA DE TU PROMOCIÓN:
+                    </label>
+                    <span className="text-[11px] sm:text-xs font-mono font-bold text-[#5D3704] bg-[#F5EBE1] px-2.5 sm:px-3 py-1 rounded-full border border-[#D5C6B1] shadow-2xs whitespace-nowrap shrink-0">
+                      S/. {activePromo ? activePromo.price : 60}.00
+                    </span>
+                  </div>
+
+                  {/* Solo los sistemas incluidos en esta promoción */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
+                    {SYSTEM_OPTIONS.filter(
+                      (sys) => effectiveAllowedSystems[sys.allowedKey] !== false
+                    ).map((sys) => {
+                      const isSelected = (customConfig.system || 'polygel') === sys.id;
+                      return (
+                        <button
+                          key={sys.id}
+                          type="button"
+                          onClick={() => setCustomConfig((prev) => ({ ...prev, system: sys.id }))}
+                          className={`py-3 px-2 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
+                            isSelected
+                              ? 'border-[#5D3704] bg-[#F5EBE1] ring-2 ring-[#5D3704]/40 font-bold text-[#5D3704] shadow-xs'
+                              : 'border-[#5D3704]/20 bg-white/80 text-[#5D3704] hover:bg-[#F5EBE1]/60'
+                          }`}
+                        >
+                          <span className="text-xs font-['Cinzel'] font-bold uppercase">{sys.name}</span>
+                          <span className="text-[9px] font-['Cinzel'] font-bold text-[#5D3704]/80 mt-0.5">
+                            Incluido
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Descripciones Dinámicas del Sistema Elegido */}
+                  <div className="p-3.5 rounded-2xl bg-[#F5EBE1] border border-[#5D3704]/25">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-['Cinzel'] font-bold uppercase text-[#5D3704]">
+                        Detalles de {getSystemNameFromId(customConfig.system)}:
+                      </span>
+                    </div>
+                    <p className="text-xs font-['Marcellus'] text-[#5D3704]/90 leading-relaxed pt-1 border-t border-[#5D3704]/15">
+                      {getPromoBookingDescription(activePromo, customConfig.system, settings)}
+                    </p>
+                  </div>
+                </div>
+              ) : bookingServiceType !== 'promotion' ? (
+                (() => {
+                  const srv = selectedService;
+                  return (
+                    <div className="p-3.5 rounded-2xl bg-[#F5EBE1] border border-[#5D3704]/25 flex flex-col space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-widest text-[#5D3704]/80 block">
+                            Sistema Seleccionado:
+                          </span>
+                          <span className="text-sm sm:text-base font-['Cinzel'] font-bold text-[#5D3704] block">
+                            {srv ? srv.title : 'Softgel'}
+                          </span>
+                        </div>
+                        <span className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704] bg-white px-2.5 py-1 rounded-full border border-[#5D3704]/20 shadow-2xs">
+                          {srv ? srv.priceLabel : 'Desde S/. 60.00'}
+                        </span>
+                      </div>
+
+                      <p className="text-xs font-['Marcellus'] text-[#5D3704]/85 leading-relaxed pt-1.5 border-t border-[#5D3704]/15">
+                        {srv ? srv.description : 'Tips de gel flexible prensado y adherido con base coat curado en cabina UV.'}
+                      </p>
+                    </div>
+                  );
+                })()
+              ) : null}
+
+              {/* 1. Complejidad del Diseño (Niveles dinámicos configurados por el admin en la promoción) */}
+              {bookingServiceType === 'promotion' && !isTwoForOne ? (
+                <div className="space-y-2">
+                  <div className="p-2.5 rounded-xl bg-amber-50/90 border border-amber-300/80 text-amber-950 text-[11px] font-['Marcellus'] flex items-center gap-2 shadow-2xs">
+                    <BeeCoinIcon className="w-4 h-4 shrink-0" />
+                    <span>Las tarifas de promoción no acumulan BeeCoins ni beneficios VIP.</span>
+                  </div>
+
+                  {(() => {
+                    // Niveles habilitados por la administración para ESTA promoción
+                    const promoAllowedLevels = effectiveAllowedLevels;
+                    const levelOptions = ([
+                      {
+                        id: 'sencillo' as DesignLevel,
+                        enabled: promoAllowedLevels.sencillo,
+                        title: systemPrices.sutilTitle || 'Sutil (S)',
+                        desc: 'Diseños clásicos y elegantes, con detalles minimalistas muy al estilo old money.',
+                      },
+                      {
+                        id: 'moderado' as DesignLevel,
+                        enabled: promoAllowedLevels.moderado,
+                        title: systemPrices.moderadoTitle || 'Moderado (M)',
+                        desc: 'Diseños a mano alzada y detalles más especializados, incorporando efectos atemporales.',
+                      },
+                      {
+                        id: 'complejo' as DesignLevel,
+                        enabled: promoAllowedLevels.complejo,
+                        title: systemPrices.complejoTitle || 'Complejo (C)',
+                        desc: 'Diseños más elaborados a mano alzada, decoraciones en tendencia, texturas en 3D y efectos únicos con acabados de primera.',
+                      },
+                    ] as const);
+
+                    // Los 3 niveles siguen visibles: los no incluidos se mantienen
+                    // deshabilitados con la etiqueta "No incluido" (no se tocan).
+                    return (
+                      <div>
+                        <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block mb-2">
+                          Nivel de Complejidad Incluido en tu Promoción:
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          {levelOptions.map((lvl) =>
+                            lvl.enabled ? (
+                              <button
+                                key={lvl.id}
+                                type="button"
+                                onClick={() => setCustomConfig((prev) => ({ ...prev, level: lvl.id }))}
+                                className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                                  customConfig.level === lvl.id
+                                    ? 'border-[#5D3704] bg-[#F5EBE1] ring-2 ring-[#5D3704]/40 font-bold text-[#5D3704]'
+                                    : 'border-[#5D3704]/20 bg-white/70 text-[#5D3704] hover:bg-[#F5EBE1]'
+                                }`}
+                              >
+                                <div className="flex justify-between items-center mb-1">
+                                  <span className="font-['Cinzel'] font-bold text-xs">{lvl.title}</span>
+                                  <span className="text-[10px] font-mono font-bold text-[#8C6B1C] bg-white/90 px-1.5 py-0.5 rounded border border-[#D4AF37]/50">
+                                    Incluido
+                                  </span>
+                                </div>
+                                <p className="font-['Marcellus'] text-[11px] text-[#5D3704]/80 leading-relaxed">
+                                  {lvl.desc}
+                                </p>
+                              </button>
+                            ) : (
+                              <div
+                                key={lvl.id}
+                                className="p-3 rounded-xl border border-gray-200 bg-gray-100/80 text-gray-400 text-left flex flex-col cursor-not-allowed opacity-50 select-none"
+                                title="Nivel no incluido en esta promoción"
+                              >
+                                <div className="flex justify-between items-center mb-1">
+                                  <span className="font-['Cinzel'] font-bold text-xs line-through">{lvl.title}</span>
+                                  <span className="text-[10px] font-mono font-bold text-gray-400 bg-white/80 px-1.5 py-0.5 rounded border border-gray-200 no-underline">
+                                    No incluido
+                                  </span>
+                                </div>
+                                <p className="font-['Marcellus'] text-[11px] text-gray-400 leading-relaxed no-underline">
+                                  {lvl.desc}
+                                </p>
+                              </div>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              ) : bookingServiceType !== 'promotion' ? (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]">
+                      Nivel de Complejidad del Diseño:
+                    </label>
+                    <span className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704]/70">
+                      Tarifa según servicio
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {[
+                      {
+                        id: 'sencillo' as DesignLevel,
+                        title: systemPrices.sutilTitle,
+                        desc: systemPrices.sutilDesc,
+                        price: systemPrices.sutil,
+                      },
+                      {
+                        id: 'moderado' as DesignLevel,
+                        title: systemPrices.moderadoTitle,
+                        desc: systemPrices.moderadoDesc,
+                        price: systemPrices.moderado,
+                      },
+                      {
+                        id: 'complejo' as DesignLevel,
+                        title: systemPrices.complejoTitle,
+                        desc: systemPrices.complejoDesc,
+                        price: systemPrices.complejo,
+                      },
+                    ].map((lvl) => (
+                      <button
+                        key={lvl.id}
+                        type="button"
+                        onClick={() =>
+                          setCustomConfig((prev) => ({
+                            ...prev,
+                            level: lvl.id,
+                            calculatedPrice: lvl.price + (selectedShape?.extraCost || 0) + (selectedLength?.extraCost || 0),
+                          }))
+                        }
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                          customConfig.level === lvl.id
+                            ? 'border-[#5D3704] bg-[#F5EBE1] ring-2 ring-[#5D3704]/40 font-bold text-[#5D3704]'
+                            : 'border-[#5D3704]/20 bg-white/70 text-[#5D3704] hover:bg-[#F5EBE1]'
+                        }`}
+                      >
+                        <div className="flex justify-between items-center mb-1">
+                          <span className="font-['Cinzel'] font-bold text-xs">{lvl.title}</span>
+                          <span className="text-[11px] font-mono font-bold text-[#5D3704] bg-white/90 px-1.5 py-0.5 rounded border border-[#5D3704]/20">
+                            S/. {lvl.price}.00
+                          </span>
+                        </div>
+                        <p className="font-['Marcellus'] text-[11px] text-[#5D3704]/80 leading-relaxed">
+                          {lvl.desc}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {/* PROMO 2x1: SELECCIÓN COMPACTA PARA CLIENTA 1 Y CLIENTA 2 */}
+              {isTwoForOne && (
+                (() => {
+                  type ClientChoice = {
+                    key: 'c1' | 'c2';
+                    title: string;
+                    system: string;
+                    level: DesignLevel;
+                    flags: PromoSystemFlags;
+                    levelFlags: PromoLevelFlags;
+                    onSystem: (id: string) => void;
+                    onLevel: (level: DesignLevel) => void;
+                  };
+                  const clients: ClientChoice[] = [
+                    {
+                      key: 'c1',
+                      title: 'Clienta 1',
+                      system: customConfig.system,
+                      level: customConfig.level,
+                      flags: effectiveAllowedSystems,
+                      levelFlags: effectiveAllowedLevels,
+                      onSystem: (id) => setCustomConfig((prev) => ({ ...prev, system: id })),
+                      onLevel: (level) => setCustomConfig((prev) => ({ ...prev, level })),
+                    },
+                    {
+                      key: 'c2',
+                      title: 'Clienta 2',
+                      system: companionSystem,
+                      level: companionLevel,
+                      flags: effectiveCompanionAllowedSystems,
+                      levelFlags: activePromo?.companionAllowedLevels || effectiveAllowedLevels,
+                      onSystem: (id) => setCompanionSystem(id),
+                      onLevel: (level) => setCompanionLevel(level),
+                    },
+                  ];
+                  const levelChoices = [
+                    { id: 'sencillo' as DesignLevel, label: 'Sutil (S)' },
+                    { id: 'moderado' as DesignLevel, label: 'Moderado (M)' },
+                    { id: 'complejo' as DesignLevel, label: 'Complejo (C)' },
+                  ];
+                  return (
+                    <section className="space-y-3">
+                      <div className="flex items-baseline justify-between gap-3 border-b border-[#C5A059]/45 pb-2">
+                        <span className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-[0.18em] text-[#5D3704]">
+                          Personaliza tu Set · 2x1
+                        </span>
+                        <span className="text-[10px] font-mono font-bold text-[#8C6B1C] shrink-0">
+                          S/. {(activePromo?.price ?? 60).toFixed(2)} por ambas
+                        </span>
+                      </div>
+
+                      <div className="p-2.5 rounded-xl border border-[#D4AF37]/50 bg-[#FDF9F2]/80 text-[11px] font-['Marcellus'] text-[#5D3704] flex items-center gap-2">
+                        <BeeCoinIcon className="w-4 h-4 shrink-0 text-[#8C6B1C]" />
+                        <span>Las promociones no acumulan BeeCoins ni beneficios VIP.</span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {clients.map((client) => {
+                          const systems = SYSTEM_OPTIONS.filter(
+                            (sys) => client.flags[sys.allowedKey] !== false
+                          );
+                          const levels = levelChoices.filter(
+                            (lvl) => client.levelFlags[lvl.id] !== false
+                          );
+                          return (
+                            <div
+                              key={client.key}
+                              className="rounded-2xl border border-[#E4D7C5] bg-[#FFFDF9]/80 p-3 space-y-2.5"
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="font-['Cinzel'] font-bold text-xs text-[#5D3704]">
+                                  {client.title}
+                                </span>
+                                <span className="text-[9px] font-['Marcellus'] text-[#8C6B1C]">
+                                  Incluida en el 2x1
+                                </span>
+                              </div>
+
+                              <div>
+                                <span className="block text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#8C6B1C] mb-1.5">
+                                  Sistema:
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {systems.map((sys) => {
+                                    const active = client.system === sys.id;
+                                    return (
+                                      <button
+                                        key={sys.id}
+                                        type="button"
+                                        onClick={() => client.onSystem(sys.id)}
+                                        className={`px-2.5 py-1.5 rounded-full border text-[10px] font-['Cinzel'] font-bold uppercase transition-colors cursor-pointer ${
+                                          active
+                                            ? 'border-[#C5A059] bg-[#F2E5D5] text-[#5D3704] ring-1 ring-[#D4AF37]/35'
+                                            : 'border-[#E4D7C5] bg-white/70 text-[#5D3704]/70 hover:border-[#C5A059]'
+                                        }`}
+                                      >
+                                        {sys.name}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                <p className="mt-1.5 text-[10px] font-['Marcellus'] leading-relaxed text-[#5D3704]/75">
+                                  {getPromoBookingDescription(activePromo, client.system, settings)}
+                                </p>
+                              </div>
+
+                              <div>
+                                <span className="block text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#8C6B1C] mb-1.5">
+                                  Nivel de complejidad:
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {levels.map((lvl) => {
+                                    const active = client.level === lvl.id;
+                                    return (
+                                      <button
+                                        key={lvl.id}
+                                        type="button"
+                                        onClick={() => client.onLevel(lvl.id)}
+                                        className={`px-2.5 py-1.5 rounded-full border text-[10px] font-['Cinzel'] font-bold uppercase transition-colors cursor-pointer ${
+                                          active
+                                            ? 'border-[#C5A059] bg-[#F2E5D5] text-[#5D3704] ring-1 ring-[#D4AF37]/35'
+                                            : 'border-[#E4D7C5] bg-white/70 text-[#5D3704]/70 hover:border-[#C5A059]'
+                                        }`}
+                                      >
+                                        {lvl.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {activePromo?.companionOptions && (
+                        <p className="text-[10px] font-['Marcellus'] text-[#5D3704]/70 leading-relaxed">
+                          {activePromo.companionOptions}
+                        </p>
+                      )}
+                    </section>
+                  );
+                })()
+              )}
+
+              {/* 2. Forma de la Uña + Visor 3D directamente debajo (Omitido en Esmaltado Permanente) */}
+              {!hideNailGeometry && (
+                <div>
+                  <label className="block text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-2">
+                    Forma de la Uña:
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+                    {NAIL_SHAPES.map((shape) => (
+                      <button
+                        key={shape.id}
+                        type="button"
+                        onClick={() =>
+                          setCustomConfig((prev) => ({
+                            ...prev,
+                            shape: shape.id,
+                          }))
+                        }
+                        className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
+                          customConfig.shape === shape.id
+                            ? 'border-[#5D3704] bg-[#F5EBE1] ring-1 ring-[#5D3704] font-bold text-[#5D3704]'
+                            : 'border-[#5D3704]/20 bg-white/70 text-[#5D3704] hover:bg-[#F5EBE1]'
+                        }`}
+                      >
+                        <span className="text-xs font-['Cinzel'] font-bold block">{shape.name}</span>
+                        {shape.extraCost > 0 && (
+                          <span className="text-[10px] font-mono text-[#5D3704] font-bold block mt-0.5">
+                            + S/. {shape.extraCost}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Simulador de forma y largo 3D (directamente debajo de Forma) */}
+                  <div className="rounded-2xl bg-white/80 border border-[#5D3704]/20 p-3 shadow-2xs backdrop-blur-xs">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[11px] font-['Cinzel'] font-bold text-[#5D3704] uppercase tracking-wider">
+                        Simulador de Forma & Largo 3D
+                      </span>
+                      <span className="text-[11px] font-['Cinzel'] font-bold text-[#5D3704]">
+                        {selectedShape.name} · {selectedLength.code}
+                      </span>
+                    </div>
+                    <NailViewer3D
+                      shape={customConfig.shape}
+                      lengthCode={selectedLength.code}
+                      finish={activeFinish}
+                      onShapeChange={(s) =>
+                        setCustomConfig((prev) => ({ ...prev, shape: s }))
+                      }
+                      onFinishChange={(f) => setActiveFinish(f as any)}
+                      className="w-full"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* 3. Selector de Largo con fondo translúcido marroncito suave */}
+              {!hideNailGeometry && (
+                <div>
+                  <label className="block text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-2">
+                    Largo de la Uña:
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+                    {NAIL_LENGTHS.map((len) => (
+                      <button
+                        key={len.id}
+                        type="button"
+                        onClick={() =>
+                          setCustomConfig((prev) => ({
+                            ...prev,
+                            lengthId: len.id,
+                          }))
+                        }
+                        className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
+                          customConfig.lengthId === len.id
+                            ? 'border-[#5D3704] bg-[#F5EBE1] ring-1 ring-[#5D3704] font-bold text-[#5D3704]'
+                            : 'border-[#5D3704]/20 bg-white/70 text-[#5D3704] hover:bg-[#F5EBE1]'
+                        }`}
+                      >
+                        <span className="block text-xs font-['Cinzel'] font-bold">
+                          {len.range.replace(' - ', ' | ')}
+                        </span>
+                        {len.extraCost > 0 && (
+                          <span className="text-[10px] font-mono text-[#8C6B1C] font-semibold block mt-0.5">
+                            + S/. {len.extraCost}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Bloque único y compacto: fotos, detalles y complementos */}
+              <div className="space-y-3 border-t border-[#D4AF37]/40 pt-3">
+                <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-300/80 flex items-start gap-2 shadow-2xs">
+                  <span className="text-amber-800 text-xs shrink-0 mt-0.5">⚠️</span>
+                  <p className="text-[11px] font-['Marcellus'] text-amber-950 leading-relaxed">
+                    <strong>Importante:</strong> La foto o referencia adjunta debe coincidir con la complejidad seleccionada. Si el diseño enviado corresponde a un nivel superior, la diferencia se reajustará al confirmar tu agendamiento o el día de tu cita.
+                  </p>
+                </div>
+
+                {/* 4. Subir foto de referencia */}
+              <div>
+                <label className="block text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-1">
+                  ADJUNTAR FOTOS DE REFERENCIA:
+                </label>
+                <div className="p-4 bg-[#FAF7F2] rounded-2xl border border-dashed border-[#5D3704]/30 text-center space-y-2">
+                  <div className="flex justify-center gap-2 flex-wrap">
+                    {(customConfig.referenceImages || (customConfig.referenceImage ? [customConfig.referenceImage] : [])).map((imgUrl: string, idx: number) => (
+                      <div key={idx} className="relative w-16 h-16 rounded-xl overflow-hidden border border-[#D5C6B1]">
+                        <img src={imgUrl} alt={`Referencia ${idx + 1}`} className="w-full h-full object-contain bg-white" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCustomConfig((prev) => {
+                              const list = prev.referenceImages || (prev.referenceImage ? [prev.referenceImage] : []);
+                              const updated = list.filter((_: string, i: number) => i !== idx);
+                              return { ...prev, referenceImage: updated[0] || undefined, referenceImages: updated };
+                            });
+                          }}
+                          className="absolute top-0.5 right-0.5 bg-black/70 text-white rounded-full p-0.5"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {((customConfig.referenceImages?.length || (customConfig.referenceImage ? 1 : 0)) < 3) && (
+                    <label className="py-2.5 px-4 rounded-xl bg-[#F5EBE1] border border-[#C89D3C] hover:bg-[#ebdccf] text-[#5D3704] text-xs font-['Cinzel'] font-bold inline-flex items-center gap-2 cursor-pointer shadow-xs transition-all">
+                      <Upload className="w-4 h-4 text-[#C89D3C]" />
+                      <span>ADJUNTAR FOTOS</span>
+                      <input
+                        type="file"
+                        accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.HEIC,.heif,.HEIF,image/heic,image/heif"
+                        multiple
+                        onChange={handleImageUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
+                  <p className="text-[10px] font-['Marcellus'] text-[#5D3704]/70">
+                    * Puedes subir hasta 3 fotos claras de tu diseño de referencia.
+                  </p>
+                </div>
+              </div>
+
+              {/* Cuadro de texto justo debajo de la foto */}
+              <div>
+                <label className="block text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] mb-1">
+                  Detalles del Diseño:
+                </label>
+                <textarea
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Aquí puedes escribir el diseño, alguna modificación o si quieres combinar ambos diseños..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#5D3704]/30 bg-white/80 text-xs font-['Marcellus'] text-[#5D3704] focus:outline-none focus:ring-2 focus:ring-[#5D3704]"
+                />
+              </div>
 
               {/* Acordeón de Servicios Adicionales */}
               <div className="rounded-2xl border border-[#5D3704]/25 bg-[#F5EBE1]/70 backdrop-blur-xs overflow-hidden">
