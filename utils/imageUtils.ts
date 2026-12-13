@@ -344,3 +344,73 @@ export async function compressImage(file: File, maxWidth = 1200, quality = 0.8):
     reader.readAsDataURL(targetFile);
   });
 }
+
+export function isDataImageUrl(value: unknown): value is string {
+  return typeof value === 'string' && value.startsWith('data:image/');
+}
+
+/**
+ * Comprime un dataURL (base64) ya existente para evitar payloads pesados en estado/sincronización.
+ * Si no es una imagen dataURL o falla, devuelve el valor original (o '' si era inválido).
+ */
+export async function compressDataImageUrl(dataUrl: string, maxWidth = 1280, quality = 0.76): Promise<string> {
+  if (!isDataImageUrl(dataUrl)) return typeof dataUrl === 'string' ? dataUrl : '';
+  // GIF animado: no aplanar (podría perder animación). Se devuelve tal cual.
+  if (dataUrl.startsWith('data:image/gif')) return dataUrl;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        let width = img.width || maxWidth;
+        let height = img.height || maxWidth;
+        const maxDimension = Math.max(320, maxWidth);
+        if (width > maxDimension || height > maxDimension) {
+          if (width > height) {
+            height = Math.round((height * maxDimension) / width);
+            width = maxDimension;
+          } else {
+            width = Math.round((width * maxDimension) / height);
+            height = maxDimension;
+          }
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) { resolve(dataUrl); return; }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        // Preferir WebP (más liviano) con fallback a JPEG.
+        let out = canvas.toDataURL('image/webp', quality);
+        if (!out || !out.startsWith('data:image/webp')) {
+          out = canvas.toDataURL('image/jpeg', quality);
+        }
+        resolve(out && out.startsWith('data:image') ? out : dataUrl);
+      } catch {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+/** Elimina strings base64 de imagen (data:image/...) de un objeto para no inflar site_state. */
+export function stripDataImageUrls<T>(value: T): T {
+  const seen = new WeakSet<object>();
+  const walk = (v: any): any => {
+    if (typeof v === 'string') {
+      if (v.startsWith('data:image/')) return '';
+      return v;
+    }
+    if (!v || typeof v !== 'object') return v;
+    if (seen.has(v)) return v;
+    seen.add(v);
+    if (Array.isArray(v)) return v.map(walk);
+    const out: any = {};
+    for (const [k, val] of Object.entries(v)) out[k] = walk(val);
+    return out;
+  };
+  return walk(value);
+}
