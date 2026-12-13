@@ -104,7 +104,7 @@ export const CustomServiceBuilder: React.FC = () => {
     const filesToProcess = files.slice(0, remainingSlots);
     for (const file of filesToProcess) {
       try {
-        const result = await compressImage(file, 1400, 0.82);
+        const result = await compressImage(file, 1280, 0.76);
         setPhotoPreviews((prev) => {
           const updated = [...prev, result].slice(0, 3);
           setCustomConfig((cPrev) => ({
