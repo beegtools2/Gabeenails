@@ -307,6 +307,8 @@ interface AppContextType {
   syncAllToGoogleSheets: () => Promise<void>;
 
   isFirestoreConnected: boolean;
+  supabaseSaveState: {status:'idle'|'saving'|'saved'|'error'; message:string; at?:string};
+  flushSupabaseNow: () => Promise<boolean>;
 
   allUsers: UserProfile[];
   refreshAccountsFromSupabase: () => Promise<void>;
@@ -445,14 +447,14 @@ const sanitizeImageList = (urls: unknown): string[] | undefined => {
 
 const sanitizePromoDesign = (p: PromoDesign): PromoDesign => ({
   ...p,
-  image: sanitizeImageUrl(p.image, p.title || p.collection || p.id) || p.image,
+  image: sanitizeImageUrl(p.image, p.title || p.collection || p.id) || p.image || getAssignedAistudioImage({ id: p.id, name: p.title || p.name, kind: 'promo' }) || '',
   gallery: sanitizeImageList(p.gallery) || p.gallery,
 });
 
 const sanitizeServiceItem = (s: ServiceItem): ServiceItem => {
   const base: ServiceItem = {
     ...s,
-    image: sanitizeImageUrl(s.image, s.title || s.id) || s.image,
+    image: sanitizeImageUrl(s.image, s.title || s.id) || s.image || getAssignedAistudioImage({ id: s.id, name: s.title, kind: 'service' }) || '',
   };
   // Fuente única: el servicio de retiro debe llevar siempre removalOptions editables (snapshot/Supabase).
   const isRemovalService = base.id === 'retiro_sistema' || (base.title || '').toLowerCase().includes('retiro');
@@ -501,7 +503,7 @@ const mergeServicesCatalogById = (
 
 const sanitizePressOnItem = (p: PressOnItem): PressOnItem => ({
   ...p,
-  image: sanitizeImageUrl(p.image, p.name || p.id) || p.image,
+  image: sanitizeImageUrl(p.image, p.name || p.id) || p.image || getAssignedAistudioImage({ id: p.id, name: p.name, kind: 'presson' }) || '',
   gallery: sanitizeImageList(p.gallery) || p.gallery,
 });
 
@@ -2519,6 +2521,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const buildMergedSupabaseSnapshotRef = useRef<((remote: unknown) => any) | null>(null);
   const flushSupabaseSiteStateNowRef = useRef<() => Promise<boolean>>(async () => false);
 
+  const [supabaseSaveState, setSupabaseSaveState] = useState<{status:'idle'|'saving'|'saved'|'error'; message:string; at?:string}>({status:'idle', message:''});
+
   const buildSupabaseSiteState = () => ({
     settings,
     promoDesigns,
@@ -2708,20 +2712,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   buildMergedSupabaseSnapshotRef.current = buildMergedSupabaseSnapshot;
   flushSupabaseSiteStateNowRef.current = async () => {
-    if (!isSupabaseStateConfigured()) return false;
-    if (!supabaseHydratedRef.current) return false;
+    if (!isSupabaseStateConfigured()) {
+      setSupabaseSaveState({ status: 'error', message: 'Supabase no está configurado en este entorno.', at: new Date().toISOString() });
+      return false;
+    }
+    if (!supabaseHydratedRef.current) {
+      setSupabaseSaveState({ status: 'error', message: 'La sincronización inicial con Supabase aún no terminó. Intenta de nuevo.', at: new Date().toISOString() });
+      return false;
+    }
     try {
+      setSupabaseSaveState({ status: 'saving', message: 'Guardando en Supabase...', at: new Date().toISOString() });
       const latest = await loadSiteStateResult<any>(SUPABASE_SITE_STATE_ID);
       if (!latest.ok) {
         console.warn('[supabaseState] flush omitido: la relectura previa falló.');
+        setSupabaseSaveState({ status: 'error', message: 'No se pudo leer Supabase antes de guardar. Revisa conexión/permisos.', at: new Date().toISOString() });
         return false;
       }
       const snapshot = (buildMergedSupabaseSnapshotRef.current || buildMergedSupabaseSnapshot)(latest.data || {});
       const ok = await saveSiteStateToSupabase(SUPABASE_SITE_STATE_ID, snapshot);
-      if (!ok) console.error('[supabaseState] flush save failed');
-      return ok;
+      if (!ok) {
+        console.error('[supabaseState] flush save failed');
+        setSupabaseSaveState({ status: 'error', message: 'Supabase rechazó o no confirmó el guardado.', at: new Date().toISOString() });
+        return false;
+      }
+      setSupabaseSaveState({ status: 'saved', message: 'Guardado en Supabase correctamente.', at: new Date().toISOString() });
+      return true;
     } catch (err) {
       console.error('[supabaseState] flush save error:', err);
+      setSupabaseSaveState({ status: 'error', message: 'Error al guardar en Supabase.', at: new Date().toISOString() });
       return false;
     }
   };
@@ -2800,7 +2818,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             const localInventory = safeGetLocalStorage<InventoryItem[]>(GABEE_STUDIO_INVENTORY_KEY, []);
             const merged = normalizeInventoryList(
               filterByDeletedIds(
-                mergeCatalogById(localInventory, remote.inventoryList as InventoryItem[], (i) => ({ ...i, image: sanitizeImageUrl(i.image, i.name || i.id) || i.image })),
+                mergeCatalogById(localInventory, remote.inventoryList as InventoryItem[], (i) => ({ ...i, image: sanitizeImageUrl(i.image, i.name || i.id) || i.image || getAssignedAistudioImage({ id: i.id, name: i.name, kind: 'inventory' }) || '' })),
                 deletedInventoryIdsRef.current
               )
             );
@@ -3244,10 +3262,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!isSupabaseStateConfigured()) return;
     const interval = window.setInterval(() => { void refreshAccountsFromSupabase(); }, 10000);
     const onFocus = () => { void refreshAccountsFromSupabase(); };
+    const onVisible = () => { if (document.visibilityState === 'visible') void refreshAccountsFromSupabase(); };
     window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisible);
+    void refreshAccountsFromSupabase();
     return () => {
       window.clearInterval(interval);
       window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [refreshAccountsFromSupabase]);
 
@@ -3257,18 +3279,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (supabaseSaveTimerRef.current) clearTimeout(supabaseSaveTimerRef.current);
     supabaseSaveTimerRef.current = setTimeout(async () => {
       try {
+        setSupabaseSaveState({ status: 'saving', message: 'Sincronizando cambios con Supabase...', at: new Date().toISOString() });
         // Vuelve a leer justo antes de escribir: otro dispositivo pudo crear una
         // cuenta mientras esta pestaña estaba abierta.
         const latest = await loadSiteStateResult<any>(SUPABASE_SITE_STATE_ID);
         if (!latest.ok) {
           console.warn('[supabaseState] save omitido: la relectura previa falló.');
+          setSupabaseSaveState({ status: 'error', message: 'No se pudo leer Supabase antes de sincronizar. Los cambios quedan locales hasta reintentar.', at: new Date().toISOString() });
           return;
         }
         const snapshot = buildMergedSupabaseSnapshot(latest.data || {});
         const ok = await saveSiteStateToSupabase(SUPABASE_SITE_STATE_ID, snapshot);
-        if (!ok) console.error('[supabaseState] snapshot save failed');
+        if (!ok) {
+          console.error('[supabaseState] snapshot save failed');
+          setSupabaseSaveState({ status: 'error', message: 'No se pudo guardar en Supabase. Reintenta desde Admin.', at: new Date().toISOString() });
+        } else {
+          setSupabaseSaveState({ status: 'saved', message: 'Cambios sincronizados en Supabase.', at: new Date().toISOString() });
+        }
       } catch (err) {
         console.error('[supabaseState] snapshot save error:', err);
+        setSupabaseSaveState({ status: 'error', message: 'Error de sincronización con Supabase.', at: new Date().toISOString() });
       }
     }, 800);
     return () => {
@@ -4199,6 +4229,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         syncAllToGoogleSheets,
 
         isFirestoreConnected,
+        supabaseSaveState,
+        flushSupabaseNow: async () => await flushSupabaseSiteStateNowRef.current(),
 
         allUsers,
         refreshAccountsFromSupabase,
