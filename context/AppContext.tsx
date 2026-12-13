@@ -57,7 +57,7 @@ import {
   DEFAULT_ADMIN_PASSWORD,
   persistAdminPassword,
 } from '../utils/adminPasswordUtils';
-import { resolveImageUrl } from '../utils/imageUtils';
+import { resolveImageUrl, stripDataImageUrls, compressDataImageUrl, isDataImageUrl } from '../utils/imageUtils';
 import {
   googleSignIn,
   googleLogout,
@@ -2728,7 +2728,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSupabaseSaveState({ status: 'error', message: 'No se pudo leer Supabase antes de guardar. Revisa conexión/permisos.', at: new Date().toISOString() });
         return false;
       }
-      const snapshot = (buildMergedSupabaseSnapshotRef.current || buildMergedSupabaseSnapshot)(latest.data || {});
+      const snapshot = stripDataImageUrls((buildMergedSupabaseSnapshotRef.current || buildMergedSupabaseSnapshot)(latest.data || {}));
       const ok = await saveSiteStateToSupabase(SUPABASE_SITE_STATE_ID, snapshot);
       if (!ok) {
         console.error('[supabaseState] flush save failed');
@@ -3288,7 +3288,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setSupabaseSaveState({ status: 'error', message: 'No se pudo leer Supabase antes de sincronizar. Los cambios quedan locales hasta reintentar.', at: new Date().toISOString() });
           return;
         }
-        const snapshot = buildMergedSupabaseSnapshot(latest.data || {});
+        const snapshot = stripDataImageUrls(buildMergedSupabaseSnapshot(latest.data || {}));
         const ok = await saveSiteStateToSupabase(SUPABASE_SITE_STATE_ID, snapshot);
         if (!ok) {
           console.error('[supabaseState] snapshot save failed');
@@ -3454,24 +3454,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newCode = `${prefix}${randomDigits}`;
 
     // Sube fotos de referencia (dataURL) a Supabase Storage para no inflar site_state.
+    // Se comprimen antes de subir/guardar para cuidar egress y peso local.
     let referenceImage = appointmentData.referenceImage;
     let referenceImages = Array.isArray(appointmentData.referenceImages) ? [...appointmentData.referenceImages] : undefined;
     try {
-      if (referenceImage && referenceImage.startsWith('data:image/')) {
+      if (referenceImage && isDataImageUrl(referenceImage)) {
+        referenceImage = await compressDataImageUrl(referenceImage, 1280, 0.74);
         const uploaded = await uploadImageToSupabaseStorage(referenceImage, 'appointments/references');
         if (uploaded) referenceImage = uploaded;
       }
       if (referenceImages && referenceImages.length > 0) {
         referenceImages = await Promise.all(referenceImages.map(async (img) => {
-          if (typeof img === 'string' && img.startsWith('data:image/')) {
-            const uploaded = await uploadImageToSupabaseStorage(img, 'appointments/references');
-            return uploaded || img;
+          if (typeof img === 'string' && isDataImageUrl(img)) {
+            const compressed = await compressDataImageUrl(img, 1280, 0.74);
+            const uploaded = await uploadImageToSupabaseStorage(compressed, 'appointments/references');
+            return uploaded || compressed;
           }
           return img;
         }));
       }
     } catch (err) {
       console.warn('[appointments] image upload fallback:', err);
+      // Fallback defensivo: nunca dejar base64 enorme en memoria si falló algo.
+      try {
+        if (referenceImage && isDataImageUrl(referenceImage)) referenceImage = await compressDataImageUrl(referenceImage, 1280, 0.72);
+        if (referenceImages && referenceImages.length > 0) {
+          referenceImages = await Promise.all(referenceImages.map(async (img) =>
+            (typeof img === 'string' && isDataImageUrl(img)) ? await compressDataImageUrl(img, 1280, 0.72) : img
+          ));
+        }
+      } catch {}
     }
 
     const newAppointment: Appointment = {
