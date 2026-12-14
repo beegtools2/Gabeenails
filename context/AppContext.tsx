@@ -407,7 +407,12 @@ const mergeSettingsWithDefaults = (saved?: Partial<StudioSettings> | null): Stud
   const clean = Object.fromEntries(
     Object.entries(saved).filter(([, value]) => value !== undefined)
   ) as Partial<StudioSettings>;
-  return { ...base, ...clean, adminPassword: clean.adminPassword || DEFAULT_ADMIN_PASSWORD };
+  const merged = { ...base, ...clean, adminPassword: clean.adminPassword || DEFAULT_ADMIN_PASSWORD };
+  // Fallback fijo para "Más de mí": si viene vacío/null, usar la foto por defecto.
+  if (!merged.aboutPhoto || !String(merged.aboutPhoto).trim()) {
+    merged.aboutPhoto = base.aboutPhoto || '/assets/aistudio/MASDEMI.jpg';
+  }
+  return merged;
 };
 
 const settingsTimestamp = (value?: Partial<StudioSettings> | null): number =>
