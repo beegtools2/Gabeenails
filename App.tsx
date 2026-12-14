@@ -7,6 +7,7 @@ import { HeroCover } from './components/HeroCover';
 import { PromoCatalog } from './components/PromoCatalog';
 import { CustomServiceBuilder } from './components/CustomServiceBuilder';
 import { AdminPanel } from './components/AdminPanel';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { AdminLogin } from './components/AdminLogin';
 import { TermsModal } from './components/TermsModal';
 import { GuideModal } from './components/GuideModal';
@@ -231,7 +232,9 @@ const MainContent: React.FC = () => {
               </div>
             </div>
           ) : adminAuth === 'authenticated' ? (
-            <AdminPanel onExitAdmin={handleAdminExit} />
+            <ErrorBoundary label="el panel de administración">
+              <AdminPanel onExitAdmin={handleAdminExit} />
+            </ErrorBoundary>
           ) : (
             <AdminLogin
               onAuthenticated={handleAdminAuthenticated}
@@ -239,13 +242,15 @@ const MainContent: React.FC = () => {
             />
           )
         ) : (
-          <>
-            {publicView === 'home' && <HeroCover />}
+          <ErrorBoundary label="la página de inicio">
+            <>
+              {publicView === 'home' && <HeroCover />}
 
-            {publicView === 'promotions' && <PromoCatalog />}
+              {publicView === 'promotions' && <PromoCatalog />}
 
-            {publicView === 'custom' && <CustomServiceBuilder />}
-          </>
+              {publicView === 'custom' && <CustomServiceBuilder />}
+            </>
+          </ErrorBoundary>
         )}
       </main>
 
