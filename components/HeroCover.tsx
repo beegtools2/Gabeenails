@@ -229,8 +229,8 @@ export const HeroCover: React.FC = () => {
               <div className="space-y-3 mb-6">
                 <div className="rounded-2xl overflow-hidden border border-[#E6DBC9] shadow-xs relative h-72 sm:h-80 w-full bg-[#FAF7F2]">
                   <img
-                    src={resolveImageUrl(siteImageEndpoint('press-on-cover')) || IMAGE_FALLBACK_DATA_URI}
-                    onError={(e) => handleImageError(e, IMAGE_FALLBACK_DATA_URI)}
+                    src={resolveImageUrl(siteImageEndpoint('press-on-cover')) || '/assets/aistudio/pressonnails.jpeg'}
+                    onError={(e) => handleImageError(e, '/assets/aistudio/pressonnails.jpeg')}
                     alt="Press On Nails - Diseños Artísticos Gabee Studio"
                     className="w-full h-full object-cover object-center select-none"
                   />

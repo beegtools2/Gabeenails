@@ -329,7 +329,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
   );
 
   const resolveAdminImage = async (file: File, maxWidth: number, quality: number, prefix: string) => {
-    const compressed = await compressImage(file, maxWidth, quality);
+    // Compresión defensiva: limita tamaño para evitar payloads pesados / errores de sincronización.
+    const safeMaxWidth = Math.min(Math.max(320, maxWidth || 800), 800);
+    const safeQuality = Math.min(Math.max(0.5, quality || 0.75), 0.75);
+    const compressed = await compressImage(file, safeMaxWidth, safeQuality);
     const uploaded = await uploadImageToSupabaseStorage(compressed, prefix);
     if (uploaded) return uploaded;
     console.warn(`[adminImage] No se pudo subir a Supabase Storage (${prefix}); usando data URL comprimida.`);
@@ -1661,11 +1664,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         const compressed = await resolveAdminImage(file, 800, 0.8, 'promos');
         setPromoSistemaForm((prev) => ({ ...prev, image: compressed }));
       } catch {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setPromoSistemaForm((prev) => ({ ...prev, image: reader.result as string }));
-        };
-        reader.readAsDataURL(file);
+        try {
+          const compressed = await compressImage(file, 800, 0.75);
+          setPromoSistemaForm((prev) => ({ ...prev, image: compressed }));
+        } catch (err) {
+          console.warn('[adminImage] promo sistema compress fallback failed:', err);
+        }
       }
     }
   };
@@ -1819,11 +1823,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         const compressed = await resolveAdminImage(file, 800, 0.8, 'promos-presson');
         setPromoPressOnForm((prev) => ({ ...prev, image: compressed }));
       } catch {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setPromoPressOnForm((prev) => ({ ...prev, image: reader.result as string }));
-        };
-        reader.readAsDataURL(file);
+        try {
+          const compressed = await compressImage(file, 800, 0.75);
+          setPromoPressOnForm((prev) => ({ ...prev, image: compressed }));
+        } catch (err) {
+          console.warn('[adminImage] promo presson compress fallback failed:', err);
+        }
       }
     }
   };
@@ -2053,11 +2058,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         const compressed = await resolveAdminImage(file, 600, 0.75, 'inventory');
         setInventoryForm((prev) => ({ ...prev, image: compressed }));
       } catch {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setInventoryForm((prev) => ({ ...prev, image: reader.result as string }));
-        };
-        reader.readAsDataURL(file);
+        try {
+          const compressed = await compressImage(file, 800, 0.75);
+          setInventoryForm((prev) => ({ ...prev, image: compressed }));
+        } catch (err) {
+          console.warn('[adminImage] inventory compress fallback failed:', err);
+        }
       }
     }
   };
@@ -2151,11 +2157,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         const compressed = await resolveAdminImage(file, 600, 0.75, 'courses');
         setCourseForm((prev) => ({ ...prev, image: compressed }));
       } catch {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setCourseForm((prev) => ({ ...prev, image: reader.result as string }));
-        };
-        reader.readAsDataURL(file);
+        try {
+          const compressed = await compressImage(file, 800, 0.75);
+          setCourseForm((prev) => ({ ...prev, image: compressed }));
+        } catch (err) {
+          console.warn('[adminImage] course compress fallback failed:', err);
+        }
       }
     }
   };
@@ -2253,15 +2260,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
           mediaType: 'image',
         }));
       } catch {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setReviewForm((prev) => ({
-            ...prev,
-            mediaUrl: reader.result as string,
-            mediaType: 'image',
-          }));
-        };
-        reader.readAsDataURL(file);
+        try {
+          const compressed = await compressImage(file, 800, 0.75);
+          setReviewForm((prev) => ({ ...prev, mediaUrl: compressed, mediaType: 'image' }));
+        } catch (err) {
+          console.warn('[adminImage] review compress fallback failed:', err);
+        }
       }
     }
   };
@@ -5129,21 +5133,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                               const file = e.target.files?.[0];
                               if (file) {
                                 try {
-                                  const result = await resolveAdminImage(file, 900, 0.9, 'qr');
+                                  const result = await resolveAdminImage(file, 800, 0.75, 'qr');
                                   if (result) {
                                     setSettingsForm((p) => ({ ...p, yapeQrImage: result, plinQrImage: result }));
-                                    triggerToast('✔ Imagen QR cargada. Recuerda guardar cambios (Grabar).');
+                                    triggerToast('✅ Imagen QR cargada (optimizada). Recuerda guardar cambios (Grabar).');
                                   }
                                 } catch {
-                                  const reader = new FileReader();
-                                  reader.onload = (event) => {
-                                    const res = event.target?.result as string;
-                                    if (res) {
-                                      setSettingsForm((p) => ({ ...p, yapeQrImage: res, plinQrImage: res }));
-                                      triggerToast('✔ Imagen QR cargada. Recuerda guardar cambios (Grabar).');
-                                    }
-                                  };
-                                  reader.readAsDataURL(file);
+                                  try {
+                                    const compressed = await compressImage(file, 800, 0.75);
+                                    setSettingsForm((p) => ({ ...p, yapeQrImage: compressed, plinQrImage: compressed }));
+                                    triggerToast('✅ Imagen QR cargada (optimizada). Recuerda guardar cambios (Grabar).');
+                                  } catch (err) {
+                                    console.warn('[adminImage] qr compress fallback failed:', err);
+                                  }
                                 }
                               }
                               e.target.value = '';
@@ -5281,32 +5283,40 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                           const file = e.target.files?.[0];
                           if (file) {
                             try {
-                              const result = await resolveAdminImage(file, 900, 0.85, 'settings');
+                              const result = await resolveAdminImage(file, 800, 0.75, 'settings');
                               if (result) setSettingsForm((prev) => ({ ...prev, aboutPhoto: result }));
-                            } catch {
-                              // no bloquear: intentar lectura directa como respaldo
-                              const reader = new FileReader();
-                              reader.onload = (event) => {
-                                const res = event.target?.result as string;
-                                if (res) setSettingsForm((prev) => ({ ...prev, aboutPhoto: res }));
-                              };
-                              reader.readAsDataURL(file);
+                            } catch (err) {
+                              console.warn('[adminImage] aboutPhoto upload/compress failed:', err);
                             }
                           }
                           e.target.value = '';
                         }}
                       />
                     </label>
-                    {settingsForm.aboutPhoto ? (
-                      <div className="pt-1 space-y-1.5">
-                        <img src={settingsForm.aboutPhoto} alt="Foto Más de mí" className="w-full h-28 object-cover rounded-xl border border-[#D4AF37]/50 bg-[#FAF7F2]" />
-                        <button type="button" onClick={() => setSettingsForm((p) => ({ ...p, aboutPhoto: '' }))} className="text-[10px] text-rose-700 hover:underline font-semibold cursor-pointer">Remover foto</button>
-                      </div>
-                    ) : (
-                      <div className="w-full h-28 rounded-xl border border-dashed border-[#D4AF37]/50 bg-white/70 flex items-center justify-center text-[11px] text-[#7A6655] font-['Marcellus'] text-center px-3">
-                        Sin foto seleccionada
-                      </div>
-                    )}
+                    {(() => {
+                      const aboutPhotoSrc = (settingsForm.aboutPhoto && String(settingsForm.aboutPhoto).trim()) || '/assets/aistudio/MASDEMI.jpg';
+                      const isDefaultAbout = aboutPhotoSrc === '/assets/aistudio/MASDEMI.jpg';
+                      return (
+                        <div className="pt-1 space-y-1.5">
+                          <img
+                            src={aboutPhotoSrc}
+                            alt="Foto Más de mí"
+                            className="w-full h-28 object-cover rounded-xl border border-[#D4AF37]/50 bg-[#FAF7F2]"
+                            onError={(e) => {
+                              const img = e.currentTarget;
+                              if (img.dataset.fallbackApplied === '1') return;
+                              img.dataset.fallbackApplied = '1';
+                              img.src = '/assets/aistudio/MASDEMI.jpg';
+                            }}
+                          />
+                          {!isDefaultAbout && settingsForm.aboutPhoto ? (
+                            <button type="button" onClick={() => setSettingsForm((p) => ({ ...p, aboutPhoto: '' }))} className="text-[10px] text-rose-700 hover:underline font-semibold cursor-pointer">Remover foto (usar foto por defecto)</button>
+                          ) : (
+                            <p className="text-[10px] text-[#7A6655]">Usando foto por defecto (MASDEMI.jpg). Puedes subir otra para reemplazarla.</p>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>

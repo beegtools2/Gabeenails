@@ -417,18 +417,27 @@ export const Navbar: React.FC = () => {
                 <span className="h-px w-12 bg-gradient-to-l from-transparent to-[#D4AF37]/60" />
               </div>
               <div className="space-y-4 text-left sm:text-center">
-                {settings.aboutPhoto && (
+                {(() => {
+                  const aboutSrc = (settings.aboutPhoto && String(settings.aboutPhoto).trim()) || '/assets/aistudio/MASDEMI.jpg';
+                  return (
                   <div className="flex justify-center">
                     <img
-                      src={settings.aboutPhoto}
+                      src={aboutSrc}
                       alt="Gaby - Gabee Studio"
                       loading="eager"
                       decoding="sync"
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (img.dataset.fallbackApplied === '1') return;
+                        img.dataset.fallbackApplied = '1';
+                        img.src = '/assets/aistudio/MASDEMI.jpg';
+                      }}
                       className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl object-cover border border-[#D4AF37]/50 shadow-sm"
                       style={{ objectFit: 'cover', objectPosition: 'center 30%', imageRendering: '-webkit-optimize-contrast' }}
                     />
                   </div>
-                )}
+                  );
+                })()}
                 <div className="text-sm font-['Marcellus'] text-[#5D3704]/90 leading-relaxed whitespace-pre-line">
                   {settings.aboutBio || 'Soy Gaby, el corazón y las manos detrás de Gabee Studio. Cada set es una pequeña obra de arte creada con técnica, paciencia y un profundo amor por el detalle.'}
                 </div>
