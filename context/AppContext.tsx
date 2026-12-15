@@ -505,7 +505,8 @@ const normalizeCriticalCatalogImage = (kind: 'promo' | 'service' | 'presson' | '
 
   let forced = '';
   if (kind === 'promo') {
-    if ((idNorm.includes('2x1') && idNorm.includes('rubber')) || (nameNorm.includes('2x1') && nameNorm.includes('rubber'))) forced = '/assets/aistudio/2X1RU.jpeg';
+    // Regla definitiva: 2x1 GEL y 2x1 RUBBER usan SIEMPRE la misma imagen real 2x1.jpeg
+    if ((idNorm.includes('2x1') && idNorm.includes('rubber')) || (nameNorm.includes('2x1') && nameNorm.includes('rubber'))) forced = '/assets/aistudio/2x1.jpeg';
     else if ((idNorm.includes('2x1') && idNorm.includes('gel')) || (nameNorm.includes('2x1') && nameNorm.includes('gel'))) forced = '/assets/aistudio/2x1.jpeg';
   } else if (kind === 'service') {
     if (idNorm === 'rubber' || nameNorm === 'rubber') forced = '/assets/aistudio/RUBBER.jpg';
