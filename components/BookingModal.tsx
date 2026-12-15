@@ -41,6 +41,10 @@ import { OperationCodeInput } from './OperationCodeInput';
 import { validateOperationCode } from '../utils/validationUtils';
 import { compressImage } from '../utils/imageUtils';
 import { sortByCardOrder } from '../utils/cardOrderUtils';
+import {
+  extractAppointmentDateYmd,
+  getLastAttendedSystemAppointment,
+} from '../utils/appointmentUtils';
 
 const REGULAR_TIME_SLOTS = [
   '09:30 AM',
@@ -372,68 +376,17 @@ export const BookingModal: React.FC = () => {
   const [applyBirthdayDiscount, setApplyBirthdayDiscount] = useState<boolean>(false);
   const [nailsCleanConfirmed, setNailsCleanConfirmed] = useState<boolean>(false);
 
-    // Última cita ATENDIDA (completed/atendida) vinculada a la clienta logueada.
-  // Regla: vincular por userId/email/teléfono/nombre; usar SIEMPRE fecha de la cita (date), NUNCA createdAt.
-  const lastCompletedAppointment = useMemo(() => {
-    if (!currentUser) return null;
-    const norm = (v: any) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    const digits = (v: any) => String(v || '').replace(/\D/g, '');
-    const currentName = norm(`${(currentUser as any).firstName || ''} ${(currentUser as any).lastName || ''}`) || norm((currentUser as any).name);
-    const currentEmail = norm((currentUser as any).email);
-    const currentPhone = digits((currentUser as any).phone);
-    const currentId = String((currentUser as any).id || '').trim();
-    const matchesUser = (apt: Appointment) => {
-      const aptUserId = String((apt as any).userId || '').trim();
-      if (currentId && aptUserId && aptUserId === currentId) return true;
-      const aptEmail = norm((apt as any).clientEmail);
-      if (currentEmail && aptEmail && aptEmail === currentEmail) return true;
-      const aptPhone = digits((apt as any).clientPhone);
-      if (currentPhone && aptPhone && (aptPhone.endsWith(currentPhone.slice(-9)) || currentPhone.endsWith(aptPhone.slice(-9)))) return true;
-      const aptName = norm((apt as any).clientName);
-      if (currentName && aptName && aptName === currentName) return true;
-      return false;
-    };
-    const isAttended = (apt: Appointment) => {
-      const st = String(apt.status || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      return st === 'completed' || st === 'atendida' || st === 'atendido';
-    };
-    const isSystemService = (apt: any) => {
-      if (!apt) return false;
-      if (apt.serviceType === 'removal') return false;
-      if ((apt as any).serviceType === 'press_on' || apt.pressOnDetails) return false;
-      const rawSystem = String((apt as any).customDetails?.system || '').toLowerCase().trim();
-      const hint = `${rawSystem} ${String(apt.serviceName || '').toLowerCase()} ${String(apt.promoDesignTitle || '').toLowerCase()}`;
-      if (rawSystem.includes('acril')) return true;
-      if (rawSystem === 'softgel' || rawSystem.includes('softgel')) return true;
-      if (rawSystem === 'polygel' || rawSystem.includes('polygel')) return true;
-      if (rawSystem === 'builder_gel' || rawSystem === 'builder' || rawSystem.includes('builder')) return true;
-      if (rawSystem === 'rubber' || rawSystem.includes('rubber')) return true;
-      if (apt.serviceType === 'promotion') {
-        const isSimpleEsmaltado = /esmalte|esmaltado\s*simple|esmaltado\s*en\s*gel\s*simple/.test(hint) && !/softgel|polygel|builder|acril|rubber/.test(hint);
-        return !isSimpleEsmaltado;
-      }
-      if (/(acril|soft\s*gel|softgel|polygel|builder|rubber)/.test(hint)) return true;
-      return false;
-    };
-
-    const completed = appointments.filter((apt) => {
-      if (!isAttended(apt)) return false;
-      if (!matchesUser(apt)) return false;
-      if (!isSystemService(apt)) return false;
-      if (!String(apt.date || '').trim()) return false;
-      return true;
+    // Última cita ATENDIDA de sistema (unifica fuentes: estado global + fallback localStorage/sesión)
+    // Regla: vincular por userId/email/teléfono/nombre; usar SIEMPRE fecha de la cita (YYYY-MM-DD), NUNCA createdAt.
+  const lastCompletedAppointmentResult = useMemo(() => {
+    return getLastAttendedSystemAppointment({
+      appointments,
+      currentUser,
     });
-
-    completed.sort((a, b) => {
-      const da = String(a.date || '').trim();
-      const db = String(b.date || '').trim();
-      if (db !== da) return db.localeCompare(da); // SOLO fecha de cita/atención
-      const ta = String(a.timeSlot || '');
-      const tb = String(b.timeSlot || '');
-      return tb.localeCompare(ta);
-    });
-    return completed[0] || null;
   }, [appointments, currentUser]);
+
+  const lastCompletedAppointment = lastCompletedAppointmentResult.appointment;
+  const lastCompletedAppointmentDateYmd = lastCompletedAppointmentResult.dateYmd;
 
   const lastCompletedSystemInfo = useMemo(() => {
     if (!lastCompletedAppointment) return null;
@@ -478,20 +431,24 @@ export const BookingModal: React.FC = () => {
   }, [lastCompletedAppointment, removalOptions]);
 
   const daysSinceLastCompleted = useMemo(() => {
-    if (!lastCompletedAppointment?.date) return null;
-    // Fecha base: fecha de la nueva cita elegida; si no hay, fecha actual en Lima.
-    const baseDateStr = String(selectedDate || '').trim() || new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-    const lastStr = String(lastCompletedAppointment.date || '').trim();
-    // Comparación por calendario (YYYY-MM-DD) en Lima, sin UTC drift.
-    const last = new Date(`${lastStr}T12:00:00-05:00`);
-    const next = new Date(`${baseDateStr}T12:00:00-05:00`);
-    if (Number.isNaN(last.getTime()) || Number.isNaN(next.getTime())) return null;
-    return Math.round((next.getTime() - last.getTime()) / 86400000);
-  }, [lastCompletedAppointment, selectedDate]);
+    // Días transcurridos respecto a la fecha actual (Lima) usando SOLO YYYY-MM-DD de la cita.
+    const ymd = extractAppointmentDateYmd(lastCompletedAppointmentDateYmd || lastCompletedAppointment?.date);
+    if (!ymd) return null;
+    const parts = ymd.split('-').map((n) => parseInt(n, 10));
+    if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
+    const [y, m, d] = parts;
+    const last = new Date(y, m - 1, d, 12, 0, 0);
+    const todayYmd = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const [ty, tm, td] = todayYmd.split('-').map((n) => parseInt(n, 10));
+    const todayNoon = new Date(ty, (tm || 1) - 1, td || 1, 12, 0, 0);
+    if (Number.isNaN(last.getTime()) || Number.isNaN(todayNoon.getTime())) return null;
+    const diff = Math.round((todayNoon.getTime() - last.getTime()) / 86400000);
+    return Number.isFinite(diff) ? Math.max(0, diff) : null;
+  }, [lastCompletedAppointment, lastCompletedAppointmentDateYmd]);
 
   const maintenanceNoticeApplies = useMemo(() => {
     if (!lastCompletedAppointment) return false;
-    if (daysSinceLastCompleted == null) return false;
+    if (daysSinceLastCompleted == null || Number.isNaN(daysSinceLastCompleted)) return false;
     if (bookingServiceType === 'removal') return false;
     if ((bookingServiceType as any) === 'press_on') return false;
     if (daysSinceLastCompleted < 30) return false;
@@ -512,7 +469,7 @@ export const BookingModal: React.FC = () => {
 
   const autoRemovalApplies = useMemo(() => {
     if (!lastCompletedAppointment) return false;
-    if (daysSinceLastCompleted == null) return false;
+    if (daysSinceLastCompleted == null || Number.isNaN(daysSinceLastCompleted)) return false;
     if (bookingServiceType === 'removal') return false;
     if ((bookingServiceType as any) === 'press_on') return false;
     // Cobro adicional por antigüedad: ventana 31-61 días (después de 30 días).
@@ -1202,7 +1159,7 @@ export const BookingModal: React.FC = () => {
                       <p className="mt-1.5 text-xs sm:text-sm font-['Marcellus'] text-[#6B4A1F] leading-relaxed">
                         Han pasado <strong className="text-[#5D3704]">{daysSinceLastCompleted} {daysSinceLastCompleted === 1 ? 'día' : 'días'}</strong> desde tu último servicio
                         {lastCompletedSystemInfo?.systemLabel ? <> de <strong className="text-[#5D3704]">{lastCompletedSystemInfo.systemLabel}</strong></> : ''}
-                        {lastCompletedAppointment?.date ? <> (última atención: {lastCompletedAppointment.date})</> : ''}.
+                        {lastCompletedAppointmentDateYmd ? <> (última atención: {lastCompletedAppointmentDateYmd})</> : ''}.
                       </p>
                       <p className="mt-1 text-[11px] sm:text-xs font-['Marcellus'] text-[#8C6B1C] leading-relaxed">
                         Si lo deseas, puedes solicitar tu mantenimiento o relleno para mantener tus uñas bonitas y protegidas. Tú eliges el momento.

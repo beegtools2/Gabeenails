@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { UserProfile } from '../types';
+import { getLastAttendedSystemAppointment } from '../utils/appointmentUtils';
 import { safeSetLocalStorage, safeGetLocalStorage } from '../utils/storageUtils';
 import { BeeCoinIcon } from './BeeCoinIcon';
 import { GabeeBeeMark } from './GabeeBeeMark';
@@ -252,80 +253,42 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
     });
   }, [appointments, currentUser]);
 
-  // Última cita completada (servicio/sistema) para recordatorio de mantenimiento.
-    // Última cita ATENDIDA (incluye citas manuales de admin) para recordatorio de mantenimiento.
-  // Regla: usar SIEMPRE la fecha de la cita/atención (date), NUNCA createdAt.
-  const lastAttendedSystemApt = useMemo(() => {
-    const isAttended = (apt: any) => {
-      const st = String(apt?.status || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      return st === 'completed' || st === 'atendida' || st === 'atendido';
-    };
-    const isSystemService = (apt: any) => {
-      if (!apt) return false;
-      if (apt.serviceType === 'removal') return false;
-      if ((apt as any).serviceType === 'press_on' || apt.pressOnDetails) return false;
-      const rawSystem = String((apt as any).customDetails?.system || '').toLowerCase().trim();
-      const hint = `${rawSystem} ${String(apt.serviceName || '').toLowerCase()} ${String(apt.promoDesignTitle || '').toLowerCase()}`;
-      // Sistemas de uñas (mantenimiento aplica): Acrílicas, Polygel, Builder Gel, Softgel, Rubber, o promociones de sistemas.
-      if (rawSystem.includes('acril')) return true;
-      if (rawSystem === 'softgel' || rawSystem.includes('softgel')) return true;
-      if (rawSystem === 'polygel' || rawSystem.includes('polygel')) return true;
-      if (rawSystem === 'builder_gel' || rawSystem === 'builder' || rawSystem.includes('builder')) return true;
-      if (rawSystem === 'rubber' || rawSystem.includes('rubber')) return true;
-      // Promoción de sistemas (no retiro / no press-on). Si la promo es explícitamente de esmaltado simple, no contar.
-      if (apt.serviceType === 'promotion') {
-        const isSimpleEsmaltado = /esmalte|esmaltado\s*simple|esmaltado\s*en\s*gel\s*simple/.test(hint) && !/softgel|polygel|builder|acril|rubber/.test(hint);
-        return !isSimpleEsmaltado;
-      }
-      // Servicios nombrados como sistemas
-      if (/(acril|soft\s*gel|softgel|polygel|builder|rubber)/.test(hint)) return true;
-      return false;
-    };
-
-    const eligible = userServiceAppointments.filter((apt: any) => {
-      if (!isAttended(apt)) return false;
-      if (!isSystemService(apt)) return false;
-      return Boolean(String(apt?.date || '').trim());
-    });
-
-    eligible.sort((a: any, b: any) => {
-      const da = String(a?.date || '').trim();
-      const db = String(b?.date || '').trim();
-      if (db !== da) return db.localeCompare(da); // fecha de cita/atención
-      const ta = String(a?.timeSlot || '');
-      const tb = String(b?.timeSlot || '');
-      return tb.localeCompare(ta);
-    });
-    return eligible[0] || null;
-  }, [userServiceAppointments]);
-
+  // Última cita ATENDIDA de sistema (unifica fuentes: estado global + fallback localStorage site_state/citas)
+  // Regla: usar SIEMPRE la fecha de la cita/atención (YYYY-MM-DD), NUNCA createdAt.
   const maintenanceReminder = useMemo(() => {
-    const today = new Date();
-    const todayNoon = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12, 0, 0);
-    if (!lastAttendedSystemApt?.date) {
-      return { hasRecord: false as const, days: null as number | null, systemLabel: '', lastDate: '', tone: null as null, needsMaintenanceNotice: false as const };
-    }
-    const last = new Date(`${lastAttendedSystemApt.date}T12:00:00`);
-    if (Number.isNaN(last.getTime())) {
-      return { hasRecord: false as const, days: null as number | null, systemLabel: '', lastDate: '', tone: null as null, needsMaintenanceNotice: false as const };
-    }
-    const days = Math.max(0, Math.round((todayNoon.getTime() - last.getTime()) / 86400000));
-    const rawSystem = String((lastAttendedSystemApt as any).customDetails?.system || '').toLowerCase();
-    const hint = `${rawSystem} ${String(lastAttendedSystemApt.serviceName || '').toLowerCase()} ${String(lastAttendedSystemApt.promoDesignTitle || '').toLowerCase()}`;
-    let systemLabel = 'tu último sistema';
-    if (rawSystem.includes('acril') || hint.includes('acril')) systemLabel = 'Acrílicas';
-    else if (rawSystem === 'softgel' || hint.includes('softgel') || hint.includes('soft gel')) systemLabel = 'Soft Gel';
-    else if (rawSystem === 'polygel' || hint.includes('polygel')) systemLabel = 'Polygel';
-    else if (rawSystem === 'builder_gel' || rawSystem === 'builder' || hint.includes('builder')) systemLabel = 'Builder Gel';
-    else if (rawSystem === 'rubber' || hint.includes('rubber')) systemLabel = 'Rubber';
-    else if (lastAttendedSystemApt.serviceType === 'promotion') systemLabel = 'sistema (promoción)';
+    const result = getLastAttendedSystemAppointment({
+      appointments,
+      currentUser,
+      // userServiceAppointments ya filtra por clienta; lo pasamos como fuente extra defensiva.
+      extraSources: [userServiceAppointments],
+    });
 
+    if (!result.appointment || !result.dateYmd || result.elapsedDays == null || Number.isNaN(result.elapsedDays)) {
+      return {
+        hasRecord: false as const,
+        days: null as number | null,
+        systemLabel: '',
+        lastDate: '',
+        tone: null as null | 'ok' | 'soon' | 'due' | 'late',
+        needsMaintenanceNotice: false as const,
+      };
+    }
+
+    const days = result.elapsedDays;
     let tone: 'ok' | 'soon' | 'due' | 'late' = 'ok';
     if (days >= 30 && days <= 45) tone = 'due';
     else if (days > 45) tone = 'late';
     else if (days >= 21) tone = 'soon';
-    return { hasRecord: true as const, days, systemLabel, tone, lastDate: String(lastAttendedSystemApt.date), needsMaintenanceNotice: days >= 30 };
-  }, [lastAttendedSystemApt]);
+
+    return {
+      hasRecord: true as const,
+      days,
+      systemLabel: result.systemLabel || 'tu último sistema',
+      tone,
+      lastDate: result.dateYmd, // siempre YYYY-MM-DD
+      needsMaintenanceNotice: days >= 25, // recomendación a partir de 25 días
+    };
+  }, [appointments, currentUser, userServiceAppointments]);
 
   // Filtered Press On Orders (Includes Press-On Store Orders & Press-On Appointments; Excludes BeeCoins & Cuidado/Bienestar Store Items)
   const userPressOnOrders = useMemo(() => {
@@ -1352,7 +1315,7 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
                             Llevas <strong className="text-[#8C6B1C]">{maintenanceReminder.days} {maintenanceReminder.days === 1 ? 'día' : 'días'}</strong> desde tu último set.
                           </p>
                           <p className="mt-1.5 text-[11px] sm:text-xs font-['Marcellus'] text-[#8C6B1C] leading-relaxed">
-                            Recomendación: agenda tu mantenimiento o relleno antes o alrededor de los <strong>30 días</strong> para cuidar la salud y el acabado de tus uñas. Tú decides cuándo agendarlo.
+                            Recomendación: a partir de los <strong>25 días</strong> ya puedes agendar tu mantenimiento o relleno (ideal alrededor de los 30 días) para cuidar la salud y el acabado de tus uñas. Tú decides cuándo agendarlo.
                           </p>
                         </>
                       ) : (
