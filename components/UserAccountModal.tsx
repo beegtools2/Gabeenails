@@ -1298,8 +1298,8 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
                 {/* Recordatorio permanente de mantenimiento (siempre visible) */}
                 <div className="mt-4 p-4 sm:p-5 rounded-2xl border border-[#D4AF37]/40 bg-gradient-to-r from-[#FFF9F0] via-[#FBF4EA] to-[#FFF9F0] shadow-[0_4px_16px_rgba(93,55,4,0.06)]">
                   <div className="flex items-start gap-3">
-                    <div className="mt-0.5 w-9 h-9 rounded-full bg-[#F5EBE1] border border-[#D4AF37]/40 flex items-center justify-center shrink-0">
-                      <Sparkles className="w-4 h-4 text-[#C89D3C]" />
+                    <div className="mt-0.5 shrink-0 text-[#8C6B1C]" aria-hidden="true">
+                      <Calendar className="w-5 h-5" strokeWidth={1.6} />
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-[11px] sm:text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]">
@@ -1308,19 +1308,18 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
                       {maintenanceReminder.hasRecord ? (
                         <>
                           <p className="mt-1.5 text-xs sm:text-sm font-['Marcellus'] text-[#6B4A1F] leading-relaxed">
-                            Tu última atención registrada fue el <strong className="text-[#5D3704]">{maintenanceReminder.lastDate}</strong>
-                            {maintenanceReminder.systemLabel ? <> ({maintenanceReminder.systemLabel})</> : null}.
+                            Tu última atención fue registrada el <strong className="text-[#5D3704]">{String(maintenanceReminder.lastDate || '').replace(/-/g, '/')}</strong> ({maintenanceReminder.systemLabel || 'Servicio de sistema'}).
                           </p>
-                          <p className="mt-1 text-xs sm:text-sm font-['Marcellus'] text-[#5D3704] leading-relaxed">
-                            Llevas <strong className="text-[#8C6B1C]">{maintenanceReminder.days} {maintenanceReminder.days === 1 ? 'día' : 'días'}</strong> desde tu último set.
+                          <p className="mt-1 text-xs sm:text-sm font-['Marcellus'] text-[#6B4A1F] leading-relaxed">
+                            Llevas <strong className="text-[#5D3704]">{maintenanceReminder.days} {maintenanceReminder.days === 1 ? 'día' : 'días'}</strong> desde tu último servicio.
                           </p>
                           <p className="mt-1.5 text-[11px] sm:text-xs font-['Marcellus'] text-[#8C6B1C] leading-relaxed">
-                            Recomendación: a partir de los <strong>25 días</strong> ya puedes agendar tu mantenimiento o relleno (ideal alrededor de los 30 días) para cuidar la salud y el acabado de tus uñas. Tú decides cuándo agendarlo.
+                            Para conservar la salud de tus uñas y mantener activo tu beneficio de mantenimiento gratuito, te sugerimos agendar tu cita antes de los 30 días. Pasado los 30 días, el servicio requerirá un costo adicional por retiro. ¡Será un gusto volver a engreírte cuando estés lista!
                           </p>
                         </>
                       ) : (
                         <p className="mt-1.5 text-xs sm:text-sm font-['Marcellus'] text-[#6B4A1F] leading-relaxed">
-                          Aquí podrás ver el contador de días de tu próximo mantenimiento cuando registremos tu primera atención.
+                          Aquí podrás ver el contador de días de tu último servicio después de tu primera atención.
                         </p>
                       )}
                     </div>

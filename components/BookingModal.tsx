@@ -451,7 +451,7 @@ export const BookingModal: React.FC = () => {
     if (daysSinceLastCompleted == null || Number.isNaN(daysSinceLastCompleted)) return false;
     if (bookingServiceType === 'removal') return false;
     if ((bookingServiceType as any) === 'press_on') return false;
-    if (daysSinceLastCompleted < 30) return false;
+    if (daysSinceLastCompleted < 23) return false; // mostrar desde al menos 1 semana antes de los 30 días
 
     // "Nuestros Servicios": todos. "Promociones": solo promociones de sistemas.
     if (bookingServiceType === 'promotion') {
@@ -1162,7 +1162,7 @@ export const BookingModal: React.FC = () => {
                         {lastCompletedAppointmentDateYmd ? <> (última atención: {lastCompletedAppointmentDateYmd})</> : ''}.
                       </p>
                       <p className="mt-1 text-[11px] sm:text-xs font-['Marcellus'] text-[#8C6B1C] leading-relaxed">
-                        Si lo deseas, puedes solicitar tu mantenimiento o relleno para mantener tus uñas bonitas y protegidas. Tú eliges el momento.
+                        Te recomendamos agendar tu mantenimiento o relleno antes de cumplir los 30 días para mantener tu set en buen estado. Tú eliges el momento.
                       </p>
                     </div>
                   </div>
