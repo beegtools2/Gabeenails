@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext';
 import { sortByCardOrder, CardOrders, CardOrderSection } from '../utils/cardOrderUtils';
 import { ServiceItem, PressOnItem, InventoryItem, PromoDesign } from '../types';
 import { Sparkles, ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react';
-import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
+import { handleImageError, resolveImageUrl, IMAGE_FALLBACK_DATA_URI, getAssignedAistudioImage } from '../utils/imageUtils';
 
 export type ShowcaseItemType = 'service' | 'press_on' | 'inventory' | 'promo';
 
@@ -534,10 +534,11 @@ export const ShowcaseCarousel: React.FC = () => {
               {/* High-Resolution Photography (recorte propio para esquinas redondeadas) */}
               <div className="absolute inset-0 overflow-hidden rounded-3xl bg-[#2D1F16]">
                 <img
-                  src={resolveImageUrl(card.image) || IMAGE_FALLBACK_DATA_URI}
+                  src={resolveImageUrl(card.image) || getAssignedAistudioImage({ id: card.id, name: card.title, kind: card.kind === 'promo' ? 'promo' : (card.kind === 'presson' ? 'presson' : 'service') }) || IMAGE_FALLBACK_DATA_URI}
                   alt={card.title}
                   draggable={false}
-                  onError={(e) => handleImageError(e, IMAGE_FALLBACK_DATA_URI)}
+                  data-aistudio-fallback={getAssignedAistudioImage({ id: card.id, name: card.title, kind: card.kind === 'promo' ? 'promo' : (card.kind === 'presson' ? 'presson' : 'service') }) || ''}
+                  onError={(e) => handleImageError(e, getAssignedAistudioImage({ id: card.id, name: card.title, kind: card.kind === 'promo' ? 'promo' : (card.kind === 'presson' ? 'presson' : 'service') }) || IMAGE_FALLBACK_DATA_URI)}
                   className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-110 filter brightness-[0.96] group-hover:brightness-100"
                   loading="lazy"
                 />

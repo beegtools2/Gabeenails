@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { resolveImageUrl, ASSIGNED_SITE_IMAGES, handleImageError } from '../utils/imageUtils';
 import { sortByCardOrder } from '../utils/cardOrderUtils';
 import { BeeCoinIcon } from './BeeCoinIcon';
 import {
@@ -418,7 +419,7 @@ export const Navbar: React.FC = () => {
               </div>
               <div className="space-y-4 text-left sm:text-center">
                 {(() => {
-                  const aboutSrc = (settings.aboutPhoto && String(settings.aboutPhoto).trim()) || '/assets/aistudio/MASDEMI.jpg';
+                  const aboutSrc = resolveImageUrl(settings.aboutPhoto) || ASSIGNED_SITE_IMAGES.masDeMi;
                   return (
                   <div className="flex justify-center">
                     <img
@@ -426,12 +427,8 @@ export const Navbar: React.FC = () => {
                       alt="Gaby - Gabee Studio"
                       loading="eager"
                       decoding="sync"
-                      onError={(e) => {
-                        const img = e.currentTarget;
-                        if (img.dataset.fallbackApplied === '1') return;
-                        img.dataset.fallbackApplied = '1';
-                        img.src = '/assets/aistudio/MASDEMI.jpg';
-                      }}
+                      data-aistudio-fallback={ASSIGNED_SITE_IMAGES.masDeMi}
+                      onError={(e) => handleImageError(e, ASSIGNED_SITE_IMAGES.masDeMi)}
                       className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl object-cover border border-[#D4AF37]/50 shadow-sm"
                       style={{ objectFit: 'cover', objectPosition: 'center 30%', imageRendering: '-webkit-optimize-contrast' }}
                     />

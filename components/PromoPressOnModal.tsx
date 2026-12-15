@@ -945,10 +945,11 @@ export const PromoPressOnModal: React.FC = () => {
                   title="Clic para ampliar imagen"
                 >
                   <img
-                    src={resolveImageUrl(selectedPromoPressOnDesign.image) || IMAGE_FALLBACK_DATA_URI}
+                    src={resolveImageUrl(selectedPromoPressOnDesign.image) || getAssignedAistudioImage({ id: selectedPromoPressOnDesign.id, name: selectedPromoPressOnDesign.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI}
                     alt={selectedPromoPressOnDesign.title}
                     referrerPolicy="no-referrer"
-                    onError={(e) => handleImageError(e, IMAGE_FALLBACK_DATA_URI)}
+                    data-aistudio-fallback={getAssignedAistudioImage({ id: selectedPromoPressOnDesign.id, name: selectedPromoPressOnDesign.title, kind: 'promo' }) || ''}
+                    onError={(e) => handleImageError(e, getAssignedAistudioImage({ id: selectedPromoPressOnDesign.id, name: selectedPromoPressOnDesign.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI)}
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
 

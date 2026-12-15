@@ -174,6 +174,7 @@ export const HeroCover: React.FC = () => {
                       <img
                         src={resolveImageUrl(srv.image) || getAssignedAistudioImage({ id: srv.id, name: srv.title, kind: 'service' }) || IMAGE_FALLBACK_DATA_URI}
                         alt={srv.title}
+                        data-aistudio-fallback={getAssignedAistudioImage({ id: srv.id, name: srv.title, kind: 'service' }) || ''}
                         onError={(e) => handleImageError(e, getAssignedAistudioImage({ id: srv.id, name: srv.title, kind: 'service' }) || IMAGE_FALLBACK_DATA_URI)}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         loading="lazy"
