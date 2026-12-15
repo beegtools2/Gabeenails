@@ -372,7 +372,8 @@ export const BookingModal: React.FC = () => {
   const [applyBirthdayDiscount, setApplyBirthdayDiscount] = useState<boolean>(false);
   const [nailsCleanConfirmed, setNailsCleanConfirmed] = useState<boolean>(false);
 
-    // Última cita ATENDIDA (completed) vinculada a la clienta logueada. Se usa para mantenimiento/retiro automático.
+    // Última cita ATENDIDA (completed/atendida) vinculada a la clienta logueada.
+  // Regla: vincular por userId/email/teléfono/nombre; usar SIEMPRE fecha de la cita (date), NUNCA createdAt.
   const lastCompletedAppointment = useMemo(() => {
     if (!currentUser) return null;
     const norm = (v: any) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -392,32 +393,44 @@ export const BookingModal: React.FC = () => {
       if (currentName && aptName && aptName === currentName) return true;
       return false;
     };
-    const completed = appointments.filter((apt) => {
+    const isAttended = (apt: Appointment) => {
       const st = String(apt.status || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      // Incluye citas normales y manuales (admin) siempre que no estén canceladas/rechazadas.
-      if (st === 'cancelled' || st === 'rejected' || st === 'cancelado' || st === 'rechazado') return false;
-      if (!matchesUser(apt)) return false;
-      // Ignorar retiros/press-on: no representan un "sistema" puesto en la uña.
+      return st === 'completed' || st === 'atendida' || st === 'atendido';
+    };
+    const isSystemService = (apt: any) => {
+      if (!apt) return false;
       if (apt.serviceType === 'removal') return false;
       if ((apt as any).serviceType === 'press_on' || apt.pressOnDetails) return false;
+      const rawSystem = String((apt as any).customDetails?.system || '').toLowerCase().trim();
+      const hint = `${rawSystem} ${String(apt.serviceName || '').toLowerCase()} ${String(apt.promoDesignTitle || '').toLowerCase()}`;
+      if (rawSystem.includes('acril')) return true;
+      if (rawSystem === 'softgel' || rawSystem.includes('softgel')) return true;
+      if (rawSystem === 'polygel' || rawSystem.includes('polygel')) return true;
+      if (rawSystem === 'builder_gel' || rawSystem === 'builder' || rawSystem.includes('builder')) return true;
+      if (rawSystem === 'rubber' || rawSystem.includes('rubber')) return true;
+      if (apt.serviceType === 'promotion') {
+        const isSimpleEsmaltado = /esmalte|esmaltado\s*simple|esmaltado\s*en\s*gel\s*simple/.test(hint) && !/softgel|polygel|builder|acril|rubber/.test(hint);
+        return !isSimpleEsmaltado;
+      }
+      if (/(acril|soft\s*gel|softgel|polygel|builder|rubber)/.test(hint)) return true;
+      return false;
+    };
+
+    const completed = appointments.filter((apt) => {
+      if (!isAttended(apt)) return false;
+      if (!matchesUser(apt)) return false;
+      if (!isSystemService(apt)) return false;
       if (!String(apt.date || '').trim()) return false;
       return true;
     });
 
-    const slotToTs = (dateStr?: string, slot?: string) => {
-      const d = String(dateStr || '').trim();
-      const t = String(slot || '').trim();
-      const m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-      let hh = 0; let mm = 0;
-      if (m) { hh = parseInt(m[1], 10) % 12; if (m[3].toUpperCase() === 'PM') hh += 12; mm = parseInt(m[2], 10); }
-      const ts = new Date(`${d}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00-05:00`).getTime(); // Lima
-      return Number.isNaN(ts) ? 0 : ts;
-    };
     completed.sort((a, b) => {
-      const da = slotToTs(a.date, a.timeSlot);
-      const db = slotToTs(b.date, b.timeSlot);
-      if (db !== da) return db - da;
-      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+      const da = String(a.date || '').trim();
+      const db = String(b.date || '').trim();
+      if (db !== da) return db.localeCompare(da); // SOLO fecha de cita/atención
+      const ta = String(a.timeSlot || '');
+      const tb = String(b.timeSlot || '');
+      return tb.localeCompare(ta);
     });
     return completed[0] || null;
   }, [appointments, currentUser]);
@@ -481,15 +494,30 @@ export const BookingModal: React.FC = () => {
     if (daysSinceLastCompleted == null) return false;
     if (bookingServiceType === 'removal') return false;
     if ((bookingServiceType as any) === 'press_on') return false;
-    return daysSinceLastCompleted >= 30;
-  }, [lastCompletedAppointment, daysSinceLastCompleted, bookingServiceType]);
+    if (daysSinceLastCompleted < 30) return false;
+
+    // "Nuestros Servicios": todos. "Promociones": solo promociones de sistemas.
+    if (bookingServiceType === 'promotion') {
+      const promoTitle = String(activePromo?.title || '').toLowerCase();
+      const promoSystem = String((activePromo as any)?.recommendedSystem || (activePromo as any)?.system || '').toLowerCase();
+      const hint = `${promoTitle} ${promoSystem}`;
+      const isSimpleEsmaltado = /esmalte|esmaltado\s*simple/.test(hint) && !/softgel|polygel|builder|acril|rubber/.test(hint);
+      const isRemovalPromo = /retiro/.test(hint);
+      if (isSimpleEsmaltado || isRemovalPromo) return false;
+      return true; // promoción de sistemas
+    }
+
+    return true; // Nuestros Servicios
+  }, [lastCompletedAppointment, daysSinceLastCompleted, bookingServiceType, activePromo]);
 
   const autoRemovalApplies = useMemo(() => {
-    if (!maintenanceNoticeApplies) return false;
+    if (!lastCompletedAppointment) return false;
     if (daysSinceLastCompleted == null) return false;
+    if (bookingServiceType === 'removal') return false;
+    if ((bookingServiceType as any) === 'press_on') return false;
     // Cobro adicional por antigüedad: ventana 31-61 días (después de 30 días).
     return daysSinceLastCompleted >= 31 && daysSinceLastCompleted <= 61;
-  }, [maintenanceNoticeApplies, daysSinceLastCompleted]);
+  }, [lastCompletedAppointment, daysSinceLastCompleted, bookingServiceType]);
 
   const autoRemovalFee = autoRemovalApplies && !nailsCleanConfirmed ? (lastCompletedSystemInfo?.option.price || 0) : 0;
 
@@ -1160,6 +1188,29 @@ export const BookingModal: React.FC = () => {
                     })}
                   </div>
                 </div>
+
+              {maintenanceNoticeApplies && lastCompletedAppointment && daysSinceLastCompleted != null && (
+                <div className="rounded-2xl p-3.5 sm:p-4 border border-[#D4AF37]/45 bg-gradient-to-r from-[#FFF9F0] via-[#FBF4EA] to-[#FFF9F0] shadow-[0_4px_16px_rgba(93,55,4,0.06)]">
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5 w-9 h-9 rounded-full bg-[#F5EBE1] border border-[#D4AF37]/40 flex items-center justify-center shrink-0">
+                      <Sparkles className="w-4 h-4 text-[#C89D3C]" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] sm:text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]">
+                        Recordatorio de mantenimiento
+                      </p>
+                      <p className="mt-1.5 text-xs sm:text-sm font-['Marcellus'] text-[#6B4A1F] leading-relaxed">
+                        Han pasado <strong className="text-[#5D3704]">{daysSinceLastCompleted} {daysSinceLastCompleted === 1 ? 'día' : 'días'}</strong> desde tu último servicio
+                        {lastCompletedSystemInfo?.systemLabel ? <> de <strong className="text-[#5D3704]">{lastCompletedSystemInfo.systemLabel}</strong></> : ''}
+                        {lastCompletedAppointment?.date ? <> (última atención: {lastCompletedAppointment.date})</> : ''}.
+                      </p>
+                      <p className="mt-1 text-[11px] sm:text-xs font-['Marcellus'] text-[#8C6B1C] leading-relaxed">
+                        Si lo deseas, puedes solicitar tu mantenimiento o relleno para mantener tus uñas bonitas y protegidas. Tú eliges el momento.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Acordeón de Servicios Adicionales */}
               <div className="rounded-2xl border border-[#5D3704]/25 bg-[#F5EBE1]/70 backdrop-blur-xs overflow-hidden">

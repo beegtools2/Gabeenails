@@ -253,60 +253,79 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
   }, [appointments, currentUser]);
 
   // Última cita completada (servicio/sistema) para recordatorio de mantenimiento.
-    // Última cita de servicio/sistema (incluye citas manuales de admin) para recordatorio de mantenimiento.
-  const lastServiceApt = useMemo(() => {
-    const eligible = userServiceAppointments.filter((apt) => {
-      const st = String((apt as any).status || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-      if (st === 'cancelled' || st === 'rejected' || st === 'rechazado' || st === 'cancelado') return false;
-      if (apt.serviceType === 'removal') return false;
-      return Boolean(String(apt.date || '').trim());
-    });
-    const slotToTs = (dateStr?: string, slot?: string) => {
-      const d = String(dateStr || '').trim();
-      const t = String(slot || '').trim();
-      const m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-      let hh = 12; let mm = 0; // si no hay hora (cita manual), usar mediodía
-      if (m) { hh = parseInt(m[1], 10) % 12; if (m[3].toUpperCase() === 'PM') hh += 12; mm = parseInt(m[2], 10); }
-      const ts = new Date(`${d}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00-05:00`).getTime(); // Lima
-      if (!Number.isNaN(ts)) return ts;
-      const fallback = new Date(`${d}T12:00:00-05:00`).getTime();
-      return Number.isNaN(fallback) ? 0 : fallback;
+    // Última cita ATENDIDA (incluye citas manuales de admin) para recordatorio de mantenimiento.
+  // Regla: usar SIEMPRE la fecha de la cita/atención (date), NUNCA createdAt.
+  const lastAttendedSystemApt = useMemo(() => {
+    const isAttended = (apt: any) => {
+      const st = String(apt?.status || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      return st === 'completed' || st === 'atendida' || st === 'atendido';
     };
+    const isSystemService = (apt: any) => {
+      if (!apt) return false;
+      if (apt.serviceType === 'removal') return false;
+      if ((apt as any).serviceType === 'press_on' || apt.pressOnDetails) return false;
+      const rawSystem = String((apt as any).customDetails?.system || '').toLowerCase().trim();
+      const hint = `${rawSystem} ${String(apt.serviceName || '').toLowerCase()} ${String(apt.promoDesignTitle || '').toLowerCase()}`;
+      // Sistemas de uñas (mantenimiento aplica): Acrílicas, Polygel, Builder Gel, Softgel, Rubber, o promociones de sistemas.
+      if (rawSystem.includes('acril')) return true;
+      if (rawSystem === 'softgel' || rawSystem.includes('softgel')) return true;
+      if (rawSystem === 'polygel' || rawSystem.includes('polygel')) return true;
+      if (rawSystem === 'builder_gel' || rawSystem === 'builder' || rawSystem.includes('builder')) return true;
+      if (rawSystem === 'rubber' || rawSystem.includes('rubber')) return true;
+      // Promoción de sistemas (no retiro / no press-on). Si la promo es explícitamente de esmaltado simple, no contar.
+      if (apt.serviceType === 'promotion') {
+        const isSimpleEsmaltado = /esmalte|esmaltado\s*simple|esmaltado\s*en\s*gel\s*simple/.test(hint) && !/softgel|polygel|builder|acril|rubber/.test(hint);
+        return !isSimpleEsmaltado;
+      }
+      // Servicios nombrados como sistemas
+      if (/(acril|soft\s*gel|softgel|polygel|builder|rubber)/.test(hint)) return true;
+      return false;
+    };
+
+    const eligible = userServiceAppointments.filter((apt: any) => {
+      if (!isAttended(apt)) return false;
+      if (!isSystemService(apt)) return false;
+      return Boolean(String(apt?.date || '').trim());
+    });
+
     eligible.sort((a: any, b: any) => {
-      const da = slotToTs(a.date, a.timeSlot);
-      const db = slotToTs(b.date, b.timeSlot);
-      if (db !== da) return db - da;
-      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+      const da = String(a?.date || '').trim();
+      const db = String(b?.date || '').trim();
+      if (db !== da) return db.localeCompare(da); // fecha de cita/atención
+      const ta = String(a?.timeSlot || '');
+      const tb = String(b?.timeSlot || '');
+      return tb.localeCompare(ta);
     });
     return eligible[0] || null;
   }, [userServiceAppointments]);
 
   const maintenanceReminder = useMemo(() => {
-    if (!lastServiceApt?.date) return null;
-    const last = new Date(`${lastServiceApt.date}T12:00:00`);
     const today = new Date();
     const todayNoon = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12, 0, 0);
-    if (Number.isNaN(last.getTime())) return null;
-    const days = Math.round((todayNoon.getTime() - last.getTime()) / 86400000);
-    if (days < 0) return null;
-    const rawSystem = String((lastServiceApt as any).customDetails?.system || '').toLowerCase();
-    const hint = `${rawSystem} ${String(lastServiceApt.serviceName || '').toLowerCase()} ${String(lastServiceApt.promoDesignTitle || '').toLowerCase()}`;
+    if (!lastAttendedSystemApt?.date) {
+      return { hasRecord: false as const, days: null as number | null, systemLabel: '', lastDate: '', tone: null as null, needsMaintenanceNotice: false as const };
+    }
+    const last = new Date(`${lastAttendedSystemApt.date}T12:00:00`);
+    if (Number.isNaN(last.getTime())) {
+      return { hasRecord: false as const, days: null as number | null, systemLabel: '', lastDate: '', tone: null as null, needsMaintenanceNotice: false as const };
+    }
+    const days = Math.max(0, Math.round((todayNoon.getTime() - last.getTime()) / 86400000));
+    const rawSystem = String((lastAttendedSystemApt as any).customDetails?.system || '').toLowerCase();
+    const hint = `${rawSystem} ${String(lastAttendedSystemApt.serviceName || '').toLowerCase()} ${String(lastAttendedSystemApt.promoDesignTitle || '').toLowerCase()}`;
     let systemLabel = 'tu último sistema';
-    if (rawSystem.includes('acril')) systemLabel = 'Acrílico';
-    else if (rawSystem === 'softgel') systemLabel = 'Soft Gel';
-    else if (rawSystem === 'polygel') systemLabel = 'Polygel';
-    else if (rawSystem === 'builder_gel' || rawSystem === 'builder') systemLabel = 'Builder Gel';
-    else if (rawSystem === 'esmaltado_gel' || (rawSystem.includes('gel') && !rawSystem.includes('softgel'))) systemLabel = 'Gel';
-    else if (lastServiceApt.serviceType === 'promotion') systemLabel = 'Soft Gel/Polygel/Builder';
-    else if (hint.includes('acril')) systemLabel = 'Acrílico';
-    else if (hint.includes('softgel') || hint.includes('polygel') || hint.includes('builder')) systemLabel = 'Soft Gel/Polygel/Builder';
+    if (rawSystem.includes('acril') || hint.includes('acril')) systemLabel = 'Acrílicas';
+    else if (rawSystem === 'softgel' || hint.includes('softgel') || hint.includes('soft gel')) systemLabel = 'Soft Gel';
+    else if (rawSystem === 'polygel' || hint.includes('polygel')) systemLabel = 'Polygel';
+    else if (rawSystem === 'builder_gel' || rawSystem === 'builder' || hint.includes('builder')) systemLabel = 'Builder Gel';
+    else if (rawSystem === 'rubber' || hint.includes('rubber')) systemLabel = 'Rubber';
+    else if (lastAttendedSystemApt.serviceType === 'promotion') systemLabel = 'sistema (promoción)';
 
-    let tone: 'soon' | 'window' | 'late' | null = null;
-    if (days >= 25 && days <= 29) tone = 'soon';
-    else if (days >= 30 && days <= 61) tone = 'window';
-    else if (days > 61) tone = 'late';
-    return { days, systemLabel, tone, lastDate: lastServiceApt.date, needsMaintenanceNotice: days >= 30 };
-  }, [lastServiceApt]);
+    let tone: 'ok' | 'soon' | 'due' | 'late' = 'ok';
+    if (days >= 30 && days <= 45) tone = 'due';
+    else if (days > 45) tone = 'late';
+    else if (days >= 21) tone = 'soon';
+    return { hasRecord: true as const, days, systemLabel, tone, lastDate: String(lastAttendedSystemApt.date), needsMaintenanceNotice: days >= 30 };
+  }, [lastAttendedSystemApt]);
 
   // Filtered Press On Orders (Includes Press-On Store Orders & Press-On Appointments; Excludes BeeCoins & Cuidado/Bienestar Store Items)
   const userPressOnOrders = useMemo(() => {
@@ -1313,26 +1332,37 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
                   </div>
                 </div>
 
-                {maintenanceReminder?.needsMaintenanceNotice && (
-                  <div className="mt-4 p-4 sm:p-5 rounded-2xl border border-[#D4AF37]/45 bg-gradient-to-r from-[#FFF9F0] via-[#FBF4EA] to-[#FFF9F0] shadow-[0_4px_16px_rgba(93,55,4,0.06)]">
-                    <div className="flex items-start gap-3">
-                      <div className="mt-0.5 w-9 h-9 rounded-full bg-[#F5EBE1] border border-[#D4AF37]/40 flex items-center justify-center shrink-0">
-                        <Sparkles className="w-4 h-4 text-[#C89D3C]" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[11px] sm:text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]">
-                          Un mimo a tiempo para tus uǸas
-                        </p>
+                {/* Recordatorio permanente de mantenimiento (siempre visible) */}
+                <div className="mt-4 p-4 sm:p-5 rounded-2xl border border-[#D4AF37]/40 bg-gradient-to-r from-[#FFF9F0] via-[#FBF4EA] to-[#FFF9F0] shadow-[0_4px_16px_rgba(93,55,4,0.06)]">
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5 w-9 h-9 rounded-full bg-[#F5EBE1] border border-[#D4AF37]/40 flex items-center justify-center shrink-0">
+                      <Sparkles className="w-4 h-4 text-[#C89D3C]" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] sm:text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]">
+                        Recordatorio de mantenimiento
+                      </p>
+                      {maintenanceReminder.hasRecord ? (
+                        <>
+                          <p className="mt-1.5 text-xs sm:text-sm font-['Marcellus'] text-[#6B4A1F] leading-relaxed">
+                            Tu última atención registrada fue el <strong className="text-[#5D3704]">{maintenanceReminder.lastDate}</strong>
+                            {maintenanceReminder.systemLabel ? <> ({maintenanceReminder.systemLabel})</> : null}.
+                          </p>
+                          <p className="mt-1 text-xs sm:text-sm font-['Marcellus'] text-[#5D3704] leading-relaxed">
+                            Llevas <strong className="text-[#8C6B1C]">{maintenanceReminder.days} {maintenanceReminder.days === 1 ? 'día' : 'días'}</strong> desde tu último set.
+                          </p>
+                          <p className="mt-1.5 text-[11px] sm:text-xs font-['Marcellus'] text-[#8C6B1C] leading-relaxed">
+                            Recomendación: agenda tu mantenimiento o relleno antes o alrededor de los <strong>30 días</strong> para cuidar la salud y el acabado de tus uñas. Tú decides cuándo agendarlo.
+                          </p>
+                        </>
+                      ) : (
                         <p className="mt-1.5 text-xs sm:text-sm font-['Marcellus'] text-[#6B4A1F] leading-relaxed">
-                          Han pasado <strong className="text-[#5D3704]">{maintenanceReminder.days} d��as</strong> desde tu ǧltima cita de {maintenanceReminder.systemLabel}. Para conservar el acabado impecable y cuidar la salud de tus u��as, te recomendamos agendar tu mantenimiento con anticipaci��n.
+                          Aquí podrás ver el contador de días de tu próximo mantenimiento cuando registremos tu primera atención.
                         </p>
-                        <p className="mt-1.5 text-[11px] sm:text-xs font-['Marcellus'] text-[#8C6B1C] leading-relaxed">
-                          Al reservar dentro del tiempo recomendado evitas cargos adicionales por tiempo transcurrido y mantienes tus beneficios con Gabee Studio.
-                        </p>
-                      </div>
+                      )}
                     </div>
                   </div>
-                )}
+                </div>
 
                 {/* Editable Profile Data Accordion (Collapsed by Default) */}
                 <div ref={profileAccordionRef} className="bg-[#FDFBF7] rounded-2xl border border-[#C5A059]/60 shadow-xs overflow-hidden">
