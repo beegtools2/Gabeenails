@@ -452,14 +452,14 @@ const sanitizeImageList = (urls: unknown): string[] | undefined => {
 
 const sanitizePromoDesign = (p: PromoDesign): PromoDesign => ({
   ...p,
-  image: sanitizeImageUrl(p.image, p.title || p.collection || p.id) || p.image || getAssignedAistudioImage({ id: p.id, name: p.title || p.name, kind: 'promo' }) || '',
-  gallery: sanitizeImageList(p.gallery) || p.gallery,
+  image: sanitizeImageUrl(p.image) || getAssignedAistudioImage({ id: p.id, name: (p as any).title || (p as any).name, kind: 'promo' }) || '',
+  gallery: sanitizeImageList((p as any).gallery) || (Array.isArray((p as any).gallery) ? (p as any).gallery.filter((u: any) => typeof u === 'string' && sanitizeImageUrl(u)) : undefined),
 });
 
 const sanitizeServiceItem = (s: ServiceItem): ServiceItem => {
   const base: ServiceItem = {
     ...s,
-    image: sanitizeImageUrl(s.image, s.title || s.id) || s.image || getAssignedAistudioImage({ id: s.id, name: s.title, kind: 'service' }) || '',
+    image: sanitizeImageUrl(s.image) || getAssignedAistudioImage({ id: s.id, name: s.title, kind: 'service' }) || '',
   };
   // Fuente única: el servicio de retiro debe llevar siempre removalOptions editables (snapshot/Supabase).
   const isRemovalService = base.id === 'retiro_sistema' || (base.title || '').toLowerCase().includes('retiro');
@@ -508,8 +508,8 @@ const mergeServicesCatalogById = (
 
 const sanitizePressOnItem = (p: PressOnItem): PressOnItem => ({
   ...p,
-  image: sanitizeImageUrl(p.image, p.name || p.id) || p.image || getAssignedAistudioImage({ id: p.id, name: p.name, kind: 'presson' }) || '',
-  gallery: sanitizeImageList(p.gallery) || p.gallery,
+  image: sanitizeImageUrl(p.image) || getAssignedAistudioImage({ id: p.id, name: p.name, kind: 'presson' }) || '',
+  gallery: sanitizeImageList((p as any).gallery),
 });
 
 const sanitizeCourseItem = (c: CourseItem): CourseItem => ({
@@ -1762,13 +1762,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          const filtered = filterByDeletedIds(normalizeInventoryList(parsed).map((i) => ({ ...i, image: sanitizeImageUrl(i.image) || i.image })), deletedIds);
+          const filtered = filterByDeletedIds(normalizeInventoryList(parsed).map((i) => ({ ...i, image: sanitizeImageUrl(i.image) || getAssignedAistudioImage({ id: i.id, name: i.name, kind: 'inventory' }) || '' })), deletedIds);
           if (filtered.length > 0 || parsed.length > 0 || deletedIds.length > 0) return filtered;
         }
       }
     } catch {
     }
-    return filterByDeletedIds(normalizeInventoryList(INITIAL_INVENTORY_DATA).map((i) => ({ ...i, image: sanitizeImageUrl(i.image) || i.image })), deletedIds);
+    return filterByDeletedIds(normalizeInventoryList(INITIAL_INVENTORY_DATA).map((i) => ({ ...i, image: sanitizeImageUrl(i.image) || getAssignedAistudioImage({ id: i.id, name: i.name, kind: 'inventory' }) || '' })), deletedIds);
   });
 
   useEffect(() => {
