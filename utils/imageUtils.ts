@@ -20,28 +20,28 @@ export const IMAGE_FALLBACK_DATA_URI =
 </svg>`
   );
 
+// Lista canónica REAL de public/assets/aistudio (nombres/extensiones exactos, case-sensitive).
 const AISTUDIO_REAL_FILES = [
-  "2K NAILS.jpeg",
+  "2KNAILS.jpeg",
   "2x1.jpeg",
   "2X1RU.jpeg",
   "ACEITE.jpg",
   "ACRILICAS.jpeg",
   "BEECOINS.png",
   "BTS.jpeg",
-  "BTSPURPLE.jpeg",
-  "BUILDER GEL.jpeg",
+  "btspurple.jpeg",
+  "buildergel.jpeg",
   "catbee_avatar.png",
   "CONCAVA.png",
   "CONVEXA.png",
   "CREMAS.jpg",
-  "Curso Press on Master.jpg",
+  "cursopresson.jpg",
   "ESMALTADOENGEL.jpeg",
   "ESMALTADOGEL.jpeg",
   "ESPONJAS.jpg",
   "EVANESCENCE.jpeg",
-  "FAIRYMAGICAL.jpeg",
+  "fairymagical.jpeg",
   "Fondo_Abeja2_aea45fa5.jpeg",
-  "Francesamoño.jpg",
   "gatobeja_transparent.png",
   "Inicio_5d3704_dd6e8988.png",
   "Logo Gabeenails Original sin fondo.png",
@@ -54,7 +54,7 @@ const AISTUDIO_REAL_FILES = [
   "M_TODO_DE_LA_MONEDA_fc5fdd97.png",
   "Mariposaa.jpg",
   "MASDEMI.jpg",
-  "MONKEY NAILS.jpeg",
+  "MONKEY.jpeg",
   "page_beneficios_01.png",
   "page_beneficios_02.png",
   "page_beneficios_03.png",
@@ -64,8 +64,8 @@ const AISTUDIO_REAL_FILES = [
   "page_TyC_04.PNG",
   "PLANA.png",
   "POLYGEL.jpeg",
-  "PRESS ON NAILS.jpeg",
-  "PROMO INVIERNO.jpg",
+  "pressonnails.jpeg",
+  "promoverano.jpg",
   "RETIRO.jpeg",
   "RUBBER.jpg",
   "RUBBER2.jpg",
@@ -82,16 +82,22 @@ const AISTUDIO_BY_LOWER = new Map(AISTUDIO_REAL_FILES.map((name) => [name.toLowe
 const BROKEN_IMAGE_URL_MAP: Record<string, string> = {};
 
 const AISTUDIO_ALIAS_BY_LOWER: Record<string, string> = {
-  // Mismo asset con nombre variante (no cruza disenos)
+  // Variantes/typos -> archivo real exacto en public/assets/aistudio
   'luxury nails.jpeg': 'LUXURY.jpeg',
   'luxury nails.jpg': 'LUXURY.jpeg',
   'sky blue flowers.jpeg': 'SKYBLUE.jpeg',
   'sky blue flowers.jpg': 'SKYBLUE.jpeg',
-  'fairy magical nails.jpeg': 'FAIRYMAGICAL.jpeg',
-  'fairy magical nails.jpg': 'FAIRYMAGICAL.jpeg',
+  'fairy magical nails.jpeg': 'fairymagical.jpeg',
+  'fairy magical nails.jpg': 'fairymagical.jpeg',
+  'fairymagical.jpeg': 'fairymagical.jpeg',
   'bts nails.jpeg': 'BTS.jpeg',
-  'bts purple nails.jpeg': 'BTSPURPLE.jpeg',
+  'bts purple nails.jpeg': 'btspurple.jpeg',
+  'btspurple.jpeg': 'btspurple.jpeg',
+  'purple heart bts.jpeg': 'btspurple.jpeg',
+  'purple heart bts.jpg': 'btspurple.jpeg',
   'evanescence nails.jpeg': 'EVANESCENCE.jpeg',
+  '2k nails.jpeg': '2KNAILS.jpeg',
+  '2k nails.jpg': '2KNAILS.jpeg',
   '2x111.jpeg': '2x1.jpeg',
   '2x111.jpg': '2x1.jpeg',
   '2x1 gel.jpeg': '2x1.jpeg',
@@ -102,20 +108,28 @@ const AISTUDIO_ALIAS_BY_LOWER: Record<string, string> = {
   '2x1 rubber.png': '2X1RU.jpeg',
   '2x1ru.jpg': '2X1RU.jpeg',
   '2x1ru.png': '2X1RU.jpeg',
+  '2x1ru.jpeg': '2X1RU.jpeg',
   'rubber.jpeg': 'RUBBER.jpg',
   'rubber.png': 'RUBBER.jpg',
+  'rubber2.jpeg': 'RUBBER2.jpg',
   'acrilicas.jpg': 'ACRILICAS.jpeg',
   'acrilicas.png': 'ACRILICAS.jpeg',
   'acrilicas.jpeg': 'ACRILICAS.jpeg',
   'polygel.jpg': 'POLYGEL.jpeg',
   'polygel.png': 'POLYGEL.jpeg',
-  'softgel.jpg': 'SOFTGEL.jpeg',
-  'softgel.png': 'SOFTGEL.jpeg',
-  'builder gel.jpg': 'BUILDER GEL.jpeg',
-  'buildergel.jpeg': 'BUILDER GEL.jpeg',
-  'esmaltado en gel.jpeg': 'ESMALTADOGEL.jpeg',
-  'esmaltado en gel.jpg': 'ESMALTADOGEL.jpeg',
-  'esmaltadoengel.jpg': 'ESMALTADOGEL.jpeg',
+  'softgel.jpg': 'SOFTGEL1.jpeg',
+  'softgel.png': 'SOFTGEL1.jpeg',
+  'softgel.jpeg': 'SOFTGEL1.jpeg',
+  'softgel1.jpg': 'SOFTGEL1.jpeg',
+  'builder gel.jpg': 'buildergel.jpeg',
+  'builder gel.jpeg': 'buildergel.jpeg',
+  'buildergel.jpg': 'buildergel.jpeg',
+  'buildergel.jpeg': 'buildergel.jpeg',
+  'esmaltado en gel.jpeg': 'ESMALTADOENGEL.jpeg',
+  'esmaltado en gel.jpg': 'ESMALTADOENGEL.jpeg',
+  'esmaltadoengel.jpg': 'ESMALTADOENGEL.jpeg',
+  'esmaltadoengel.jpeg': 'ESMALTADOENGEL.jpeg',
+  'esmaltadogel.jpg': 'ESMALTADOGEL.jpeg',
   'retiro.jpg': 'RETIRO.jpeg',
   'aceite de cuticula.jpg': 'ACEITE.jpg',
   'aceite de cuticula.jpeg': 'ACEITE.jpg',
@@ -123,6 +137,22 @@ const AISTUDIO_ALIAS_BY_LOWER: Record<string, string> = {
   'aceite_cuticula.jpeg': 'ACEITE.jpg',
   'luxury.jpeg': 'LUXURY.jpeg',
   'luxury.jpg': 'LUXURY.jpeg',
+  'press on nails.jpeg': 'pressonnails.jpeg',
+  'press on nails.jpg': 'pressonnails.jpeg',
+  'pressonnails.jpg': 'pressonnails.jpeg',
+  'monkey nails.jpeg': 'MONKEY.jpeg',
+  'monkey nails.jpg': 'MONKEY.jpeg',
+  'monkey.jpeg': 'MONKEY.jpeg',
+  'promo invierno.jpg': 'promoverano.jpg',
+  'promo invierno.jpeg': 'promoverano.jpg',
+  'promoverano.jpeg': 'promoverano.jpg',
+  'promo verano.jpeg': 'promoverano.jpg',
+  'promo verano.jpg': 'promoverano.jpg',
+  'masdemi.jpeg': 'MASDEMI.jpg',
+  'mas de mi.jpg': 'MASDEMI.jpg',
+  'mas de mi.jpeg': 'MASDEMI.jpg',
+  'curso press on master.jpg': 'cursopresson.jpg',
+  'curso press on master.jpeg': 'cursopresson.jpg',
 };
 
 function normalizeAistudioPath(path: string): string {
@@ -169,23 +199,27 @@ const ASSIGNED_AISTUDIO_BY_NAME: Array<{ test: (n: string) => boolean; src: stri
   { test: (n) => n.includes('acril'), src: '/assets/aistudio/ACRILICAS.jpeg' },
   { test: (n) => n.includes('polygel'), src: '/assets/aistudio/POLYGEL.jpeg' },
   { test: (n) => n.includes('builder') && n.includes('gel'), src: '/assets/aistudio/buildergel.jpeg' },
-  { test: (n) => n.includes('softgel'), src: '/assets/aistudio/SOFTGEL1.jpeg' },
+  { test: (n) => n.includes('softgel') || n.includes('soft gel'), src: '/assets/aistudio/SOFTGEL1.jpeg' },
+  // Rubber (servicio) usa su foto real de Rubber (no Acrilicas). Excluye promos 2x1 Rubber.
   { test: (n) => n === 'rubber' || (n.includes('rubber') && !n.includes('2x1') && !n.includes('promo')), src: '/assets/aistudio/RUBBER.jpg' },
   { test: (n) => n.includes('esmaltado'), src: '/assets/aistudio/ESMALTADOENGEL.jpeg' },
   { test: (n) => n.includes('retiro'), src: '/assets/aistudio/RETIRO.jpeg' },
   { test: (n) => n.includes('pink') && n.includes('y2k'), src: '/assets/aistudio/2KNAILS.jpeg' },
-  { test: (n) => n.includes('skyblue') || (n.includes('skyblue') && n.includes('gold')) || (n.includes('sky') && n.includes('blue')), src: '/assets/aistudio/SKYBLUE.jpeg' },
+  { test: (n) => n.includes('skyblue') || n.includes('sky blue') || (n.includes('sky') && n.includes('blue')), src: '/assets/aistudio/SKYBLUE.jpeg' },
   { test: (n) => n === 'luxury' || n.includes('luxury'), src: '/assets/aistudio/LUXURY.jpeg' },
-  { test: (n) => n.includes('fairy') && n.includes('magical'), src: '/assets/aistudio/FAIRYMAGICAL.jpeg' },
-  { test: (n) => n.includes('purple') && n.includes('heart') && n.includes('bts'), src: '/assets/aistudio/BTSPURPLE.jpeg' },
+  { test: (n) => n.includes('fairy') && n.includes('magical'), src: '/assets/aistudio/fairymagical.jpeg' },
+  { test: (n) => n.includes('purple') && n.includes('heart') && n.includes('bts'), src: '/assets/aistudio/btspurple.jpeg' },
   { test: (n) => n.includes('sunny') && n.includes('monkey'), src: '/assets/aistudio/MONKEY.jpeg' },
   { test: (n) => n.includes('ink') && n.includes('star') && n.includes('jk'), src: '/assets/aistudio/BTS.jpeg' },
+  { test: (n) => n.includes('2x1') && n.includes('rubber'), src: '/assets/aistudio/2X1RU.jpeg' },
   { test: (n) => n.includes('2x1') && n.includes('gel') && !n.includes('rubber'), src: '/assets/aistudio/2x1.jpeg' },
-  { test: (n) => n.includes('2x1') && n.includes('rubber'), src: '/assets/aistudio/2x1.jpeg' },
-  { test: (n) => n.includes('promo') && n.includes('verano'), src: '/assets/aistudio/PROMOverano.jpg' },
+  { test: (n) => n.includes('2x1') && !n.includes('rubber'), src: '/assets/aistudio/2x1.jpeg' },
+  { test: (n) => n.includes('promo') && n.includes('verano'), src: '/assets/aistudio/promoverano.jpg' },
+  { test: (n) => n.includes('verano'), src: '/assets/aistudio/promoverano.jpg' },
   { test: (n) => n.includes('crema') && n.includes('manos'), src: '/assets/aistudio/CREMAS.jpg' },
   { test: (n) => n.includes('aceite') && n.includes('cuticula'), src: '/assets/aistudio/ACEITE.jpg' },
-  { test: (n) => n.includes('mas de mi') || n === 'masdemi', src: '/assets/aistudio/MASDEMI.jpg' },
+  { test: (n) => n.includes('mas de mi') || n === 'masdemi' || n.includes('masdemi'), src: '/assets/aistudio/MASDEMI.jpg' },
+  { test: (n) => n.includes('press on') || n.includes('presson'), src: '/assets/aistudio/pressonnails.jpeg' },
 ];
 
 export function getAssignedAistudioImage(opts: { id?: string; name?: string; kind?: 'service' | 'presson' | 'promo' | 'inventory' | 'site' } = {}): string {
@@ -205,7 +239,7 @@ export function getAssignedAistudioImage(opts: { id?: string; name?: string; kin
 }
 
 export const ASSIGNED_SITE_IMAGES = {
-  pressOnCover: '/assets/aistudio/PRESSONNAILS.jpeg',
+  pressOnCover: '/assets/aistudio/pressonnails.jpeg',
   yapeQr: '/assets/aistudio/yape.jpg',
   masDeMi: '/assets/aistudio/MASDEMI.jpg',
 } as const;
@@ -226,17 +260,53 @@ function withAistudioVersion(path: string): string {
   return path + (path.includes('?') ? '&' : '?') + AISTUDIO_ASSET_VERSION;
 }
 
-export function resolveImageUrl(url: unknown, _fallbackName: string = ''): string {
+const isInvalidLocalImageUrl = (value: string): boolean => {
+  const v = String(value || '').trim();
+  if (!v) return true;
+  if (/^(blob:|file:)/i.test(v)) return true;
+  if (/^[a-z]:[\\/]/i.test(v)) return true; // C:\ D:\ etc.
+  if (/^\\\\/.test(v)) return true; // UNC path
+  if (/^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?\//i.test(v)) return true;
+  return false;
+};
+
+export function sanitizeImageUrl(url: unknown): string {
   if (typeof url !== 'string') return '';
   const trimmed = url.trim();
   if (!trimmed) return '';
+  if (isInvalidLocalImageUrl(trimmed)) return '';
+  return trimmed;
+}
+
+const looksLikeImageUrl = (v: string): boolean => {
+  if (!v) return false;
+  if (/^(data:image\/|https?:\/\/|\/)/i.test(v)) return true;
+  if (/\.(png|jpe?g|webp|gif|svg|avif)(\?.*)?$/i.test(v)) return true;
+  return false;
+};
+
+export function resolveImageUrl(url: unknown, fallback: string = ''): string {
+  const trimmed = sanitizeImageUrl(url);
+  const fallbackCandidate = typeof fallback === 'string' ? fallback.trim() : '';
+  const fallbackTrimmed = looksLikeImageUrl(fallbackCandidate) ? sanitizeImageUrl(fallbackCandidate) : '';
+  if (!trimmed) {
+    if (!fallbackTrimmed) return '';
+    if (/^(data:image\/|https?:\/\/)/i.test(fallbackTrimmed)) return fallbackTrimmed;
+    const fb = fallbackTrimmed.startsWith('/') ? fallbackTrimmed : '/' + fallbackTrimmed.replace(/^\.?\\?\//, '');
+    return withAistudioVersion(normalizeAistudioPath(fb.replace(/\\/g, '/')));
+  }
+
   const mapped = BROKEN_IMAGE_URL_MAP[trimmed] || BROKEN_IMAGE_URL_MAP[trimmed.replace(/\\/g, '/')] || trimmed;
-  if (/^(data:|blob:|https?:\/\/)/i.test(mapped)) return mapped;
-  const withSlash = mapped.startsWith('/') ? mapped : '/' + mapped.replace(/^\.?\//, '');
-  const normalized = normalizeAistudioPath(withSlash);
-  // Conserva la ruta configurada (o su normalización de mayúsculas/extensión cuando coincide con archivo real).
-  // Nunca reemplaza por la foto de otro ítem.
-  return withAistudioVersion(normalized || withSlash);
+  if (/^(data:|blob:|https?:\/\/)/i.test(mapped)) {
+    // blob/file/local-host ya fueron filtrados arriba; aquí quedan data: o http(s) públicos válidos.
+    if (/^(blob:|file:)/i.test(mapped)) return fallbackTrimmed;
+    if (/^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?\//i.test(mapped)) return fallbackTrimmed;
+    return mapped;
+  }
+
+  const withSlash = mapped.startsWith('/') ? mapped : '/' + mapped.replace(/^\.?\\?\//, '');
+  const normalized = normalizeAistudioPath(withSlash.replace(/\\/g, '/'));
+  return withAistudioVersion(normalized || withSlash.replace(/\\/g, '/'));
 }
 
 export function handleImageError(
@@ -244,7 +314,18 @@ export function handleImageError(
   fallback: string = IMAGE_FALLBACK_DATA_URI
 ) {
   const img = e.currentTarget;
-  if (!img || img.dataset.fallbackApplied === 'true') return;
+  if (!img) return;
+
+  // 1) Intentar fallback asignado por tarjeta/catálogo (ruta real en /assets/aistudio)
+  const assigned = String(img.dataset.aistudioFallback || '').trim();
+  if (img.dataset.assignedFallbackApplied !== 'true' && assigned && img.src !== assigned) {
+    img.dataset.assignedFallbackApplied = 'true';
+    img.src = assigned;
+    return;
+  }
+
+  // 2) Fallback final neutro (evita ícono roto)
+  if (img.dataset.fallbackApplied === 'true') return;
   img.dataset.fallbackApplied = 'true';
   img.onerror = null;
   img.src = fallback;
