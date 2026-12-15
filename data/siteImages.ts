@@ -25,7 +25,7 @@ export const SITE_IMAGE_GROUPS = [
       { key: 'bee-coin', label: 'Moneda de BeeCoins', fallback: `${ASSETS}BEECOINS.png` },
       { key: 'catbee-floating', label: 'Catbee flotante', fallback: `${ASSETS}gatobeja_transparent.png` },
       { key: 'catbee-chat', label: 'Avatar de Catbee en el chat', fallback: `${ASSETS}catbee_avatar.png` },
-      { key: 'press-on-cover', label: 'Portada de Press On Nails', fallback: `${ASSETS}PRESSONNAILS.jpeg` },
+      { key: 'press-on-cover', label: 'Portada de Press On Nails', fallback: `${ASSETS}pressonnails.jpeg` },
     ],
   },
   {
@@ -33,7 +33,7 @@ export const SITE_IMAGE_GROUPS = [
     images: [
       { key: 'coin-guide', label: 'Método de la moneda', fallback: `${ASSETS}M_TODO_DE_LA_MONEDA_fc5fdd97.png` },
       { key: 'tape-guide', label: 'Método de la cinta', fallback: `${ASSETS}M_TODO_DE_LA_CINTA_93ee9fef.png` },
-      { key: 'window-pattern', label: 'Logo y patrón de abejita', fallback: `${ASSETS}Logo_Abejita_Sin_Circulo_Gold.png` },
+      { key: 'window-pattern', label: 'Logo y patrón de abejita', fallback: `${ASSETS}Logo_Abejita_Sin_Circulo_Gold.PNG` },
     ],
   },
 ] as const;

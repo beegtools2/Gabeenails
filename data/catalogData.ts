@@ -567,7 +567,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 100,
     price: 60,
-    image: '/assets/aistudio/2K NAILS.jpeg',
+    image: '/assets/aistudio/2KNAILS.jpeg',
     tags: ["Y2K", "Estrellas", "Destellos", "Plata", "Aesthetic"],
     featured: true,
     active: true,
@@ -586,7 +586,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 100,
     price: 60,
-    image: '/assets/aistudio/FAIRYMAGICAL.jpeg',
+    image: '/assets/aistudio/fairymagical.jpeg',
     tags: ["Limones", "Amalfi", "Verano", "Frutas", "Fresca"],
     featured: false,
     active: true,
@@ -643,7 +643,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 45,
     price: 50,
-    image: '/assets/aistudio/BTSPURPLE.jpeg',
+    image: '/assets/aistudio/btspurple.jpeg',
     tags: ["Press On", "Coquette", "Lazos", "Reutilizable"],
     featured: true,
     active: true,
@@ -659,7 +659,7 @@ export const PROMO_CATALOG_DESIGNS: PromoDesign[] = [
     level: "moderado",
     durationMinutes: 45,
     price: 50,
-    image: '/assets/aistudio/MONKEY NAILS.jpeg',
+    image: '/assets/aistudio/MONKEY.jpeg',
     tags: ["Press On", "Glazed Donut", "Estrellas", "Cromo"],
     featured: true,
     active: true,
@@ -905,8 +905,8 @@ export const INVENTORY_FALLBACK_IMAGE = '/assets/aistudio/CREMAS.jpg';
 
 /** Rutas antiguas que nunca existieron en el repositorio (dejaban la tarjeta rota). */
 const LEGACY_INVENTORY_IMAGES = new Set([
-  '/assets/aistudio/PO_1_f5e6a392.JPG',
-  '/assets/aistudio/PRESS ON NAILS.jpeg',
+  '/assets/aistudio/pressonnails.jpeg',
+  '/assets/aistudio/pressonnails.jpeg',
 ]);
 
 /**
@@ -971,7 +971,7 @@ export const INITIAL_COURSES_DATA: CourseItem[] = [
     title: 'Masterclass de Softgel & Técnicas Avanzadas 2026',
     price: 120.00,
     priceLabel: 'S/. 120.00',
-    image: '/assets/aistudio/LUXURY NAILS.jpeg',
+    image: '/assets/aistudio/LUXURY.jpeg',
     whatYouWillLearn: [
       'Preparación perfecta de placa ungueal sin desprendimientos',
       'Técnica avanzada de aplicación de Tips Softgel',
@@ -988,7 +988,7 @@ export const INITIAL_COURSES_DATA: CourseItem[] = [
     title: 'Especialización en Nail Art a Mano Alzada & 3D',
     price: 150.00,
     priceLabel: 'S/. 150.00',
-    image: '/assets/aistudio/SKY BLUE FLOWERS.jpeg',
+    image: '/assets/aistudio/SKYBLUE.jpeg',
     whatYouWillLearn: [
       'Manejo de micropinceles y painting gels',
       'Creación de flores botánicas, lazos y texturas',
