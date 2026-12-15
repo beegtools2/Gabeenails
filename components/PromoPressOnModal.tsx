@@ -1056,10 +1056,11 @@ export const PromoPressOnModal: React.FC = () => {
                                   >
                                     <div className="w-12 h-12 rounded-lg overflow-hidden border border-[#DFD1BD] bg-[#F0E9DF] shrink-0">
                                       <img
-                                        src={resolveImageUrl(design.image) || IMAGE_FALLBACK_DATA_URI}
+                                        src={resolveImageUrl(design.image) || getAssignedAistudioImage({ id: design.id, name: design.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI}
                                         alt={design.title}
                                         referrerPolicy="no-referrer"
-                                        onError={(e) => handleImageError(e, IMAGE_FALLBACK_DATA_URI)}
+                                        data-aistudio-fallback={getAssignedAistudioImage({ id: design.id, name: design.title, kind: 'promo' }) || ''}
+                                        onError={(e) => handleImageError(e, getAssignedAistudioImage({ id: design.id, name: design.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI)}
                                         className="w-full h-full object-cover"
                                       />
                                     </div>
@@ -2011,10 +2012,11 @@ export const PromoPressOnModal: React.FC = () => {
             </button>
 
             <img
-              src={resolveImageUrl(selectedPromoPressOnDesign.image) || IMAGE_FALLBACK_DATA_URI}
+              src={resolveImageUrl(selectedPromoPressOnDesign.image) || getAssignedAistudioImage({ id: selectedPromoPressOnDesign.id, name: selectedPromoPressOnDesign.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI}
               alt={selectedPromoPressOnDesign.title}
               referrerPolicy="no-referrer"
-              onError={(e) => handleImageError(e, IMAGE_FALLBACK_DATA_URI)}
+              data-aistudio-fallback={getAssignedAistudioImage({ id: selectedPromoPressOnDesign.id, name: selectedPromoPressOnDesign.title, kind: 'promo' }) || ''}
+              onError={(e) => handleImageError(e, getAssignedAistudioImage({ id: selectedPromoPressOnDesign.id, name: selectedPromoPressOnDesign.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI)}
               className="w-auto h-auto max-w-full max-h-[82vh] object-contain rounded-3xl border border-white/20 shadow-2xl"
             />
           </div>
