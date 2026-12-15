@@ -57,7 +57,7 @@ import {
   DEFAULT_ADMIN_PASSWORD,
   persistAdminPassword,
 } from '../utils/adminPasswordUtils';
-import { resolveImageUrl, stripDataImageUrls, compressDataImageUrl, isDataImageUrl } from '../utils/imageUtils';
+import { resolveImageUrl, stripDataImageUrls, compressDataImageUrl, isDataImageUrl, getAssignedAistudioImage } from '../utils/imageUtils';
 import {
   googleSignIn,
   googleLogout,
