@@ -450,16 +450,88 @@ const sanitizeImageList = (urls: unknown): string[] | undefined => {
   return cleaned.length > 0 ? cleaned : undefined;
 };
 
+const isValidPublicImageUrl = (value: unknown): boolean => {
+  if (typeof value !== 'string') return false;
+  const v = value.trim();
+  if (!v) return false;
+  if (/^(blob:|file:)/i.test(v)) return false;
+  if (/^[a-z]:[\\/]/i.test(v) || /^\\\\/.test(v)) return false;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?\//i.test(v)) return false;
+  if (/^https?:\/\//i.test(v)) return true;
+  if (v.startsWith('/assets/aistudio/')) return true;
+  if (v.startsWith('data:image/')) return true;
+  return false;
+};
+
+const forceCanonicalAistudioImage = (kind: 'promo' | 'service' | 'presson' | 'inventory', id: unknown, name: unknown, current: unknown): string | null => {
+  const idNorm = String(id || '').trim().toLowerCase();
+  const nameNorm = String(name || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+  const isName = (...parts: string[]) => parts.every((part) => nameNorm.includes(part));
+
+  // Reglas definitivas pedidas (usar extensi?n real exacta en public/assets/aistudio)
+  if (kind === 'promo') {
+    if (idNorm.includes('2x1') && idNorm.includes('rubber')) return '/assets/aistudio/2X1RU.jpeg';
+    if (idNorm.includes('2x1') && idNorm.includes('gel')) return '/assets/aistudio/2x1.jpeg';
+    if (isName('2x1', 'rubber')) return '/assets/aistudio/2X1RU.jpeg';
+    if (isName('2x1', 'gel')) return '/assets/aistudio/2x1.jpeg';
+    // Nombres comunes en estado remoto
+    if (nameNorm === '2x1 rubber' || nameNorm.includes('2x1 rubber')) return '/assets/aistudio/2X1RU.jpeg';
+    if (nameNorm === '2x1 gel' || nameNorm.includes('2x1 gel')) return '/assets/aistudio/2x1.jpeg';
+  }
+
+  if (kind === 'service') {
+    if (idNorm === 'rubber' || nameNorm === 'rubber' || isName('rubber')) return '/assets/aistudio/RUBBER.jpg';
+    if (idNorm === 'acrilicas' || nameNorm === 'acrilicas' || nameNorm === 'acrilicas ' || isName('acrilicas')) return '/assets/aistudio/ACRILICAS.jpeg';
+  }
+
+  // Si ya es una URL p?blica v?lida (https) o data:image, respetar salvo que sea obviamente inv?lida.
+  const currentStr = typeof current === 'string' ? current.trim() : '';
+  if (currentStr && /^https?:\/\//i.test(currentStr) && isValidPublicImageUrl(currentStr)) {
+    // Para los 4 casos cr?ticos, forzar asset local si la URL no es del propio sitio/asset esperado.
+    // (evita que Supabase pise con URL vieja/vac?a/rota; si es una URL p?blica v?lida pero vieja, la corregimos igual para estos 4)
+    if (kind === 'promo' && (isName('2x1', 'rubber') || isName('2x1', 'gel') || (idNorm.includes('2x1') && (idNorm.includes('rubber') || idNorm.includes('gel'))))) {
+      return null; // se decidir? abajo
+    }
+    if (kind === 'service' && (idNorm === 'rubber' || idNorm === 'acrilicas' || nameNorm === 'rubber' || nameNorm === 'acrilicas')) {
+      return null;
+    }
+  }
+  return null;
+};
+
+const normalizeCriticalCatalogImage = (kind: 'promo' | 'service' | 'presson' | 'inventory', id: unknown, name: unknown, current: unknown): string => {
+  const idNorm = String(id || '').trim().toLowerCase();
+  const nameNorm = String(name || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+
+  let forced = '';
+  if (kind === 'promo') {
+    if ((idNorm.includes('2x1') && idNorm.includes('rubber')) || (nameNorm.includes('2x1') && nameNorm.includes('rubber'))) forced = '/assets/aistudio/2X1RU.jpeg';
+    else if ((idNorm.includes('2x1') && idNorm.includes('gel')) || (nameNorm.includes('2x1') && nameNorm.includes('gel'))) forced = '/assets/aistudio/2x1.jpeg';
+  } else if (kind === 'service') {
+    if (idNorm === 'rubber' || nameNorm === 'rubber') forced = '/assets/aistudio/RUBBER.jpg';
+    else if (idNorm === 'acrilicas' || nameNorm === 'acrilicas') forced = '/assets/aistudio/ACRILICAS.jpeg';
+  }
+
+  const currentStr = typeof current === 'string' ? current.trim() : '';
+  const safeCurrent = sanitizeImageUrl(currentStr) || '';
+
+  // Casos cr?ticos reportados: forzar SIEMPRE el asset local exacto para evitar que
+  // site_state (Supabase/localStorage) pise con URL vac?a/antigua/rota.
+  if (forced) return forced;
+
+  return safeCurrent || getAssignedAistudioImage({ id: String(id || ''), name: String(name || ''), kind }) || '';
+};
+
 const sanitizePromoDesign = (p: PromoDesign): PromoDesign => ({
   ...p,
-  image: sanitizeImageUrl(p.image) || getAssignedAistudioImage({ id: p.id, name: (p as any).title || (p as any).name, kind: 'promo' }) || '',
+  image: normalizeCriticalCatalogImage('promo', p.id, (p as any).title || (p as any).name, p.image),
   gallery: sanitizeImageList((p as any).gallery) || (Array.isArray((p as any).gallery) ? (p as any).gallery.filter((u: any) => typeof u === 'string' && sanitizeImageUrl(u)) : undefined),
 });
 
 const sanitizeServiceItem = (s: ServiceItem): ServiceItem => {
   const base: ServiceItem = {
     ...s,
-    image: sanitizeImageUrl(s.image) || getAssignedAistudioImage({ id: s.id, name: s.title, kind: 'service' }) || '',
+    image: normalizeCriticalCatalogImage('service', s.id, s.title, s.image),
   };
   // Fuente única: el servicio de retiro debe llevar siempre removalOptions editables (snapshot/Supabase).
   const isRemovalService = base.id === 'retiro_sistema' || (base.title || '').toLowerCase().includes('retiro');
