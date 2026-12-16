@@ -36,6 +36,7 @@ import {
   DEFAULT_CATBEE_CONFIG,
   INITIAL_CATBEE_KNOWLEDGE,
   REMOVAL_SERVICE_OPTIONS,
+  PEDICURE_SPA_PACKAGES,
 } from '../data/catalogData';
 
 import { ADDITIONALS_DATA, AdditionalItem } from '../data/additionalsData';
@@ -539,6 +540,30 @@ const sanitizeServiceItem = (s: ServiceItem): ServiceItem => {
   if (isRemovalService && (!Array.isArray(base.removalOptions) || base.removalOptions.length === 0)) {
     return { ...base, removalOptions: REMOVAL_SERVICE_OPTIONS.map((o) => ({ ...o })) };
   }
+
+  // Pedicure en Gel: imagen por defecto solo si viene vacía (respetar imagen guardada desde /admin)
+  // y paquetes de pedicure/spa por defecto si faltan.
+  const isPedicureGel = base.id === 'pedicure_gel' || (base.title || '').toLowerCase().includes('pedicure en gel');
+  if (isPedicureGel) {
+    const defaultImage = '/assets/aistudio/pedicureengel.jpg';
+    const normalizedPackages = (Array.isArray(base.pedicureSpaPackages) && base.pedicureSpaPackages.length > 0)
+      ? base.pedicureSpaPackages.map((p, idx) => {
+          const fallback = PEDICURE_SPA_PACKAGES[idx] || PEDICURE_SPA_PACKAGES[0];
+          return {
+            id: String(p?.id || fallback?.id || `pedicure_pkg_${idx + 1}`),
+            title: String(p?.title || fallback?.title || '').trim() || (fallback?.title || `Paquete ${idx + 1}`),
+            extraPrice: Number.isFinite(Number(p?.extraPrice)) ? Number(p?.extraPrice) : Number(fallback?.extraPrice || 0),
+            desc: String(p?.desc ?? fallback?.desc ?? ''),
+          };
+        })
+      : PEDICURE_SPA_PACKAGES.map((p) => ({ ...p }));
+    return {
+      ...base,
+      image: base.image || defaultImage,
+      pedicureSpaPackages: normalizedPackages,
+    };
+  }
+
   return base;
 };
 
@@ -2520,18 +2545,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [servicesCatalog, setServicesCatalog] = useState<ServiceItem[]>(() => {
     const deletedIds = safeGetLocalStorage<string[]>(DELETED_SERVICE_IDS_STORAGE_KEY, []);
+    const ensureDefaultServices = (items: ServiceItem[]) => {
+      const merged = [...items];
+      for (const def of INITIAL_SERVICES_CATALOG) {
+        if (deletedIds.includes(def.id)) continue;
+        if (!merged.some((s) => s?.id === def.id)) {
+          merged.push(sanitizeServiceItem(def));
+        }
+      }
+      return merged;
+    };
     try {
       const saved = localStorage.getItem(SERVICES_CATALOG_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
           const filtered = filterByDeletedIds(parsed.map(sanitizeServiceItem), deletedIds);
-          if (filtered.length > 0 || parsed.length > 0 || deletedIds.length > 0) return filtered;
+          if (filtered.length > 0 || parsed.length > 0 || deletedIds.length > 0) return ensureDefaultServices(filtered);
         }
       }
     } catch {
     }
-    return filterByDeletedIds(INITIAL_SERVICES_CATALOG.map(sanitizeServiceItem), deletedIds);
+    return filterByDeletedIds(ensureDefaultServices(INITIAL_SERVICES_CATALOG.map(sanitizeServiceItem)), deletedIds);
   });
 
   const addServiceItem = (itemData: Omit<ServiceItem, 'id'>) => {
@@ -3891,6 +3926,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const modalidad = isStudio ? 'En Estudio' : 'A Domicilio';
     const isEsmaltado = appointment.customDetails?.system === 'esmaltado_gel' ||
       (appointment.promoDesignTitle || '').toLowerCase().includes('esmaltado');
+    const isPedicure = String(appointment.customDetails?.system || '').toLowerCase() === 'pedicure_gel' ||
+      String(appointment.serviceName || '').toLowerCase().includes('pedicure en gel') ||
+      !!appointment.pedicureSpaPackage;
     const isRemoval = appointment.serviceType === 'removal' || !!appointment.removalDetails;
 
     let direccion = 'N/A';
@@ -4057,6 +4095,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     // CASO C: NUESTROS SERVICIOS (General & Esmaltado)
     else {
+      const pedicurePkg = appointment.pedicureSpaPackage;
+      const pedicurePkgText = pedicurePkg
+        ? `${pedicurePkg.title}${(Number(pedicurePkg.extraPrice) || 0) > 0 ? ` (+S/. ${Number(pedicurePkg.extraPrice).toFixed(2)})` : ' (Incluido)'}`
+        : '';
       lines = [
         '*✦ CONFIRMACIÓN DE CITA | GABEE STUDIO ✦*',
         `*✧ Reserva:* ${resCode}`,
@@ -4066,9 +4108,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         `*✧ Nivel del Diseño:* ${levelText}`,
       ];
 
-      // Omitir forma y largo en Esmaltado en Gel y en Base Rubber.
+      if (isPedicure && pedicurePkgText) {
+        lines.push(`*🦶 Pedicure & Spa:* ${pedicurePkgText}`);
+      }
+
+      // Omitir forma y largo en Esmaltado en Gel, Base Rubber y Pedicure en Gel.
       const isRubber = appointment.customDetails?.system === 'rubber';
-      if (!isEsmaltado && !isRubber) {
+      if (!isEsmaltado && !isRubber && !isPedicure) {
         lines.push(`*✧ Forma de la punta:* ${formaText}`);
         lines.push(`*✧ Largo de la Uña:* ${largoText}`);
       }
