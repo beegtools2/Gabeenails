@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { GabeeBeeMark } from './GabeeBeeMark';
 import { NailViewer3D } from './NailViewer3D';
-import { NAIL_SHAPES, NAIL_LENGTHS, getSystemPrices, getServicePrices } from '../data/catalogData';
+import { NAIL_SHAPES, NAIL_LENGTHS, getSystemPrices, getServicePrices, PEDICURE_SPA_PACKAGES } from '../data/catalogData';
 import { DesignLevel, Appointment, RemovalType, PromoSystemFlags, PromoLevelFlags, normalizePromoType } from '../types';
 import confetti from 'canvas-confetti';
 import QRCode from 'qrcode';
@@ -209,6 +209,55 @@ export const BookingModal: React.FC = () => {
     return removalService?.removalOptions ?? [];
   }, [servicesCatalog]);
 
+  const isPedicureService = useMemo(() => {
+    const id = String(selectedService?.id || customConfig.system || '').toLowerCase();
+    const title = String(selectedService?.title || '').toLowerCase();
+    return id === 'pedicure_gel' || title.includes('pedicure en gel');
+  }, [selectedService, customConfig.system]);
+
+  const pedicureSpaPackages = useMemo(() => {
+    const pkgs = Array.isArray(selectedService?.pedicureSpaPackages) && selectedService!.pedicureSpaPackages!.length > 0
+      ? selectedService!.pedicureSpaPackages!
+      : PEDICURE_SPA_PACKAGES;
+    return pkgs.map((p, idx) => ({
+      id: String(p.id || `pedicure_pkg_${idx + 1}`),
+      title: String(p.title || `Paquete ${idx + 1}`),
+      extraPrice: Number.isFinite(Number(p.extraPrice)) ? Number(p.extraPrice) : 0,
+      desc: String(p.desc || ''),
+    }));
+  }, [selectedService]);
+
+  const [selectedPedicureSpaPackageId, setSelectedPedicureSpaPackageId] = useState<string>(PEDICURE_SPA_PACKAGES[0]?.id || 'pedicure_essential');
+
+  useEffect(() => {
+    if (!isBookingOpen) return;
+    if (!isPedicureService) return;
+    const exists = pedicureSpaPackages.some((p) => p.id === selectedPedicureSpaPackageId);
+    if (!exists) {
+      setSelectedPedicureSpaPackageId(pedicureSpaPackages[0]?.id || PEDICURE_SPA_PACKAGES[0]?.id || 'pedicure_essential');
+    }
+  }, [isBookingOpen, isPedicureService, pedicureSpaPackages, selectedPedicureSpaPackageId]);
+
+  useEffect(() => {
+    if (!isBookingOpen) return;
+    if (isPedicureService) {
+      // Por defecto siempre entra seleccionado Pedicure Essential (+0) al abrir/configurar.
+      setSelectedPedicureSpaPackageId((prev) => {
+        const exists = pedicureSpaPackages.some((p) => p.id === prev);
+        return exists ? prev : (pedicureSpaPackages[0]?.id || PEDICURE_SPA_PACKAGES[0]?.id || 'pedicure_essential');
+      });
+    }
+  }, [isBookingOpen, isPedicureService, selectedService?.id]);
+
+  const selectedPedicureSpaPackage = useMemo(() => {
+    return pedicureSpaPackages.find((p) => p.id === selectedPedicureSpaPackageId) || pedicureSpaPackages[0] || {
+      id: 'pedicure_essential',
+      title: 'Pedicure Essential',
+      extraPrice: 0,
+      desc: 'Limpieza, paleteo suave, exfoliación, crema hidratante y esmaltado en gel. (Incluido en el servicio)',
+    };
+  }, [pedicureSpaPackages, selectedPedicureSpaPackageId]);
+
   // Target Promo Design
   const activePromo = useMemo(() => {
     // Resolver siempre por ID para reflejar de inmediato los cambios guardados en Admin.
@@ -287,7 +336,8 @@ export const BookingModal: React.FC = () => {
   const hideNailGeometry =
     NO_GEOMETRY_SYSTEM_IDS.includes(customConfig.system) ||
     (isTwoForOne && NO_GEOMETRY_SYSTEM_IDS.includes(companionSystem)) ||
-    !!selectedService?.title?.toLowerCase().includes('esmaltado');
+    !!selectedService?.title?.toLowerCase().includes('esmaltado') ||
+    isPedicureService;
 
   const selectedLength = NAIL_LENGTHS.find((l) => l.id === customConfig.lengthId) || NAIL_LENGTHS[0];
   const selectedShape = NAIL_SHAPES.find((s) => s.id === customConfig.shape) || NAIL_SHAPES[0];
@@ -327,14 +377,16 @@ export const BookingModal: React.FC = () => {
 
   // Keep customConfig.calculatedPrice synchronized with dynamic selection
   useEffect(() => {
-    const dynamicBase = baseLevelPrice + (selectedShape?.extraCost || 0) + (selectedLength?.extraCost || 0);
+    const dynamicBase = isPedicureService
+      ? (baseLevelPrice + pedicureSpaExtra)
+      : (baseLevelPrice + (selectedShape?.extraCost || 0) + (selectedLength?.extraCost || 0));
     if (customConfig.calculatedPrice !== dynamicBase) {
       setCustomConfig((prev) => ({
         ...prev,
         calculatedPrice: dynamicBase,
       }));
     }
-  }, [baseLevelPrice, selectedShape?.extraCost, selectedLength?.extraCost, customConfig.calculatedPrice, setCustomConfig]);
+  }, [baseLevelPrice, selectedShape?.extraCost, selectedLength?.extraCost, customConfig.calculatedPrice, setCustomConfig, isPedicureService, pedicureSpaExtra]);
 
   // Ensure selected system is allowed for active promotion
   useEffect(() => {
@@ -485,6 +537,10 @@ export const BookingModal: React.FC = () => {
 
   // Total price calculation with dynamic additionals and special schedule included
   // Formula: Total Estimado = (Precio Base del Nivel de Complejidad seleccionado) + (Suma de los Adicionales marcados) + (Retiro automático por antigüedad, si aplica)
+  const pedicureSpaExtra = (bookingServiceType === 'custom' && isPedicureService)
+    ? (Number(selectedPedicureSpaPackage?.extraPrice) || 0)
+    : 0;
+
   const totalPrice = useMemo(() => {
     let basePrice = 0;
     if (bookingServiceType === 'removal') {
@@ -493,7 +549,10 @@ export const BookingModal: React.FC = () => {
     } else if (bookingServiceType === 'promotion') {
       basePrice = (activePromo ? activePromo.price : settings.defaultPromoPrice) + (selectedShape?.extraCost || 0) + (selectedLength?.extraCost || 0);
     } else {
-      basePrice = baseLevelPrice + (selectedShape?.extraCost || 0) + (selectedLength?.extraCost || 0);
+      // Pedicure en Gel: solo Nivel de Complejidad + extra del paquete Pedicure/Spa (sin forma/largo).
+      basePrice = isPedicureService
+        ? (baseLevelPrice + pedicureSpaExtra)
+        : (baseLevelPrice + (selectedShape?.extraCost || 0) + (selectedLength?.extraCost || 0));
     }
 
     return basePrice + additionalsTotal + specialScheduleFee + autoRemovalFee;
@@ -509,6 +568,8 @@ export const BookingModal: React.FC = () => {
     selectedShape,
     selectedLength,
     autoRemovalFee,
+    isPedicureService,
+    pedicureSpaExtra,
   ]);
 
   const birthdayDiscount = useMemo(() => {
@@ -790,6 +851,14 @@ export const BookingModal: React.FC = () => {
       removalDetails:
         bookingServiceType === 'removal'
           ? { type: removalType, spaManicure: false }
+          : undefined,
+      pedicureSpaPackage:
+        bookingServiceType === 'custom' && isPedicureService
+          ? {
+              id: selectedPedicureSpaPackage.id,
+              title: selectedPedicureSpaPackage.title,
+              extraPrice: Number(selectedPedicureSpaPackage.extraPrice) || 0,
+            }
           : undefined,
       date: selectedDate,
       timeSlot: selectedSlot,
@@ -1452,7 +1521,9 @@ export const BookingModal: React.FC = () => {
                           setCustomConfig((prev) => ({
                             ...prev,
                             level: lvl.id,
-                            calculatedPrice: lvl.price + (selectedShape?.extraCost || 0) + (selectedLength?.extraCost || 0),
+                            calculatedPrice: isPedicureService
+                              ? (lvl.price + pedicureSpaExtra)
+                              : (lvl.price + (selectedShape?.extraCost || 0) + (selectedLength?.extraCost || 0)),
                           }))
                         }
                         className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
@@ -1475,6 +1546,68 @@ export const BookingModal: React.FC = () => {
                   </div>
                 </div>
               ) : null}
+
+              {/* Pedicure en Gel: paquetes Pedicure & Spa (solo custom pedicure) */}
+              {bookingServiceType === 'custom' && isPedicureService && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]">
+                      Paquetes de Pedicure & Spa:
+                    </label>
+                    <span className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704]/70">
+                      Elige una opción
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5">
+                    {pedicureSpaPackages.map((pkg) => {
+                      const isSelected = selectedPedicureSpaPackageId === pkg.id;
+                      const extra = Number(pkg.extraPrice) || 0;
+                      return (
+                        <button
+                          key={pkg.id}
+                          type="button"
+                          onClick={() => setSelectedPedicureSpaPackageId(pkg.id)}
+                          className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                            isSelected
+                              ? 'border-[#5D3704] bg-[#F5EBE1] ring-2 ring-[#5D3704]/35 shadow-sm'
+                              : 'border-[#5D3704]/20 bg-white/75 hover:bg-[#F5EBE1]/60'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-['Cinzel'] font-bold text-xs sm:text-[13px] text-[#5D3704]">
+                                  {pkg.title}
+                                </span>
+                                {isSelected && (
+                                  <span className="text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#5D3704] text-[#FDF8F3]">
+                                    Seleccionado
+                                  </span>
+                                )}
+                              </div>
+                              <p className="font-['Marcellus'] text-[11px] sm:text-xs text-[#5D3704]/80 leading-relaxed mt-1.5">
+                                {pkg.desc}
+                              </p>
+                            </div>
+                            <span className={`shrink-0 text-[10px] sm:text-[11px] font-mono font-bold px-2.5 py-1 rounded-full border ${
+                              isSelected
+                                ? 'bg-white text-[#5D3704] border-[#5D3704]/30'
+                                : 'bg-[#FDF8F3] text-[#5D3704]/80 border-[#5D3704]/15'
+                            }`}>
+                              {extra > 0 ? `+ S/ ${extra}` : 'Incluido (+ S/ 0)'}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <p className="text-[10px] font-['Marcellus'] text-[#5D3704]/65 leading-relaxed">
+                    * El total se calcula como: Nivel de complejidad + extra del paquete seleccionado + servicios adicionales.
+                  </p>
+                </div>
+              )}
 
               {/* PROMO 2x1: SELECCIÓN COMPACTA PARA CLIENTA 1 Y CLIENTA 2 */}
               {isTwoForOne && (
@@ -2390,6 +2523,17 @@ export const BookingModal: React.FC = () => {
                   <span>Fecha y Hora:</span>
                   <span className="font-bold">{confirmedApt?.date || ''} · {confirmedApt?.timeSlot || ''}</span>
                 </div>
+                {confirmedApt?.pedicureSpaPackage && (
+                  <div className="flex justify-between gap-3">
+                    <span>Pedicure & Spa:</span>
+                    <span className="font-bold text-right">
+                      {confirmedApt.pedicureSpaPackage.title}
+                      {(Number(confirmedApt.pedicureSpaPackage.extraPrice) || 0) > 0
+                        ? ` (+S/. ${Number(confirmedApt.pedicureSpaPackage.extraPrice).toFixed(2)})`
+                        : ' (Incluido)'}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span>Total Estimado:</span>
                   <span className="font-bold font-mono">S/. {(confirmedApt?.totalPrice ?? finalPrice ?? 0).toFixed(2)}</span>
@@ -2549,6 +2693,14 @@ export const BookingModal: React.FC = () => {
                             totalPrice: finalPrice,
                             depositRequired,
                             additionals: selectedAdditionals,
+                            pedicureSpaPackage:
+                              bookingServiceType === 'custom' && isPedicureService
+                                ? {
+                                    id: selectedPedicureSpaPackage.id,
+                                    title: selectedPedicureSpaPackage.title,
+                                    extraPrice: Number(selectedPedicureSpaPackage.extraPrice) || 0,
+                                  }
+                                : undefined,
                             notes: notes.trim() || undefined,
                           });
                         }

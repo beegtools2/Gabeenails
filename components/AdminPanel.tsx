@@ -30,6 +30,7 @@ import {
   DEFAULT_CATBEE_CONFIG,
   INITIAL_CATBEE_KNOWLEDGE,
   REMOVAL_SERVICE_OPTIONS,
+  PEDICURE_SPA_PACKAGES,
   NAIL_SHAPES,
   NAIL_LENGTHS,
   DEFAULT_PROMO_DETAILS_TITLE,
@@ -941,6 +942,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     levelComplexDesc: string;
     featuredInCarousel: boolean;
     removalOptions: RemovalServiceOption[];
+    pedicureSpaPackages: { id: string; title: string; extraPrice: number; desc: string }[];
   }>({
     title: '',
     tag: 'Tips Completos de Gel',
@@ -959,6 +961,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     levelComplexPrice: 100,
     levelComplexDesc: 'Relieves 3D/4D de autor, cromo extremo, pedrería y texturas.',
     removalOptions: REMOVAL_SERVICE_OPTIONS,
+    pedicureSpaPackages: PEDICURE_SPA_PACKAGES.map((p) => ({ ...p })),
   });
 
   // Settings Form State
@@ -2306,6 +2309,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         levelComplexPrice: itemToEdit.levelComplexPrice !== undefined ? itemToEdit.levelComplexPrice : 100,
         levelComplexDesc: itemToEdit.levelComplexDesc || 'Relieves 3D/4D de autor, cromo extremo, pedrería y texturas.',
         removalOptions: itemToEdit.removalOptions && itemToEdit.removalOptions.length > 0 ? itemToEdit.removalOptions : REMOVAL_SERVICE_OPTIONS,
+        pedicureSpaPackages: (itemToEdit.pedicureSpaPackages && itemToEdit.pedicureSpaPackages.length > 0 ? itemToEdit.pedicureSpaPackages : PEDICURE_SPA_PACKAGES).map((p, idx) => ({
+          id: String((p as any)?.id || PEDICURE_SPA_PACKAGES[idx]?.id || `pedicure_pkg_${idx + 1}`),
+          title: String((p as any)?.title || PEDICURE_SPA_PACKAGES[idx]?.title || ''),
+          extraPrice: Number.isFinite(Number((p as any)?.extraPrice)) ? Number((p as any)?.extraPrice) : Number(PEDICURE_SPA_PACKAGES[idx]?.extraPrice || 0),
+          desc: String((p as any)?.desc ?? PEDICURE_SPA_PACKAGES[idx]?.desc ?? ''),
+        })),
       });
     } else {
       setEditingServiceId(null);
@@ -2327,6 +2336,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         levelComplexPrice: 100,
         levelComplexDesc: 'Relieves 3D/4D de autor, cromo extremo, pedrería y texturas.',
         removalOptions: REMOVAL_SERVICE_OPTIONS,
+        pedicureSpaPackages: PEDICURE_SPA_PACKAGES.map((p) => ({ ...p })),
       });
     }
     setShowServiceModal(true);
@@ -2358,6 +2368,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         levelComplexPrice: Number(serviceForm.levelComplexPrice) || 0,
         levelComplexDesc: serviceForm.levelComplexDesc.trim(),
         removalOptions: serviceForm.removalOptions,
+        pedicureSpaPackages: (serviceForm.pedicureSpaPackages || []).map((p, idx) => ({
+          id: String(p.id || `pedicure_pkg_${idx + 1}`),
+          title: String(p.title || '').trim(),
+          extraPrice: Number(p.extraPrice) || 0,
+          desc: String(p.desc || '').trim(),
+        })),
         updatedAt: new Date().toISOString(),
       });
       triggerToast('✓ Servicio y tarifas por nivel modificados correctamente.');
@@ -2380,6 +2396,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
         levelComplexPrice: Number(serviceForm.levelComplexPrice) || 100,
         levelComplexDesc: serviceForm.levelComplexDesc.trim(),
         removalOptions: serviceForm.removalOptions,
+        pedicureSpaPackages: (serviceForm.pedicureSpaPackages || []).map((p, idx) => ({
+          id: String(p.id || `pedicure_pkg_${idx + 1}`),
+          title: String(p.title || '').trim(),
+          extraPrice: Number(p.extraPrice) || 0,
+          desc: String(p.desc || '').trim(),
+        })),
         updatedAt: new Date().toISOString(),
       });
       triggerToast('✓ Nuevo servicio grabado con sus tarifas por nivel.');
@@ -2404,6 +2426,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     setServiceForm((p) => ({
       ...p,
       removalOptions: (p.removalOptions || []).map((o) => (o.id === id ? { ...o, ...patch } : o)),
+    }));
+  };
+
+  const updatePedicureSpaPackage = (id: string, patch: Partial<{ title: string; extraPrice: number; desc: string }>) => {
+    setServiceForm((p) => ({
+      ...p,
+      pedicureSpaPackages: (p.pedicureSpaPackages || []).map((pkg) => (pkg.id === id ? { ...pkg, ...patch } : pkg)),
     }));
   };
 
@@ -8448,8 +8477,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                 />
               </div>
 
-              {/* Tarifas: interfaz dedicada para RETIRO DE SISTEMA Y SPA / niveles para los demás servicios */}
-              {editingServiceId && (servicesCatalog.find((s) => s.id === editingServiceId)?.title || '').toLowerCase().includes('retiro') ? (
+              {/* Tarifas: interfaz dedicada para RETIRO DE SISTEMA Y SPA / paquetes de Pedicure / niveles para los demás servicios */}
+              {(() => {
+                const editingService = editingServiceId ? servicesCatalog.find((s) => s.id === editingServiceId) : null;
+                const isEditingRetiro = !!editingServiceId && (((editingService?.title || '').toLowerCase().includes('retiro')) || editingServiceId === 'retiro_sistema');
+                const isEditingPedicure = !!editingServiceId && (((editingService?.title || '').toLowerCase().includes('pedicure en gel')) || editingServiceId === 'pedicure_gel' || (serviceForm.title || '').toLowerCase().includes('pedicure en gel'));
+                return isEditingRetiro;
+              })() ? (
                 <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#E5DAC8] space-y-4">
                   <div className="flex items-center gap-2 border-b border-[#E8DEC9] pb-2">
                     <Sparkles className="w-4 h-4 text-[#C89D3C]" />
@@ -8576,6 +8610,61 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                   </div>
                 </div>
               ) : (
+              <>
+              {(() => {
+                const editingService = editingServiceId ? servicesCatalog.find((s) => s.id === editingServiceId) : null;
+                const isEditingPedicure = !!editingServiceId && (((editingService?.title || '').toLowerCase().includes('pedicure en gel')) || editingServiceId === 'pedicure_gel' || (serviceForm.title || '').toLowerCase().includes('pedicure en gel'));
+                return isEditingPedicure;
+              })() && (
+                <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#E5DAC8] space-y-4">
+                  <div className="flex items-center gap-2 border-b border-[#E8DEC9] pb-2">
+                    <Sparkles className="w-4 h-4 text-[#C89D3C]" />
+                    <span className="font-['Cinzel'] font-bold text-xs text-[#5D3704] uppercase">
+                      Paquetes de Pedicure & Spa (Modal de Reserva)
+                    </span>
+                  </div>
+                  <p className="text-[10px] font-['Marcellus'] text-[#7A6655] -mt-2">
+                    Configura el nombre, monto adicional y descripción de cada paquete. El paquete "Essential" puede quedar en S/ 0 (incluido).
+                  </p>
+                  <div className="space-y-2.5">
+                    {(serviceForm.pedicureSpaPackages || []).map((pkg, idx) => (
+                      <div key={pkg.id || idx} className="p-3 bg-white rounded-xl border border-[#DFD1BD] space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-[1fr_140px] gap-2">
+                          <div>
+                            <label className="block text-[10px] font-semibold text-[#5D3704] mb-0.5">Nombre del Paquete *</label>
+                            <input
+                              type="text"
+                              value={pkg.title}
+                              onChange={(e) => updatePedicureSpaPackage(pkg.id, { title: e.target.value })}
+                              className="w-full p-2 text-xs border border-[#DDD1BF] rounded-lg font-['Cinzel'] font-bold text-[#5D3704]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-semibold text-[#5D3704] mb-0.5">Monto Adicional (S/.) *</label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={pkg.extraPrice}
+                              onChange={(e) => updatePedicureSpaPackage(pkg.id, { extraPrice: Number(e.target.value) })}
+                              className="w-full p-2 text-xs border border-[#DDD1BF] rounded-lg font-mono font-bold text-[#5D3704]"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-[#5D3704] mb-0.5">Descripción *</label>
+                          <textarea
+                            rows={2}
+                            value={pkg.desc}
+                            onChange={(e) => updatePedicureSpaPackage(pkg.id, { desc: e.target.value })}
+                            className="w-full p-2 text-xs border border-[#DDD1BF] rounded-lg text-[#5D3704] font-['Marcellus']"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#E5DAC8] space-y-3.5">
                 <div className="flex items-center gap-2 border-b border-[#E8DEC9] pb-2">
                   <Sparkles className="w-4 h-4 text-[#C89D3C]" />
@@ -8697,6 +8786,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                   </div>
                 </div>
               </div>
+              </>
               )}
 
               <div className="flex items-center gap-2 pt-1">
