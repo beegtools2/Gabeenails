@@ -139,6 +139,13 @@ export interface RemovalConfig {
   spaManicure: boolean;
 }
 
+export interface PedicureSpaPackage {
+  id: string;
+  title: string;
+  extraPrice: number;
+  desc: string;
+}
+
 export type AppointmentStatus = 'pending_deposit' | 'confirmed' | 'completed' | 'cancelled';
 
 export interface Appointment {
@@ -163,6 +170,11 @@ export interface Appointment {
   };
   customDetails?: CustomServiceConfig;
   removalDetails?: RemovalConfig;
+  pedicureSpaPackage?: {
+    id: string;
+    title: string;
+    extraPrice: number;
+  };
   date: string;
   timeSlot: string;
   isSpecialSchedule?: boolean;
@@ -303,6 +315,7 @@ export interface ServiceItem {
   levelComplexPrice?: number;
   levelComplexDesc?: string;
   removalOptions?: RemovalServiceOption[];
+  pedicureSpaPackages?: PedicureSpaPackage[];
   updatedAt?: string;
 }
 
