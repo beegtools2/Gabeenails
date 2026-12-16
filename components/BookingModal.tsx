@@ -258,6 +258,10 @@ export const BookingModal: React.FC = () => {
     };
   }, [pedicureSpaPackages, selectedPedicureSpaPackageId]);
 
+  const pedicureSpaExtra = (bookingServiceType === 'custom' && isPedicureService)
+    ? (Number(selectedPedicureSpaPackage?.extraPrice) || 0)
+    : 0;
+
   // Target Promo Design
   const activePromo = useMemo(() => {
     // Resolver siempre por ID para reflejar de inmediato los cambios guardados en Admin.
@@ -537,10 +541,6 @@ export const BookingModal: React.FC = () => {
 
   // Total price calculation with dynamic additionals and special schedule included
   // Formula: Total Estimado = (Precio Base del Nivel de Complejidad seleccionado) + (Suma de los Adicionales marcados) + (Retiro automático por antigüedad, si aplica)
-  const pedicureSpaExtra = (bookingServiceType === 'custom' && isPedicureService)
-    ? (Number(selectedPedicureSpaPackage?.extraPrice) || 0)
-    : 0;
-
   const totalPrice = useMemo(() => {
     let basePrice = 0;
     if (bookingServiceType === 'removal') {
