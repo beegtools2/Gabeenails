@@ -776,6 +776,27 @@ export const REMOVAL_SERVICE_OPTIONS: RemovalServiceOption[] = [
   },
 ];
 
+export const PEDICURE_SPA_PACKAGES = [
+  {
+    id: 'pedicure_essential',
+    title: 'Pedicure Essential',
+    extraPrice: 0,
+    desc: 'Limpieza, paleteo suave, exfoliación, crema hidratante y esmaltado en gel. (Incluido en el servicio)',
+  },
+  {
+    id: 'pedicure_deluxe',
+    title: 'Pedicure Deluxe',
+    extraPrice: 20,
+    desc: 'Todo lo del Essential + sales relajantes, toallas calientes y masaje.',
+  },
+  {
+    id: 'pedicure_royal_jelly',
+    title: 'Pedicure Royal Jelly Spa',
+    extraPrice: 40,
+    desc: 'Jelly Spa, limpieza profunda, paleteo, exfoliación, mascarilla hidratante, toallas calientes y masaje.',
+  },
+];
+
 export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
   {
     id: 'softgel',
@@ -876,6 +897,27 @@ export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
     levelComplexTitle: 'Complejo (C)',
     levelComplexPrice: 80,
     levelComplexDesc: 'Diseños combinados en todas las uñas.',
+  },
+  {
+    id: 'pedicure_gel',
+    title: 'Pedicure en Gel',
+    tag: 'Pedicure Spa & Gel',
+    priceLabel: 'Desde S/. 60',
+    image: '/assets/aistudio/pedicureengel.jpg',
+    description:
+      'Pedicure profesional con esmaltado en gel de larga duración. Incluye preparación cuidadosa y acabado impecable para pies suaves y elegantes.',
+    active: true,
+    featuredInCarousel: true,
+    levelBasicTitle: 'Sutil (S)',
+    levelBasicPrice: 60,
+    levelBasicDesc: 'Esmaltado en gel liso, unicolor o francés minimalista.',
+    levelModerateTitle: 'Moderado (M)',
+    levelModeratePrice: 80,
+    levelModerateDesc: 'Diseño moderado a mano alzada, detalles sutiles o efectos suaves.',
+    levelComplexTitle: 'Complejo (C)',
+    levelComplexPrice: 100,
+    levelComplexDesc: 'Diseño elaborado, detalles artísticos, pedrería o acabados especiales.',
+    pedicureSpaPackages: PEDICURE_SPA_PACKAGES,
   },
   {
     id: 'retiro_sistema',
