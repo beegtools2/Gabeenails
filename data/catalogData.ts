@@ -901,7 +901,7 @@ export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
   {
     id: 'pedicure_gel',
     title: 'Pedicure en Gel',
-    tag: 'Pedicure Spa & Gel',
+    tag: 'SISTEMA PROFESIONAL',
     priceLabel: 'Desde S/. 60',
     image: '/assets/aistudio/pedicureengel.jpg',
     description:
