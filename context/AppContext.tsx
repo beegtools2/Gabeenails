@@ -500,6 +500,15 @@ const forceCanonicalAistudioImage = (kind: 'promo' | 'service' | 'presson' | 'in
   return null;
 };
 
+const isInvalidOrLocalImage = (value: unknown): boolean => {
+  const v = typeof value === 'string' ? value.trim() : '';
+  if (!v) return true;
+  if (/^(blob:|file:)/i.test(v)) return true;
+  if (/^[a-z]:[\\/]/i.test(v) || /^\\\\/.test(v)) return true;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?\//i.test(v)) return true;
+  return false;
+};
+
 const normalizeCriticalCatalogImage = (kind: 'promo' | 'service' | 'presson' | 'inventory', id: unknown, name: unknown, current: unknown): string => {
   const idNorm = String(id || '').trim().toLowerCase();
   const nameNorm = String(name || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
@@ -511,17 +520,33 @@ const normalizeCriticalCatalogImage = (kind: 'promo' | 'service' | 'presson' | '
     else if ((idNorm.includes('2x1') && idNorm.includes('gel')) || (nameNorm.includes('2x1') && nameNorm.includes('gel'))) forced = '/assets/aistudio/2x1.jpeg';
   } else if (kind === 'service') {
     if (idNorm === 'rubber' || nameNorm === 'rubber') forced = '/assets/aistudio/RUBBER.jpg';
-    else if (idNorm === 'acrilicas' || nameNorm === 'acrilicas') forced = '/assets/aistudio/ACRILICAS.jpeg';
+    else if (idNorm === 'acrilicas' || nameNorm === 'acrilicas' || nameNorm.includes('unas acrilicas')) forced = '/assets/aistudio/ACRILICAS.jpeg';
+    else if (idNorm === 'pedicure_gel' || (nameNorm.includes('pedicure') && nameNorm.includes('gel'))) forced = '/assets/aistudio/pedicureengel.jpg';
   }
 
   const currentStr = typeof current === 'string' ? current.trim() : '';
   const safeCurrent = sanitizeImageUrl(currentStr) || '';
+  const canonical = getAssignedAistudioImage({ id: String(id || ''), name: String(name || ''), kind }) || '';
+  const resolvedCurrent = safeCurrent ? (resolveImageUrl(safeCurrent) || safeCurrent) : '';
+  const resolvedCanonical = canonical ? (resolveImageUrl(canonical) || canonical) : '';
 
-  // Casos cr?ticos reportados: forzar SIEMPRE el asset local exacto para evitar que
-  // site_state (Supabase/localStorage) pise con URL vac?a/antigua/rota.
+  // Mapeo estricto: si existe imagen oficial para el item, forzarla cuando la actual
+  // esta vacia/rota/local/blob/localhost o no coincide con el asset oficial.
   if (forced) return forced;
+  if (canonical) {
+    if (isInvalidOrLocalImage(currentStr) || !resolvedCurrent) return resolvedCanonical || canonical;
+    // Si ya apunta al mismo asset canonico (mismo archivo), normalizar a la ruta canonica.
+    if (resolvedCanonical && resolvedCurrent === resolvedCanonical) return resolvedCanonical;
+    // Para servicios/promos (catalogos estables) forzar canonical para garantizar misma imagen en todos los dispositivos.
+    if (kind === 'service' || kind === 'promo') return resolvedCanonical || canonical;
+    // Para press-on/inventario: conservar imagen valida personalizada; si parece asset aistudio pero no coincide, usar canonical.
+    const isAistudio = /\/assets\/aistudio\//i.test(resolvedCurrent);
+    if (isAistudio) return resolvedCanonical || canonical;
+    return safeCurrent;
+  }
 
-  return safeCurrent || getAssignedAistudioImage({ id: String(id || ''), name: String(name || ''), kind }) || '';
+  if (isInvalidOrLocalImage(currentStr) || !resolvedCurrent) return '';
+  return resolvedCurrent;
 };
 
 const sanitizePromoDesign = (p: PromoDesign): PromoDesign => ({
@@ -530,20 +555,72 @@ const sanitizePromoDesign = (p: PromoDesign): PromoDesign => ({
   gallery: sanitizeImageList((p as any).gallery) || (Array.isArray((p as any).gallery) ? (p as any).gallery.filter((u: any) => typeof u === 'string' && sanitizeImageUrl(u)) : undefined),
 });
 
+const isPedicureGelService = (item: Partial<ServiceItem> | null | undefined): boolean => {
+  const id = String(item?.id || '').trim().toLowerCase();
+  const title = String(item?.title || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const tag = String((item as any)?.tag || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return (
+    id === 'pedicure_gel' ||
+    (title.includes('pedicure') && title.includes('gel')) ||
+    tag.includes('pedicure spa')
+  );
+};
+
+const dedupeServicesCatalog = (items: ServiceItem[]): ServiceItem[] => {
+  const out: ServiceItem[] = [];
+  let pedicureIndex = -1;
+  for (const raw of items || []) {
+    if (!raw) continue;
+    const item = sanitizeServiceItem(raw);
+    if (isPedicureGelService(item)) {
+      const canonical = sanitizeServiceItem({
+        ...item,
+        id: 'pedicure_gel',
+        title: 'Pedicure en Gel',
+        tag: 'SISTEMA PROFESIONAL',
+        image: '/assets/aistudio/pedicureengel.jpg',
+      });
+      if (pedicureIndex === -1) {
+        pedicureIndex = out.length;
+        out.push(canonical);
+      } else {
+        const prev = out[pedicureIndex];
+        out[pedicureIndex] = sanitizeServiceItem({
+          ...prev,
+          ...canonical,
+          id: 'pedicure_gel',
+          title: 'Pedicure en Gel',
+          tag: 'SISTEMA PROFESIONAL',
+          image: '/assets/aistudio/pedicureengel.jpg',
+          active: prev.active ?? canonical.active,
+          featuredInCarousel: prev.featuredInCarousel ?? canonical.featuredInCarousel,
+          updatedAt: (Date.parse(String(canonical.updatedAt || '')) || 0) >= (Date.parse(String(prev.updatedAt || '')) || 0)
+            ? canonical.updatedAt
+            : prev.updatedAt,
+        });
+      }
+      continue;
+    }
+    const existingIdx = out.findIndex((x) => x.id === item.id);
+    if (existingIdx >= 0) out[existingIdx] = item;
+    else out.push(item);
+  }
+  return out;
+};
+
 const sanitizeServiceItem = (s: ServiceItem): ServiceItem => {
   const base: ServiceItem = {
     ...s,
     image: normalizeCriticalCatalogImage('service', s.id, s.title, s.image),
   };
-  // Fuente única: el servicio de retiro debe llevar siempre removalOptions editables (snapshot/Supabase).
+  // Fuente unica: el servicio de retiro debe llevar siempre removalOptions editables (snapshot/Supabase).
   const isRemovalService = base.id === 'retiro_sistema' || (base.title || '').toLowerCase().includes('retiro');
   if (isRemovalService && (!Array.isArray(base.removalOptions) || base.removalOptions.length === 0)) {
     return { ...base, removalOptions: REMOVAL_SERVICE_OPTIONS.map((o) => ({ ...o })) };
   }
 
-  // Pedicure en Gel: imagen por defecto solo si viene vacía (respetar imagen guardada desde /admin)
-  // y paquetes de pedicure/spa por defecto si faltan.
-  const isPedicureGel = base.id === 'pedicure_gel' || (base.title || '').toLowerCase().includes('pedicure en gel');
+  // Pedicure en Gel: identidad canonica (una sola tarjeta) + foto real oficial.
+  const isPedicureGel = isPedicureGelService(base);
   if (isPedicureGel) {
     const defaultImage = '/assets/aistudio/pedicureengel.jpg';
     const normalizedPackages = (Array.isArray(base.pedicureSpaPackages) && base.pedicureSpaPackages.length > 0)
@@ -559,7 +636,11 @@ const sanitizeServiceItem = (s: ServiceItem): ServiceItem => {
       : PEDICURE_SPA_PACKAGES.map((p) => ({ ...p }));
     return {
       ...base,
-      image: base.image || defaultImage,
+      id: 'pedicure_gel',
+      title: 'Pedicure en Gel',
+      tag: 'SISTEMA PROFESIONAL',
+      priceLabel: base.priceLabel || 'Desde S/. 60',
+      image: defaultImage,
       pedicureSpaPackages: normalizedPackages,
     };
   }
@@ -601,12 +682,12 @@ const mergeServicesCatalogById = (
     const fallback = winner === item ? current : item;
     byId.set(item.id, sanitizeServiceItem({ ...fallback, ...winner, id: item.id }));
   }
-  return Array.from(byId.values());
+  return dedupeServicesCatalog(Array.from(byId.values()));
 };
 
 const sanitizePressOnItem = (p: PressOnItem): PressOnItem => ({
   ...p,
-  image: sanitizeImageUrl(p.image) || getAssignedAistudioImage({ id: p.id, name: p.name, kind: 'presson' }) || '',
+  image: normalizeCriticalCatalogImage('presson', p.id, p.name, p.image),
   gallery: sanitizeImageList((p as any).gallery),
 });
 
@@ -1899,7 +1980,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     unsubs.push(
       subscribeToServicesCatalog((services) => {
         if (isSupabaseStateConfigured()) return;
-        const filtered = filterByDeletedIds((services || []).map(sanitizeServiceItem), deletedServiceIdsRef.current);
+        const filtered = dedupeServicesCatalog(filterByDeletedIds((services || []).map(sanitizeServiceItem), deletedServiceIdsRef.current));
         setServicesCatalog((prev) => {
           if (!shouldApplyCatalogSnapshot(services, filtered, deletedServiceIdsRef.current, prev)) return prev;
           safeSetLocalStorage(SERVICES_CATALOG_STORAGE_KEY, JSON.stringify(filtered));
@@ -2553,7 +2634,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           merged.push(sanitizeServiceItem(def));
         }
       }
-      return merged;
+      return dedupeServicesCatalog(merged);
     };
     try {
       const saved = localStorage.getItem(SERVICES_CATALOG_STORAGE_KEY);
