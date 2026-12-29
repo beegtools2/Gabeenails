@@ -29,7 +29,7 @@ import { BirthdayDiscountButton } from './BirthdayDiscountButton';
 import { calculateBirthdayDiscount } from '../utils/birthdayDiscountUtils';
 import { OperationCodeInput } from './OperationCodeInput';
 import { validateOperationCode } from '../utils/validationUtils';
-import { resolveImageUrl, handleImageError, IMAGE_FALLBACK_DATA_URI } from '../utils/imageUtils';
+import { resolveImageUrl, handleImageError, IMAGE_FALLBACK_DATA_URI, getAssignedAistudioImage } from '../utils/imageUtils';
 import {
   renderWhatsAppTemplate,
   getWhatsAppTemplate,
