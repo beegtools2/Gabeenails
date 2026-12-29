@@ -903,7 +903,7 @@ export const INITIAL_SERVICES_CATALOG: ServiceItem[] = [
     title: 'Pedicure en Gel',
     tag: 'SISTEMA PROFESIONAL',
     priceLabel: 'Desde S/. 60',
-    image: '/assets/aistudio/pedicureengel.jpg',
+    image: '/assets/aistudio/pedicureengel.jpeg',
     description:
       'Pedicure profesional con esmaltado en gel de larga duración. Incluye preparación cuidadosa y acabado impecable para pies suaves y elegantes.',
     active: true,
