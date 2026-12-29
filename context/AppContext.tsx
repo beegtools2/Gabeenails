@@ -521,7 +521,7 @@ const normalizeCriticalCatalogImage = (kind: 'promo' | 'service' | 'presson' | '
   } else if (kind === 'service') {
     if (idNorm === 'rubber' || nameNorm === 'rubber') forced = '/assets/aistudio/RUBBER.jpg';
     else if (idNorm === 'acrilicas' || nameNorm === 'acrilicas' || nameNorm.includes('unas acrilicas')) forced = '/assets/aistudio/ACRILICAS.jpeg';
-    else if (idNorm === 'pedicure_gel' || (nameNorm.includes('pedicure') && nameNorm.includes('gel'))) forced = '/assets/aistudio/pedicureengel.jpg';
+    else if (idNorm === 'pedicure_gel' || (nameNorm.includes('pedicure') && nameNorm.includes('gel'))) forced = '/assets/aistudio/pedicureengel.jpeg';
   }
 
   const currentStr = typeof current === 'string' ? current.trim() : '';
@@ -578,7 +578,7 @@ const dedupeServicesCatalog = (items: ServiceItem[]): ServiceItem[] => {
         id: 'pedicure_gel',
         title: 'Pedicure en Gel',
         tag: 'SISTEMA PROFESIONAL',
-        image: '/assets/aistudio/pedicureengel.jpg',
+        image: '/assets/aistudio/pedicureengel.jpeg',
       });
       if (pedicureIndex === -1) {
         pedicureIndex = out.length;
@@ -591,7 +591,7 @@ const dedupeServicesCatalog = (items: ServiceItem[]): ServiceItem[] => {
           id: 'pedicure_gel',
           title: 'Pedicure en Gel',
           tag: 'SISTEMA PROFESIONAL',
-          image: '/assets/aistudio/pedicureengel.jpg',
+          image: '/assets/aistudio/pedicureengel.jpeg',
           active: prev.active ?? canonical.active,
           featuredInCarousel: prev.featuredInCarousel ?? canonical.featuredInCarousel,
           updatedAt: (Date.parse(String(canonical.updatedAt || '')) || 0) >= (Date.parse(String(prev.updatedAt || '')) || 0)
@@ -622,7 +622,7 @@ const sanitizeServiceItem = (s: ServiceItem): ServiceItem => {
   // Pedicure en Gel: identidad canonica (una sola tarjeta) + foto real oficial.
   const isPedicureGel = isPedicureGelService(base);
   if (isPedicureGel) {
-    const defaultImage = '/assets/aistudio/pedicureengel.jpg';
+    const defaultImage = '/assets/aistudio/pedicureengel.jpeg';
     const normalizedPackages = (Array.isArray(base.pedicureSpaPackages) && base.pedicureSpaPackages.length > 0)
       ? base.pedicureSpaPackages.map((p, idx) => {
           const fallback = PEDICURE_SPA_PACKAGES[idx] || PEDICURE_SPA_PACKAGES[0];
