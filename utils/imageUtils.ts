@@ -72,7 +72,7 @@ const AISTUDIO_REAL_FILES = [
   "SOFTGEL.jpeg",
   "SOFTGEL1.jpeg",
   "yape.jpg",
-  "pedicureengel.jpg",
+  "pedicureengel.jpeg",
 ] as const;
 
 const AISTUDIO_BY_LOWER = new Map(AISTUDIO_REAL_FILES.map((name) => [name.toLowerCase(), name]));
@@ -83,12 +83,12 @@ const BROKEN_IMAGE_URL_MAP: Record<string, string> = {};
 
 const AISTUDIO_ALIAS_BY_LOWER: Record<string, string> = {
   // Variantes/typos -> archivo real exacto en public/assets/aistudio
-  'pedicure en gel.jpg': 'pedicureengel.jpg',
-  'pedicure en gel.jpeg': 'pedicureengel.jpg',
-  'pedicureengel.jpeg': 'pedicureengel.jpg',
-  'pedicureengel.jpg': 'pedicureengel.jpg',
-  'pedicure.jpg': 'pedicureengel.jpg',
-  'pedicure.jpeg': 'pedicureengel.jpg',
+  'pedicure en gel.jpg': 'pedicureengel.jpeg',
+  'pedicure en gel.jpeg': 'pedicureengel.jpeg',
+  'pedicureengel.jpeg': 'pedicureengel.jpeg',
+  'pedicureengel.jpeg': 'pedicureengel.jpeg',
+  'pedicure.jpg': 'pedicureengel.jpeg',
+  'pedicure.jpeg': 'pedicureengel.jpeg',
   'luxury nails.jpeg': 'LUXURY.jpeg',
   'luxury nails.jpg': 'LUXURY.jpeg',
   'sky blue flowers.jpeg': 'SKYBLUE.jpeg',
@@ -199,7 +199,7 @@ const ASSIGNED_AISTUDIO_BY_SERVICE_ID: Record<string, string> = {
   rubber: '/assets/aistudio/RUBBER.jpg',
   esmaltado_gel: '/assets/aistudio/ESMALTADOENGEL.jpeg',
   retiro_sistema: '/assets/aistudio/RETIRO.jpeg',
-  pedicure_gel: '/assets/aistudio/pedicureengel.jpg',
+  pedicure_gel: '/assets/aistudio/pedicureengel.jpeg',
 };
 
 const ASSIGNED_AISTUDIO_BY_NAME: Array<{ test: (n: string) => boolean; src: string }> = [
@@ -209,8 +209,8 @@ const ASSIGNED_AISTUDIO_BY_NAME: Array<{ test: (n: string) => boolean; src: stri
   { test: (n) => n.includes('softgel') || n.includes('soft gel'), src: '/assets/aistudio/SOFTGEL1.jpeg' },
   // Rubber (servicio) usa su foto real de Rubber (no Acrilicas). Excluye promos 2x1 Rubber.
   { test: (n) => n === 'rubber' || (n.includes('rubber') && !n.includes('2x1') && !n.includes('promo')), src: '/assets/aistudio/RUBBER.jpg' },
-  { test: (n) => n.includes('pedicure') && n.includes('gel'), src: '/assets/aistudio/pedicureengel.jpg' },
-  { test: (n) => n.includes('pedicure'), src: '/assets/aistudio/pedicureengel.jpg' },
+  { test: (n) => n.includes('pedicure') && n.includes('gel'), src: '/assets/aistudio/pedicureengel.jpeg' },
+  { test: (n) => n.includes('pedicure'), src: '/assets/aistudio/pedicureengel.jpeg' },
   { test: (n) => n.includes('esmaltado'), src: '/assets/aistudio/ESMALTADOENGEL.jpeg' },
   { test: (n) => n.includes('retiro'), src: '/assets/aistudio/RETIRO.jpeg' },
   { test: (n) => n.includes('pink') && n.includes('y2k'), src: '/assets/aistudio/2KNAILS.jpeg' },
