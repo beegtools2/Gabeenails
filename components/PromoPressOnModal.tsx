@@ -156,6 +156,8 @@ export const PromoPressOnModal: React.FC = () => {
   }, [includedKitKey]);
 
   const isDuoPressOn = selectedPromoPressOnDesign?.pressOnStructure === 'duo';
+  // Flujo nuevo unificado (cantidad/pares) para Promo Press On no-duo legacy
+  const isQuantityPromoFlow = !isDuoPressOn;
 
   const duoDesignOptions = useMemo(() => {
     if (!selectedPromoPressOnDesign || !isDuoPressOn) return [];
@@ -174,6 +176,19 @@ export const PromoPressOnModal: React.FC = () => {
     });
   }, [promoDesigns, selectedPromoPressOnDesign, isDuoPressOn]);
 
+  // Diseños participantes para la Promo Press On (cantidad/pares). Incluye el diseño actual.
+  const participatingPressOnDesigns = useMemo(() => {
+    const all = (promoDesigns || []).filter((design) => {
+      const isPressOn = design.category === 'press_on' || (design.collection || '').toLowerCase().includes('press on');
+      return isPressOn && design.active !== false;
+    });
+    // asegurar que el diseño seleccionado esté disponible como opción
+    if (selectedPromoPressOnDesign && !all.some((d) => d.id === selectedPromoPressOnDesign.id)) {
+      return [selectedPromoPressOnDesign, ...all];
+    }
+    return all;
+  }, [promoDesigns, selectedPromoPressOnDesign]);
+
   const [step, setStep] = useState<StepType>(1);
 
   // Form selections (Strictly size and additionals; tip and length selectors removed as requested)
@@ -182,6 +197,9 @@ export const PromoPressOnModal: React.FC = () => {
     { designId: '', size: '' },
     { designId: '', size: '' },
   ]);
+  // Nueva promo Press On (cantidad + pares): 1,2,3,4,5... sets
+  const [quantity, setQuantity] = useState<number>(1);
+  const [setSelections, setSetSelections] = useState<DuoSetSelection[]>([{ designId: '', size: '' }]);
   const [selectedAdditionals, setSelectedAdditionals] = useState<string[]>([]);
   const [isAccordionOpen, setIsAccordionOpen] = useState(false);
   const [showSizeChart, setShowSizeChart] = useState(false);
@@ -210,6 +228,8 @@ export const PromoPressOnModal: React.FC = () => {
   const [confirmedOrderCode, setConfirmedOrderCode] = useState('');
   const [paymentOperationNumber, setPaymentOperationNumber] = useState('');
   const [isZoomOpen, setIsZoomOpen] = useState(false);
+  const [zoomImageSrc, setZoomImageSrc] = useState<string>('');
+  const [zoomImageTitle, setZoomImageTitle] = useState<string>('');
 
   // 20-minute reservation timer state (1200 seconds)
   const [timerSeconds, setTimerSeconds] = useState(1200);
@@ -244,6 +264,8 @@ export const PromoPressOnModal: React.FC = () => {
       { designId: '', size: '' },
       { designId: '', size: '' },
     ]);
+    setQuantity(1);
+    setSetSelections([{ designId: '', size: '' }]);
     setSelectedAdditionals([]);
     setIsAccordionOpen(false);
     setShowSizeChart(false);
@@ -297,6 +319,8 @@ export const PromoPressOnModal: React.FC = () => {
         { designId: '', size: '' },
         { designId: '', size: '' },
       ]);
+      setQuantity(1);
+      setSetSelections([{ designId: selectedPromoPressOnDesign.id, size: '' }]);
       setSelectedAdditionals([]);
       setApplyBirthdayDiscount(false);
       setDeliveryType('studio');
@@ -364,6 +388,14 @@ export const PromoPressOnModal: React.FC = () => {
         isDuoSetSizeAvailable(index as 0 | 1, selection.size as SizeType)
     );
 
+  const quantitySelectionsComplete =
+    isQuantityPromoFlow &&
+    setSelections.length === quantity &&
+    setSelections.every((selection) => {
+      const d = getSetDesign(selection);
+      return !!d && !!selection.size && isSizeAvailableForDesign(d, selection.size as SizeType);
+    });
+
   const updateDuoDesign = (setIndex: 0 | 1, designId: string) => {
     setDuoSelections((prev) =>
       prev.map((selection, index) => (index === setIndex ? { designId, size: '' } : selection))
@@ -376,6 +408,31 @@ export const PromoPressOnModal: React.FC = () => {
     );
   };
 
+  const clampQuantity = (n: number) => Math.max(1, Math.min(20, Math.floor(Number(n) || 1)));
+  const updateQuantity = (next: number) => {
+    const q = clampQuantity(next);
+    setQuantity(q);
+    setSetSelections((prev) => {
+      const nextArr = [...prev];
+      if (nextArr.length < q) {
+        for (let i = nextArr.length; i < q; i++) {
+          nextArr.push({ designId: selectedPromoPressOnDesign?.id || participatingPressOnDesigns[0]?.id || '', size: '' });
+        }
+      } else if (nextArr.length > q) {
+        nextArr.length = q;
+      }
+      return nextArr;
+    });
+  };
+  const updateSetDesign = (index: number, designId: string) => {
+    setSetSelections((prev) => prev.map((s, i) => (i === index ? { ...s, designId } : s)));
+  };
+  const updateSetSize = (index: number, size: SizeType) => {
+    setSetSelections((prev) => prev.map((s, i) => (i === index ? { ...s, size } : s)));
+  };
+  const getSetDesign = (selection: DuoSetSelection) =>
+    participatingPressOnDesigns.find((d) => d.id === selection.designId) || selectedPromoPressOnDesign || null;
+
   // Additionals total
   const additionalsTotal = useMemo(() => {
     return selectedAdditionals.reduce((sum, id) => {
@@ -384,16 +441,26 @@ export const PromoPressOnModal: React.FC = () => {
     }, 0);
   }, [selectedAdditionals, pressOnAdditionals]);
 
-  // Base promo price strictly from promo design
-  const basePromoPrice = selectedPromoPressOnDesign?.price || 0;
+  // Precios Promo Press On (configurables en admin)
+  const unitPrice = Math.max(0, Number(selectedPromoPressOnDesign?.price ?? 45) || 45);
+  const pairPrice = Math.max(0, Number((selectedPromoPressOnDesign as any)?.pairPrice ?? 80) || 80);
+  const pairsCount = Math.floor(quantity / 2);
+  const singlesCount = quantity % 2;
+  const promoSetsTotal = (pairsCount * pairPrice) + (singlesCount * unitPrice);
 
-  // Calculated subtotal before discount (Duo es un paquete cerrado a precio único)
+  // Base promo price (legacy name usado en UI): en flujo cantidad usa fórmula de pares.
+  const basePromoPrice = isQuantityPromoFlow ? promoSetsTotal : (selectedPromoPressOnDesign?.price || 0);
+
+  // Calculated subtotal before discount
   const calculatedTotal = useMemo(() => {
-    // Los adicionales se suman también al Pack Duo 2x1.
-    return basePromoPrice + additionalsTotal;
-  }, [basePromoPrice, additionalsTotal]);
+    if (isQuantityPromoFlow) {
+      return promoSetsTotal + additionalsTotal;
+    }
+    // Duo legacy: paquete cerrado + adicionales
+    return (selectedPromoPressOnDesign?.price || 0) + additionalsTotal;
+  }, [isQuantityPromoFlow, promoSetsTotal, additionalsTotal, selectedPromoPressOnDesign?.price]);
 
-  // Birthday discount calculation
+  // Birthday discount calculation (no aplicar en duo legacy)
   const birthdayDiscount = useMemo(() => {
     if (isDuoPressOn || !applyBirthdayDiscount || !currentUser?.roulettePrize) {
       return { discountAmount: 0, label: '', isGratis: false, percentage: 0 };
@@ -439,13 +506,23 @@ export const PromoPressOnModal: React.FC = () => {
 
   if (!isPromoPressOnModalOpen || !selectedPromoPressOnDesign) return null;
 
+  const quantitySetsSummaryLines = setSelections.map((sel, idx) => {
+    const d = getSetDesign(sel);
+    return `Set ${idx + 1}: ${d?.title || 'Diseño'} (Talla ${sel.size || 'N/A'})`;
+  });
+  const quantitySetsSummaryText = quantitySetsSummaryLines.join(' | ');
+
   const orderSetName = isDuoPressOn
     ? `Press on Duo · Set 1: ${duoSetDesigns[0]?.title || 'N/A'} (Talla ${duoSelections[0].size || 'N/A'}) + Set 2: ${duoSetDesigns[1]?.title || 'N/A'} (Talla ${duoSelections[1].size || 'N/A'}) · Incluye ${includedKitInfo.duoLabel}`
-    : selectedPromoPressOnDesign.title;
+    : (isQuantityPromoFlow
+      ? `Promo Press On (${quantity} set${quantity === 1 ? '' : 's'}) · ${quantitySetsSummaryText}`
+      : selectedPromoPressOnDesign.title);
   const orderSizeText = isDuoPressOn
     ? `Set 1: ${duoSelections[0].size || 'N/A'} · Set 2: ${duoSelections[1].size || 'N/A'}`
-    : selectedSize || 'N/A';
-  const orderKitText = isDuoPressOn ? includedKitInfo.duoLabel : includedKitInfo.label;
+    : (isQuantityPromoFlow ? quantitySetsSummaryText : (selectedSize || 'N/A'));
+  const orderKitText = isDuoPressOn
+    ? includedKitInfo.duoLabel
+    : (isQuantityPromoFlow ? `${quantity}x ${includedKitInfo.label}` : includedKitInfo.label);
 
   const copyToClipboard = (text: string, field: string) => {
     navigator.clipboard.writeText(text);
@@ -468,6 +545,15 @@ export const PromoPressOnModal: React.FC = () => {
         }
         if (!duoSelectionsComplete) {
           showValidationToast('Selecciona el diseño y una talla disponible para el Set 1 y para el Set 2.', 3500);
+          return;
+        }
+      } else if (isQuantityPromoFlow) {
+        if (participatingPressOnDesigns.length === 0) {
+          showValidationToast('No hay diseños Press On disponibles. Comunícate con el estudio.', 3500);
+          return;
+        }
+        if (!quantitySelectionsComplete) {
+          showValidationToast('Selecciona diseño y talla disponible para cada set (puedes repetir el mismo diseño).', 3500);
           return;
         }
       } else if (!selectedSize) {
@@ -548,12 +634,26 @@ export const PromoPressOnModal: React.FC = () => {
 
       const orderCode = createdApt.code;
 
-      const itemsList: string[] = [
-        `• ${isDuoPressOn ? 'Promo Duo' : 'Set Promo'}: *${orderSetName}* (S/. ${basePromoPrice.toFixed(2)})`,
-        `• ${isDuoPressOn ? 'Tallas' : 'Talla'}: *${orderSizeText}*`,
-        `• ${isDuoPressOn ? 'Kits Incluidos' : 'Kit Incluido'}: *${orderKitText} (¡Incluidos Gratis con Promo!)*`,
-        `• Modalidad de Entrega: *${deliveryType === 'studio' ? 'Recojo en Studio Jesús María' : `Envío a Domicilio (${district})`}*`,
-      ];
+      const itemsList: string[] = [];
+      if (isDuoPressOn) {
+        itemsList.push(`• Promo Duo: *${orderSetName}* (S/. ${basePromoPrice.toFixed(2)})`);
+        itemsList.push(`• Tallas: *${orderSizeText}*`);
+        itemsList.push(`• Kits Incluidos: *${orderKitText} (¡Incluidos Gratis con Promo!)*`);
+      } else if (isQuantityPromoFlow) {
+        itemsList.push(`• Promo: *Promo Press On*`);
+        itemsList.push(`• Cantidad: *${quantity} set${quantity === 1 ? '' : 's'}*`);
+        setSelections.forEach((sel, idx) => {
+          const d = getSetDesign(sel);
+          itemsList.push(`• Set ${idx + 1}: *${d?.title || 'Diseño'}* (Talla *${sel.size || 'N/A'}*)`);
+        });
+        itemsList.push(`• Desglose: *${pairsCount} par(es) en promo (S/. ${pairPrice} c/u) + ${singlesCount} suelto(s) (S/. ${unitPrice} c/u)*`);
+        itemsList.push(`• Kits Incluidos: *${orderKitText} (¡Incluidos Gratis con Promo!)*`);
+      } else {
+        itemsList.push(`• Set Promo: *${orderSetName}* (S/. ${basePromoPrice.toFixed(2)})`);
+        itemsList.push(`• Talla: *${orderSizeText}*`);
+        itemsList.push(`• Kit Incluido: *${orderKitText} (¡Incluidos Gratis con Promo!)*`);
+      }
+      itemsList.push(`• Modalidad de Entrega: *${deliveryType === 'studio' ? 'Recojo en Studio Jesús María' : `Envío a Domicilio (${district})`}*`);
 
       if (applyBirthdayDiscount && birthdayDiscount.discountAmount > 0) {
         itemsList.push(`• Descuento Ruleta: *-S/. ${birthdayDiscount.discountAmount.toFixed(2)}* (${birthdayDiscount.label})`);
@@ -792,17 +892,37 @@ export const PromoPressOnModal: React.FC = () => {
                 {isDuoPressOn ? (
                   <>
                     <div className="flex justify-between">
-                      <span>• Set 1: <strong>{duoSetDesigns[0]?.title || 'N/A'}</strong> (Talla {duoSelections[0].size || 'N/A'})</span>
+                      <span>? Set 1: <strong>{duoSetDesigns[0]?.title || 'N/A'}</strong> (Talla {duoSelections[0].size || 'N/A'})</span>
                       <span className="font-mono font-bold">Incluido</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>• Set 2: <strong>{duoSetDesigns[1]?.title || 'N/A'}</strong> (Talla {duoSelections[1].size || 'N/A'})</span>
+                      <span>? Set 2: <strong>{duoSetDesigns[1]?.title || 'N/A'}</strong> (Talla {duoSelections[1].size || 'N/A'})</span>
                       <span className="font-mono font-bold">Incluido</span>
+                    </div>
+                  </>
+                ) : isQuantityPromoFlow ? (
+                  <>
+                    <div className="flex justify-between">
+                      <span>? Cantidad: <strong>{quantity} set{quantity === 1 ? '' : 's'}</strong></span>
+                      <span className="font-mono font-bold">S/. {promoSetsTotal.toFixed(2)}</span>
+                    </div>
+                    {setSelections.map((sel, idx) => {
+                      const d = getSetDesign(sel);
+                      return (
+                        <div key={idx} className="flex justify-between gap-2">
+                          <span className="min-w-0">? Set {idx + 1}: <strong className="break-words">{d?.title || 'Dise?o'}</strong> (Talla {sel.size || 'N/A'})</span>
+                          <span className="font-mono font-bold shrink-0">Incluido</span>
+                        </div>
+                      );
+                    })}
+                    <div className="flex justify-between text-[11px] text-[#8C6B1C]">
+                      <span>? Desglose: {pairsCount} par(es) x S/. {pairPrice.toFixed(2)} + {singlesCount} suelto(s) x S/. {unitPrice.toFixed(2)}</span>
+                      <span className="font-mono font-bold">S/. {promoSetsTotal.toFixed(2)}</span>
                     </div>
                   </>
                 ) : (
                   <div className="flex justify-between">
-                    <span>• Set: <strong>{selectedPromoPressOnDesign.title}</strong> (Talla {selectedSize})</span>
+                    <span>? Set: <strong>{selectedPromoPressOnDesign.title}</strong> (Talla {selectedSize})</span>
                     <span className="font-mono font-bold">S/. {basePromoPrice.toFixed(2)}</span>
                   </div>
                 )}
@@ -974,11 +1094,14 @@ export const PromoPressOnModal: React.FC = () => {
                     </div>
                     <div className="text-center sm:text-right">
                       <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-widest text-[#9C7954] block">
-                        {isDuoPressOn ? 'PRECIO ÚNICO DEL DUO:' : 'PRECIO PROMO:'}
+                        {isDuoPressOn ? 'PRECIO ÚNICO DEL DUO:' : (isQuantityPromoFlow ? 'PRECIO PROMO:' : 'PRECIO PROMO:')}
                       </span>
                       <span className="text-lg sm:text-xl font-['Cinzel'] font-bold text-[#C89D3C]">
-                        S/. {basePromoPrice.toFixed(2)}
+                        S/. {isQuantityPromoFlow ? unitPrice.toFixed(2) : basePromoPrice.toFixed(2)}
                       </span>
+                      {isQuantityPromoFlow && (
+                        <span className="block text-[10px] font-['Marcellus'] text-[#7A6655] mt-0.5">2x S/. {pairPrice.toFixed(2)} · {quantity} set{quantity===1?'':'s'}: <strong className="text-[#C89D3C]">S/. {promoSetsTotal.toFixed(2)}</strong></span>
+                      )}
                     </div>
                   </div>
 
@@ -1123,6 +1246,93 @@ export const PromoPressOnModal: React.FC = () => {
                     </p>
                   </div>
 
+                </div>
+              ) : isQuantityPromoFlow ? (
+                <div className="space-y-4">
+                  {/* Cantidad de sets */}
+                  <div className="p-4 rounded-2xl bg-white border border-[#DFD1BD] shadow-2xs space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">Cantidad de sets</label>
+                        <p className="text-[11px] font-['Marcellus'] text-[#7A6655] mt-0.5">Pares en promo: cada 2 sets = S/. {pairPrice.toFixed(2)}. Un set suelto = S/. {unitPrice.toFixed(2)}.</p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button type="button" onClick={() => updateQuantity(quantity - 1)} className="w-9 h-9 rounded-xl border border-[#D4AF37]/60 bg-[#FAF7F2] text-[#5D3704] font-bold cursor-pointer">-</button>
+                        <span className="w-8 text-center text-sm font-['Cinzel'] font-bold text-[#5D3704]">{quantity}</span>
+                        <button type="button" onClick={() => updateQuantity(quantity + 1)} className="w-9 h-9 rounded-xl border border-[#D4AF37]/60 bg-[#FAF7F2] text-[#5D3704] font-bold cursor-pointer">+</button>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {[1,2,3,4,5].map((n) => (
+                        <button key={n} type="button" onClick={() => updateQuantity(n)} className={`px-3 py-1.5 rounded-lg border text-[11px] font-['Cinzel'] font-bold cursor-pointer ${quantity===n ? 'bg-[#F5EBE1] border-[#5D3704] text-[#5D3704]' : 'bg-[#FAF7F2] border-[#DFD1BD] text-[#5D3704]/80'}`}>
+                          {n} {n===1?'set':'sets'}
+                        </button>
+                      ))}
+                      <span className="text-[10px] font-['Marcellus'] text-[#7A6655] self-center">(+ usa los botones para más)</span>
+                    </div>
+                    <div className="rounded-xl bg-[#FAF7F2] border border-[#E8DEC9] p-3 text-[11px] font-['Marcellus'] text-[#5D3704] flex flex-wrap gap-x-4 gap-y-1">
+                      <span><strong>Desglose:</strong> {pairsCount} par(es) x S/. {pairPrice.toFixed(2)} + {singlesCount} suelto(s) x S/. {unitPrice.toFixed(2)}</span>
+                      <span className="font-['Cinzel'] font-bold text-[#C89D3C]">Total sets: S/. {promoSetsTotal.toFixed(2)}</span>
+                    </div>
+                  </div>
+
+                  {/* Selección por set */}
+                  {setSelections.map((selection, index) => {
+                    const selectedDesign = getSetDesign(selection);
+                    const isReady = !!selectedDesign && !!selection.size && isSizeAvailableForDesign(selectedDesign, selection.size as SizeType);
+                    const previewImg = resolveImageUrl(selectedDesign?.image) || getAssignedAistudioImage({ id: selectedDesign?.id, name: selectedDesign?.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI;
+                    return (
+                      <div key={index} className="p-4 rounded-2xl bg-white border border-[#DFD1BD] shadow-2xs space-y-3">
+                        <div className="flex items-center justify-between gap-2 border-b border-[#E8DEC9] pb-2">
+                          <span className="text-xs sm:text-sm font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]">SET {index + 1}</span>
+                          <span className={`text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${isReady ? 'bg-[#F1F7EE] border-emerald-600/50 text-emerald-800' : 'bg-[#FAF7F2] border-[#D4AF37]/50 text-[#9C7954]'}`}>{isReady ? 'LISTO' : 'PENDIENTE'}</span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-[96px_1fr] gap-3 items-start">
+                          <button type="button" onClick={() => { setZoomImageSrc(previewImg); setZoomImageTitle(selectedDesign?.title || `Set ${index+1}`); setIsZoomOpen(true); }} className="relative group w-full sm:w-24 h-28 sm:h-24 rounded-xl overflow-hidden border border-[#DFD1BD] bg-[#FAF7F2] cursor-pointer" title="Ver diseño">
+                            <img src={previewImg} alt={selectedDesign?.title || 'Diseño'} referrerPolicy="no-referrer" data-aistudio-fallback={getAssignedAistudioImage({ id: selectedDesign?.id, name: selectedDesign?.title, kind: 'promo' }) || ''} onError={(e) => handleImageError(e, getAssignedAistudioImage({ id: selectedDesign?.id, name: selectedDesign?.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI)} className="w-full h-full object-cover" />
+                            <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                              <span className="bg-[#FAF7F2]/95 text-[#5D3704] text-[9px] font-['Cinzel'] font-bold px-2 py-1 rounded-full border border-[#5D3704]/20">VER</span>
+                            </div>
+                          </button>
+                          <div className="space-y-2 min-w-0">
+                            <label className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">Diseño del set {index + 1}:</label>
+                            <select value={selection.designId} onChange={(e) => updateSetDesign(index, e.target.value)} className="w-full p-2.5 rounded-xl border border-[#DFD1BD] bg-[#FAF7F2] text-xs font-['Marcellus'] text-[#5D3704]">
+                              <option value="">Selecciona un diseño...</option>
+                              {participatingPressOnDesigns.map((d) => (
+                                <option key={d.id} value={d.id}>{d.title}</option>
+                              ))}
+                            </select>
+                            <p className="text-[10px] font-['Marcellus'] text-[#7A6655]">Puedes repetir el mismo diseño en varios sets.</p>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">Talla del set {index + 1}:</label>
+                            <button type="button" onClick={() => { setZoomImageSrc(previewImg); setZoomImageTitle(selectedDesign?.title || `Set ${index+1}`); setShowSizeChart(true); }} className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704] underline underline-offset-2 cursor-pointer">Ver tabla de tallas</button>
+                          </div>
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {(['XS','S','M','L'] as SizeType[]).map((size) => {
+                              const available = selectedDesign ? isSizeAvailableForDesign(selectedDesign, size) : true;
+                              const isSelected = selection.size === size;
+                              return (
+                                <button key={size} type="button" disabled={!available} onClick={() => available && updateSetSize(index, size)} className={`py-2 px-1 rounded-lg border text-[11px] font-['Cinzel'] font-bold transition-all flex flex-col items-center justify-center ${!available ? 'bg-gray-100/70 text-gray-400 border-gray-300 line-through opacity-60 cursor-not-allowed' : isSelected ? 'bg-[#F5EBE1] text-[#5D3704] border-[#5D3704] cursor-pointer' : 'bg-[#FAF7F2] text-[#5D3704]/80 border-[#DFD1BD] hover:border-[#5D3704]/50 cursor-pointer'}`}>
+                                  <span>{size}</span>
+                                  {!available && <span className="text-[8px] font-['Cinzel'] font-bold text-rose-700 block mt-0.5 no-underline uppercase tracking-wider">Agotado</span>}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  <div className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#D4AF37]/60 flex items-start gap-2.5 shadow-2xs">
+                    <Gift className="w-4 h-4 text-[#C89D3C] shrink-0 mt-0.5" />
+                    <p className="text-xs font-['Marcellus'] text-[#5D3704]/90 leading-relaxed"><strong>Cada set incluye su {includedKitInfo.label} de regalo</strong> sin costo adicional.</p>
+                  </div>
                 </div>
               ) : (
                 <>
@@ -1525,6 +1735,26 @@ export const PromoPressOnModal: React.FC = () => {
                       <div className="flex justify-between">
                         <span>• Set 2: {duoSetDesigns[1]?.title || 'N/A'} (Talla {duoSelections[1].size || 'N/A'})</span>
                         <span className="font-bold font-mono">Incluido</span>
+                      </div>
+                    </>
+                  ) : isQuantityPromoFlow ? (
+                    <>
+                      <div className="flex justify-between">
+                        <span>• Cantidad: <strong>{quantity} set{quantity===1?'':'s'}</strong></span>
+                        <span className="font-bold font-mono">S/. {promoSetsTotal.toFixed(2)}</span>
+                      </div>
+                      {setSelections.map((sel, idx) => {
+                        const d = getSetDesign(sel);
+                        return (
+                          <div key={idx} className="flex justify-between gap-2">
+                            <span className="min-w-0">• Set {idx+1}: <strong className="break-words">{d?.title || 'Diseño'}</strong> (Talla {sel.size || 'N/A'})</span>
+                            <span className="font-bold font-mono shrink-0">Incluido</span>
+                          </div>
+                        );
+                      })}
+                      <div className="flex justify-between text-[11px] text-[#8C6B1C]">
+                        <span>• Desglose: {pairsCount} par(es) x S/. {pairPrice.toFixed(2)} + {singlesCount} suelto(s) x S/. {unitPrice.toFixed(2)}</span>
+                        <span className="font-bold font-mono">S/. {promoSetsTotal.toFixed(2)}</span>
                       </div>
                     </>
                   ) : (
@@ -1989,21 +2219,19 @@ export const PromoPressOnModal: React.FC = () => {
         </div>
       )}
 
-      {/* LIGHTBOX: VISOR DE IMAGEN EN PANTALLA COMPLETA (ges.png) */}
+      {/* LIGHTBOX: VISOR DE IMAGEN EN PANTALLA COMPLETA (solo foto + X) */}
       {isZoomOpen && selectedPromoPressOnDesign && (
         <div
           className="fixed inset-0 w-screen h-screen z-[99999] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-8 animate-fadeIn"
-          onClick={() => setIsZoomOpen(false)}
+          onClick={() => { setIsZoomOpen(false); setZoomImageSrc(''); setZoomImageTitle(''); }}
         >
-          {/* Contenedor de la foto en tamaño grande con esquinas redondeadas y botón X cerca de la esquina superior derecha de la foto */}
           <div
             className="relative max-w-3xl max-h-[85vh] rounded-3xl overflow-hidden shadow-2xl flex items-center justify-center bg-transparent"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Botón de cierre X flotando exactamente sobre la esquina superior derecha de la imagen */}
             <button
               type="button"
-              onClick={() => setIsZoomOpen(false)}
+              onClick={() => { setIsZoomOpen(false); setZoomImageSrc(''); setZoomImageTitle(''); }}
               className="absolute top-3 right-3 p-2 rounded-full bg-black/70 hover:bg-black text-white transition-all cursor-pointer shadow-xl border border-white/40 z-30 group"
               title="Cerrar visor"
               aria-label="Cerrar visor"
@@ -2012,8 +2240,8 @@ export const PromoPressOnModal: React.FC = () => {
             </button>
 
             <img
-              src={resolveImageUrl(selectedPromoPressOnDesign.image) || getAssignedAistudioImage({ id: selectedPromoPressOnDesign.id, name: selectedPromoPressOnDesign.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI}
-              alt={selectedPromoPressOnDesign.title}
+              src={zoomImageSrc || resolveImageUrl(selectedPromoPressOnDesign.image) || getAssignedAistudioImage({ id: selectedPromoPressOnDesign.id, name: selectedPromoPressOnDesign.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI}
+              alt={zoomImageTitle || selectedPromoPressOnDesign.title}
               referrerPolicy="no-referrer"
               data-aistudio-fallback={getAssignedAistudioImage({ id: selectedPromoPressOnDesign.id, name: selectedPromoPressOnDesign.title, kind: 'promo' }) || ''}
               onError={(e) => handleImageError(e, getAssignedAistudioImage({ id: selectedPromoPressOnDesign.id, name: selectedPromoPressOnDesign.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI)}

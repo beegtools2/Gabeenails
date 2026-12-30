@@ -645,6 +645,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     description: string;
     fullDesc: string;
     price: number;
+    pairPrice: number;
     image: string;
     defaultTip: TipType;
     includedKit: 'elemental' | 'standard' | 'premium';
@@ -665,7 +666,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     collection: 'Press On Promoción',
     description: '',
     fullDesc: '',
-    price: 50,
+    price: 45,
+    pairPrice: 80,
     image: '',
     defaultTip: 'almendra',
     includedKit: 'elemental',
@@ -1682,11 +1684,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
     if (promoToEdit) {
       setEditingPromoPressOnId(promoToEdit.id);
       setPromoPressOnForm({
-        title: promoToEdit.title,
-        collection: promoToEdit.collection || 'Press On Promoción',
+        title: (promoToEdit.title || '').trim() || 'Promo Press On',
+        collection: promoToEdit.collection || 'Press On Promoci?n',
         description: promoToEdit.description || '',
         fullDesc: promoToEdit.fullDesc || promoToEdit.description || '',
-        price: promoToEdit.price || 50,
+        price: Number(promoToEdit.price) > 0 ? Number(promoToEdit.price) : 45,
+        pairPrice: Number((promoToEdit as any).pairPrice) > 0 ? Number((promoToEdit as any).pairPrice) : 80,
         image: promoToEdit.image || '',
         defaultTip: promoToEdit.defaultTip || 'almendra',
         includedKit: promoToEdit.includedKit || 'elemental',
@@ -1701,22 +1704,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
           promoToEdit.promoDetailsBlocks && promoToEdit.promoDetailsBlocks.length > 0
             ? promoToEdit.promoDetailsBlocks.map((block) => ({ ...block }))
             : DEFAULT_PRESS_ON_PROMO_DETAILS_BLOCKS.map((block) => ({ ...block })),
-        pressOnStructure: promoToEdit.pressOnStructure === 'duo' ? 'duo' : 'individual',
-        duoDesignIds:
-          promoToEdit.duoDesignIds && promoToEdit.duoDesignIds.length > 0
-            ? [...promoToEdit.duoDesignIds]
-            : pressOnDuoDesignOptions.filter((design) => design.id !== promoToEdit.id).map((design) => design.id),
-        duoSet1SizeStock: promoToEdit.duoSet1SizeStock || { XS: true, S: true, M: true, L: true },
-        duoSet2SizeStock: promoToEdit.duoSet2SizeStock || { XS: true, S: true, M: true, L: true },
+        pressOnStructure: 'individual',
+        duoDesignIds: pressOnDuoDesignOptions.map((design) => design.id),
+        duoSet1SizeStock: { XS: true, S: true, M: true, L: true },
+        duoSet2SizeStock: { XS: true, S: true, M: true, L: true },
       });
     } else {
       setEditingPromoPressOnId(null);
       setPromoPressOnForm({
-        title: '',
-        collection: 'Press On Promoción',
-        description: 'Set reutilizable hecho a mano con acabado vitrificado.',
-        fullDesc: 'Diseño exclusivo elaborado artesanalmente a medida con geles de alta gama.',
-        price: 50,
+        title: 'Promo Press On',
+        collection: 'Press On Promoci?n',
+        description: 'Sets Press On reutilizables con kit incluido. Elige tus dise?os favoritos y combina tallas por cada set.',
+        fullDesc: 'Sets Press On reutilizables con kit incluido. Elige tus dise?os favoritos y combina tallas por cada set.',
+        price: 45,
+        pairPrice: 80,
         image: '/assets/aistudio/PO_2_4dd05dab.JPG',
         defaultTip: 'almendra',
         includedKit: 'elemental',
@@ -1740,81 +1741,51 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
   const handleSavePromoPressOn = (e: React.FormEvent) => {
     e.preventDefault();
     if (!promoPressOnForm.title.trim() || !promoPressOnForm.image.trim()) {
-      alert('Por favor ingresa el nombre del set y una imagen.');
-      return;
-    }
-    if (promoPressOnForm.pressOnStructure === 'duo' && promoPressOnForm.duoDesignIds.length === 0) {
-      alert('Por favor selecciona al menos un diseño Press On participante en el Duo.');
+      alert('Por favor ingresa el nombre y una imagen.');
       return;
     }
 
+    const payload = {
+      title: promoPressOnForm.title.trim() || 'Promo Press On',
+      collection: (promoPressOnForm.collection || 'Press On Promoci?n').trim(),
+      description: promoPressOnForm.description.trim(),
+      fullDesc: promoPressOnForm.description.trim(),
+      price: Number(promoPressOnForm.price) || 45,
+      pairPrice: Number(promoPressOnForm.pairPrice) || 80,
+      image: promoPressOnForm.image.trim(),
+      defaultTip: promoPressOnForm.defaultTip,
+      includedKit: promoPressOnForm.includedKit,
+      stock: Number(promoPressOnForm.stock) || 0,
+      sizeStock: promoPressOnForm.sizeStock,
+      isTrending: promoPressOnForm.isTrending,
+      isBestSeller: promoPressOnForm.isBestSeller,
+      featured: promoPressOnForm.featured,
+      active: promoPressOnForm.active,
+      category: 'press_on' as const,
+      promoDetailsTitle: promoPressOnForm.promoDetailsTitle.trim(),
+      promoDetailsBlocks: promoPressOnForm.promoDetailsBlocks
+        .map((block) => ({ ...block, title: block.title.trim(), content: block.content.trim() }))
+        .filter((block) => block.title.trim() !== '' || block.content.trim() !== ''),
+      // Bloque unificado (sin bifurcaci?n individual/2x1)
+      pressOnStructure: 'individual' as const,
+      duoDesignIds: [] as string[],
+      duoSet1SizeStock: undefined,
+      duoSet2SizeStock: undefined,
+    };
+
     if (editingPromoPressOnId) {
-      updatePromoDesign(editingPromoPressOnId, {
-        title: promoPressOnForm.title.trim(),
-        collection: promoPressOnForm.collection.trim(),
-        description: promoPressOnForm.description.trim(),
-        fullDesc: promoPressOnForm.description.trim(),
-        price: Number(promoPressOnForm.price) || 50,
-        image: promoPressOnForm.image.trim(),
-        defaultTip: promoPressOnForm.defaultTip,
-        includedKit: promoPressOnForm.includedKit,
-        stock: Number(promoPressOnForm.stock) || 0,
-        sizeStock: promoPressOnForm.sizeStock,
-        isTrending: promoPressOnForm.isTrending,
-        isBestSeller: promoPressOnForm.isBestSeller,
-        featured: promoPressOnForm.featured,
-        active: promoPressOnForm.active,
-        category: 'press_on',
-        promoDetailsTitle: promoPressOnForm.promoDetailsTitle.trim(),
-        promoDetailsBlocks: promoPressOnForm.promoDetailsBlocks
-          .map((block) => ({ ...block, title: block.title.trim(), content: block.content.trim() }))
-          .filter((block) => block.title.trim() !== '' || block.content.trim() !== ''),
-        pressOnStructure: promoPressOnForm.pressOnStructure,
-        duoDesignIds: promoPressOnForm.pressOnStructure === 'duo' ? [...promoPressOnForm.duoDesignIds] : [],
-        duoSet1SizeStock: promoPressOnForm.pressOnStructure === 'duo'
-          ? { ...promoPressOnForm.duoSet1SizeStock }
-          : undefined,
-        duoSet2SizeStock: promoPressOnForm.pressOnStructure === 'duo'
-          ? { ...promoPressOnForm.duoSet2SizeStock }
-          : undefined,
-      });
-      triggerToast('✓ Set Press On en promoción modificado correctamente.');
+      updatePromoDesign(editingPromoPressOnId, payload as any);
+      triggerToast('? Promo Press On actualizada correctamente.');
     } else {
       addPromoDesign({
-        title: promoPressOnForm.title.trim(),
-        collection: promoPressOnForm.collection.trim() || 'Press On Promoción',
-        description: promoPressOnForm.description.trim(),
-        fullDesc: promoPressOnForm.description.trim(),
+        ...payload,
         technique: 'Set reutilizable elaborado a mano + Kit de regalo',
         level: 'moderado',
         durationMinutes: 30,
-        price: Number(promoPressOnForm.price) || 50,
-        image: promoPressOnForm.image.trim(),
-        tags: ['Press On', 'Promoción'],
+        tags: ['Press On', 'Promoci?n'],
         recommendedSystem: 'Press On Reutilizable',
-        defaultTip: promoPressOnForm.defaultTip,
-        includedKit: promoPressOnForm.includedKit,
-        stock: Number(promoPressOnForm.stock) || 5,
-        sizeStock: promoPressOnForm.sizeStock,
-        isTrending: promoPressOnForm.isTrending,
-        isBestSeller: promoPressOnForm.isBestSeller,
-        featured: promoPressOnForm.featured,
-        active: promoPressOnForm.active,
-        category: 'press_on',
-        promoDetailsTitle: promoPressOnForm.promoDetailsTitle.trim(),
-        promoDetailsBlocks: promoPressOnForm.promoDetailsBlocks
-          .map((block) => ({ ...block, title: block.title.trim(), content: block.content.trim() }))
-          .filter((block) => block.title.trim() !== '' || block.content.trim() !== ''),
-        pressOnStructure: promoPressOnForm.pressOnStructure,
-        duoDesignIds: promoPressOnForm.pressOnStructure === 'duo' ? [...promoPressOnForm.duoDesignIds] : [],
-        duoSet1SizeStock: promoPressOnForm.pressOnStructure === 'duo'
-          ? { ...promoPressOnForm.duoSet1SizeStock }
-          : undefined,
-        duoSet2SizeStock: promoPressOnForm.pressOnStructure === 'duo'
-          ? { ...promoPressOnForm.duoSet2SizeStock }
-          : undefined,
-      });
-      triggerToast('✓ Nuevo set Press On promocional grabado e ingresado al catálogo.');
+      } as any);
+      triggerToast('? Promo Press On guardada en el cat?logo.');
     }
     setShowPromoPressOnModal(false);
   };
@@ -6461,39 +6432,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
             </div>
 
             <form onSubmit={handleSavePromoSistema} className="p-6 overflow-y-auto space-y-4 text-xs">
-              {/* ESTRUCTURA DE LA PROMOCIÓN (SOLO 2 BOTONES) */}
-              <div className="p-4 rounded-2xl border border-[#D4AF37] bg-gradient-to-br from-[#FFFDF9] to-[#F5EBE1] space-y-2 shadow-2xs">
-                <label className="block font-['Cinzel'] font-bold text-[#5D3704]">
-                  Estructura de la Promoción *
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {([
-                    { id: 'clasica' as PromoType, label: 'Promo Clásica', desc: 'Individual · sistemas, niveles y precio' },
-                    { id: '2x1' as PromoType, label: 'Promo 2x1', desc: 'Dos personas en una sola reserva' },
-                  ]).map((type) => {
-                    const isActive = promoSistemaForm.promoType === type.id;
-                    return (
-                      <button
-                        key={type.id}
-                        type="button"
-                        onClick={() => setPromoSistemaForm((p) => ({ ...p, promoType: type.id }))}
-                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col ${
-                          isActive
-                            ? 'bg-[#5D3704]/10 border-[#D4AF37] shadow-[0_0_10px_rgba(212,175,55,0.3)] text-[#5D3704]'
-                            : 'bg-white/80 border-[#DFD1BD] hover:border-[#D4AF37] text-[#7A6655]'
-                        }`}
-                      >
-                        <span className={`font-['Cinzel'] font-bold text-xs ${isActive ? 'text-[#5D3704]' : 'text-[#8C7664]'}`}>
-                          {type.label}
-                        </span>
-                        <span className="text-[9px] font-['Marcellus'] leading-snug mt-0.5 opacity-80">{type.desc}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                            <div className="p-4 rounded-2xl border border-[#D4AF37] bg-gradient-to-br from-[#FFFDF9] to-[#F5EBE1] space-y-1 shadow-2xs">
+                <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Promo Press On (bloque ?nico)</label>
+                <p className="text-[10px] font-['Marcellus'] text-[#7A6655]">Configura nombre, precio unitario, precio por pareja (2 sets), kit, dise?os activos y textos. Sin bifurcaci?n individual/2x1.</p>
               </div>
 
-              {/* Image Input - Styled in luxury rounded card border-[#DFD1BD] hover:border-[#D4AF37] rounded-2xl bg-white/80 */}
+{/* Image Input - Styled in luxury rounded card border-[#DFD1BD] hover:border-[#D4AF37] rounded-2xl bg-white/80 */}
               <div className="p-4 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-3 transition-colors">
                 <label className="block font-['Cinzel'] font-bold text-[#5D3704]">
                   Foto del Sistema (URL o Subir Archivo) *
@@ -7050,8 +6994,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
               <div className="p-4 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-3 transition-colors">
                 <label className="block font-['Cinzel'] font-bold text-[#5D3704]">
                   {promoPressOnForm.pressOnStructure === 'duo'
-                    ? 'Foto Promocional del Duo (URL o Subir Archivo) *'
-                    : 'Foto del Set (URL o Subir Archivo) *'}
+                    ? 'Foto de la Promo Press On (URL o Subir Archivo) *'
+                    : 'Foto de la Promo Press On (URL o Subir Archivo) *'}
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -7086,40 +7030,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
               </div>
 
               {/* Title & Price */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-3.5 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-1 transition-colors">
-                  <label className="block font-['Cinzel'] font-bold text-[#5D3704]">
-                    {promoPressOnForm.pressOnStructure === 'duo' ? 'Nombre de la Promoción *' : 'Nombre del Set *'}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder={promoPressOnForm.pressOnStructure === 'duo' ? 'Ej: Promo Duo Press On · 2 Sets' : 'Ej: Pink Bows Press On'}
-                    value={promoPressOnForm.title}
-                    onChange={(e) => setPromoPressOnForm((p) => ({ ...p, title: e.target.value }))}
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-['Cinzel'] font-bold text-[#5D3704]"
-                  />
+                  <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Nombre *</label>
+                  <input type="text" required placeholder="Promo Press On" value={promoPressOnForm.title} onChange={(e) => setPromoPressOnForm((p) => ({ ...p, title: e.target.value }))} className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-['Cinzel'] font-bold text-[#5D3704]" />
                 </div>
-
                 <div className="p-3.5 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-1 transition-colors">
-                  <label className="block font-['Cinzel'] font-bold text-[#5D3704]">
-                    {promoPressOnForm.pressOnStructure === 'duo'
-                      ? 'Precio Único del Duo (S/.) *'
-                      : 'Precio Promocional (S/.) *'}
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={promoPressOnForm.price}
-                    onChange={(e) => setPromoPressOnForm((p) => ({ ...p, price: Number(e.target.value) }))}
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono font-bold text-[#5D3704]"
-                  />
+                  <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Precio unitario (S/.) *</label>
+                  <input type="number" required value={promoPressOnForm.price} onChange={(e) => setPromoPressOnForm((p) => ({ ...p, price: Number(e.target.value) }))} className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono font-bold text-[#5D3704]" />
+                </div>
+                <div className="p-3.5 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-1 transition-colors">
+                  <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Precio por pareja (2 sets) (S/.) *</label>
+                  <input type="number" required value={promoPressOnForm.pairPrice} onChange={(e) => setPromoPressOnForm((p) => ({ ...p, pairPrice: Number(e.target.value) }))} className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono font-bold text-[#5D3704]" />
                 </div>
               </div>
 
-              {promoPressOnForm.pressOnStructure === 'individual' && (
-                <>
-                  {/* Tip & Stock */}
+              {/* Tip & Stock */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-3.5 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-1 transition-colors">
                       <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Punta Sugerida</label>
@@ -7145,17 +7071,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                       />
                     </div>
                   </div>
-                </>
-              )}
 
               {/* Kit Incluido de Regalo Selector (Admin Configurable) */}
               <div className="p-3.5 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-1 transition-colors">
                 <label className="block font-['Cinzel'] font-bold text-[#5D3704] flex items-center gap-1.5">
                   <Gift className="w-4 h-4 text-[#D4AF37]" />
                   <span>
-                    {promoPressOnForm.pressOnStructure === 'duo'
-                      ? 'Kit Incluido de Regalo para Ambos Sets *'
-                      : 'Kit Incluido de Regalo *'}
+                    'Kit Incluido de Regalo *'
                   </span>
                 </label>
                 <select
@@ -7174,8 +7096,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                 </p>
               </div>
 
-              {promoPressOnForm.pressOnStructure === 'individual' && (
-                <>
+              {/* Tip & Stock */}
                   {/* Sizes Available - Interactive luxury cards with golden borders */}
                   <div className="p-4 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-2 transition-colors">
                     <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Disponibilidad de Tallas</label>
@@ -7207,10 +7128,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                       })}
                     </div>
                   </div>
-                </>
-              )}
 
-              {promoPressOnForm.pressOnStructure === 'duo' && (
+              {false && (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {([1, 2] as const).map((setNumber) => {
