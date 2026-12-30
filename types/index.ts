@@ -50,6 +50,8 @@ export interface PromoDesign {
   level: DesignLevel;
   durationMinutes: number;
   price: number;
+  /** Precio por pareja (2 sets) para Promo Press On. */
+  pairPrice?: number;
   image: string;
   tags: string[];
   featured?: boolean;
