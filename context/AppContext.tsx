@@ -549,11 +549,32 @@ const normalizeCriticalCatalogImage = (kind: 'promo' | 'service' | 'presson' | '
   return resolvedCurrent;
 };
 
-const sanitizePromoDesign = (p: PromoDesign): PromoDesign => ({
-  ...p,
-  image: normalizeCriticalCatalogImage('promo', p.id, (p as any).title || (p as any).name, p.image),
-  gallery: sanitizeImageList((p as any).gallery) || (Array.isArray((p as any).gallery) ? (p as any).gallery.filter((u: any) => typeof u === 'string' && sanitizeImageUrl(u)) : undefined),
-});
+const sanitizePromoDesign = (p: PromoDesign): PromoDesign => {
+  const titleRaw = String((p as any).title || (p as any).name || '').trim();
+  const titleNorm = titleRaw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const isPressOn = p.category === 'press_on' || String((p as any).collection || '').toLowerCase().includes('press on');
+  const isMainPressOnPromo =
+    isPressOn &&
+    (
+      String(p.id || '') === 'promo-po-01' ||
+      titleNorm === 'promo press on' ||
+      (titleNorm.includes('ink') && titleNorm.includes('star') && titleNorm.includes('jk')) ||
+      titleNorm.includes('bts in the star')
+    );
+
+  const normalizedTitle = isMainPressOnPromo ? 'Promo Press On' : titleRaw || p.title;
+  const price = Number((p as any).price);
+  const pairPriceNum = Number((p as any).pairPrice);
+
+  return {
+    ...p,
+    title: normalizedTitle,
+    price: isPressOn ? (Number.isFinite(price) && price > 0 ? price : 45) : p.price,
+    pairPrice: isPressOn ? (Number.isFinite(pairPriceNum) && pairPriceNum > 0 ? pairPriceNum : 80) : (p as any).pairPrice,
+    image: normalizeCriticalCatalogImage('promo', p.id, normalizedTitle || (p as any).name, p.image),
+    gallery: sanitizeImageList((p as any).gallery) || (Array.isArray((p as any).gallery) ? (p as any).gallery.filter((u: any) => typeof u === 'string' && sanitizeImageUrl(u)) : undefined),
+  };
+};
 
 const isPedicureGelService = (item: Partial<ServiceItem> | null | undefined): boolean => {
   const id = String(item?.id || '').trim().toLowerCase();
