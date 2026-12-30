@@ -65,23 +65,50 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
     );
   }, [promoDesigns, cardOrders]);
 
-  // Filtered designs
+  // Filtered designs (Press On promos consolidadas en UNA sola tarjeta compacta)
   const filteredDesigns = useMemo(() => {
-    return activeDesigns.filter((d) => {
-      const isPressOn = d.category === 'press_on' || Boolean(d.collection?.toLowerCase().includes('press on'));
-      let matchesCategory = true;
-      if (activeCategory === 'SISTEMA') {
-        matchesCategory = !isPressOn;
-      } else if (activeCategory === 'PRESS ON') {
-        matchesCategory = isPressOn;
-      }
+    const q = searchQuery.toLowerCase().trim();
+    const isPressOnPromo = (d: PromoDesign) => d.category === 'press_on' || Boolean(d.collection?.toLowerCase().includes('press on'));
 
-      const matchesSearch =
-        d.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        d.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        d.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()));
-      return matchesCategory && matchesSearch;
-    });
+    const pressOnAll = activeDesigns.filter(isPressOnPromo);
+    const salonAll = activeDesigns.filter((d) => !isPressOnPromo(d));
+
+    // Representante único de Promo Press On (evita inflar la lista con cada diseño)
+    const pickPressOnRepresentative = (): PromoDesign | null => {
+      if (pressOnAll.length === 0) return null;
+      const preferred =
+        pressOnAll.find((d) => (d.title || '').trim().toLowerCase() === 'promo press on') ||
+        pressOnAll.find((d) => (d.title || '').toLowerCase().includes('promo press on')) ||
+        pressOnAll.find((d) => (d.title || '').toLowerCase().includes('ink') && (d.title || '').toLowerCase().includes('star')) ||
+        pressOnAll[0];
+      return {
+        ...preferred,
+        title: 'Promo Press On',
+        price: Number(preferred.price) > 0 ? Number(preferred.price) : 45,
+      };
+    };
+
+    const pressOnRepresentative = pickPressOnRepresentative();
+    const pressOnList = pressOnRepresentative ? [pressOnRepresentative] : [];
+
+    const matchesSearch = (d: PromoDesign) => {
+      if (!q) return true;
+      const hay = `${d.title || ''} ${d.description || ''} ${(d.tags || []).join(' ')}`.toLowerCase();
+      // Para la tarjeta consolidada, también permite encontrar por nombres de diseños participantes
+      if (isPressOnPromo(d)) {
+        const designsHay = pressOnAll.map((x) => `${x.title || ''} ${x.collection || ''}`).join(' ').toLowerCase();
+        return hay.includes(q) || designsHay.includes(q) || 'promo press on'.includes(q);
+      }
+      return hay.includes(q);
+    };
+
+    if (activeCategory === 'SISTEMA') {
+      return salonAll.filter(matchesSearch);
+    }
+    if (activeCategory === 'PRESS ON') {
+      return pressOnList.filter(matchesSearch);
+    }
+    return [...salonAll.filter(matchesSearch), ...pressOnList.filter(matchesSearch)];
   }, [activeDesigns, activeCategory, searchQuery]);
 
   const content = (
@@ -219,7 +246,11 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
                           {design.title}
                         </h3>
                         <div className="mt-0.5 text-xs font-['Cinzel'] font-bold text-[#A67C2E]">
-                          S/. {design.price}
+                          {isPressOn ? (
+                            <span>S/. {design.price} <span className="text-[#8D6B19]/80 font-semibold">· 2x S/. 80</span></span>
+                          ) : (
+                            <>S/. {design.price}</>
+                          )}
                         </div>
                       </div>
 

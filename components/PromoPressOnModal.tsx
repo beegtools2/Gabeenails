@@ -388,6 +388,9 @@ export const PromoPressOnModal: React.FC = () => {
         isDuoSetSizeAvailable(index as 0 | 1, selection.size as SizeType)
     );
 
+  const getSetDesign = (selection: DuoSetSelection) =>
+    participatingPressOnDesigns.find((d) => d.id === selection.designId) || selectedPromoPressOnDesign || null;
+
   const quantitySelectionsComplete =
     isQuantityPromoFlow &&
     setSelections.length === quantity &&
@@ -430,8 +433,6 @@ export const PromoPressOnModal: React.FC = () => {
   const updateSetSize = (index: number, size: SizeType) => {
     setSetSelections((prev) => prev.map((s, i) => (i === index ? { ...s, size } : s)));
   };
-  const getSetDesign = (selection: DuoSetSelection) =>
-    participatingPressOnDesigns.find((d) => d.id === selection.designId) || selectedPromoPressOnDesign || null;
 
   // Additionals total
   const additionalsTotal = useMemo(() => {
