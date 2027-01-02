@@ -6941,62 +6941,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
             </div>
 
             <form onSubmit={handleSavePromoPressOn} className="p-6 overflow-y-auto space-y-4 text-xs">
-              {/* ESTRUCTURA DE LA PROMOCIÓN (SOLO 2 BOTONES) */}
-              <div className="p-4 rounded-2xl border border-[#D4AF37] bg-gradient-to-br from-[#FFFDF9] to-[#F5EBE1] space-y-2 shadow-2xs">
-                <label className="block font-['Cinzel'] font-bold text-[#5D3704]">
-                  Estructura de la Promoción *
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {([
-                    { id: 'individual' as PressOnStructure, label: 'Press On Individual', desc: '1 set · tallas, precio individual y kit de regalo' },
-                    { id: 'duo' as PressOnStructure, label: 'Press On Duo', desc: 'Promo Duo Press On · 2 sets a precio único' },
-                  ]).map((structure) => {
-                    const isActive = promoPressOnForm.pressOnStructure === structure.id;
-                    return (
-                      <button
-                        key={structure.id}
-                        type="button"
-                        onClick={() =>
-                          setPromoPressOnForm((p) => ({
-                            ...p,
-                            pressOnStructure: structure.id,
-                            title:
-                              structure.id === 'duo' && !p.title.trim()
-                                ? 'Promo Duo Press On · 2 Sets'
-                                : p.title,
-                            price: structure.id === 'duo' && p.pressOnStructure !== 'duo' ? 80 : p.price,
-                            includedKit: structure.id === 'duo' && p.pressOnStructure !== 'duo' ? 'elemental' : p.includedKit,
-                            duoDesignIds:
-                              structure.id === 'duo' && p.duoDesignIds.length === 0
-                                ? pressOnDuoDesignOptions
-                                    .filter((design) => design.id !== editingPromoPressOnId)
-                                    .map((design) => design.id)
-                                : p.duoDesignIds,
-                          }))
-                        }
-                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col ${
-                          isActive
-                            ? 'bg-[#5D3704]/10 border-[#D4AF37] shadow-[0_0_10px_rgba(212,175,55,0.3)] text-[#5D3704]'
-                            : 'bg-white/80 border-[#DFD1BD] hover:border-[#D4AF37] text-[#7A6655]'
-                        }`}
-                      >
-                        <span className={`font-['Cinzel'] font-bold text-xs ${isActive ? 'text-[#5D3704]' : 'text-[#8C7664]'}`}>
-                          {structure.label}
-                        </span>
-                        <span className="text-[9px] font-['Marcellus'] leading-snug mt-0.5 opacity-80">{structure.desc}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Image Input - Styled in luxury rounded card border-[#DFD1BD] hover:border-[#D4AF37] rounded-2xl bg-white/80 */}
+{/* Image Input - Styled in luxury rounded card border-[#DFD1BD] hover:border-[#D4AF37] rounded-2xl bg-white/80 */}
               <div className="p-4 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-3 transition-colors">
-                <label className="block font-['Cinzel'] font-bold text-[#5D3704]">
-                  {promoPressOnForm.pressOnStructure === 'duo'
-                    ? 'Foto de la Promo Press On (URL o Subir Archivo) *'
-                    : 'Foto de la Promo Press On (URL o Subir Archivo) *'}
-                </label>
+                <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Foto del diseño Press On (URL o Subir Archivo) *</label>
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -7027,58 +6974,96 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                     />
                   </div>
                 )}
-              </div>
-
-              {/* Title & Price */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-3.5 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-1 transition-colors">
+              </div>              {/* Title & Price */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-1 transition-colors sm:col-span-2">
                   <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Nombre *</label>
                   <input type="text" required placeholder="Promo Press On" value={promoPressOnForm.title} onChange={(e) => setPromoPressOnForm((p) => ({ ...p, title: e.target.value }))} className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-['Cinzel'] font-bold text-[#5D3704]" />
                 </div>
                 <div className="p-3.5 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-1 transition-colors">
                   <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Precio unitario (S/.) *</label>
-                  <input type="number" required value={promoPressOnForm.price} onChange={(e) => setPromoPressOnForm((p) => ({ ...p, price: Number(e.target.value) }))} className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono font-bold text-[#5D3704]" />
+                  <input
+                    type="number"
+                    required
+                    min={0}
+                    value={promoPressOnForm.price}
+                    onChange={(e) => {
+                      const unit = Number(e.target.value) || 0;
+                      const discount = Math.max(0, (unit * 2) - (Number(promoPressOnForm.pairPrice) || 0));
+                      setPromoPressOnForm((p) => ({
+                        ...p,
+                        price: unit,
+                        pairPrice: Math.max(0, (unit * 2) - discount),
+                      }));
+                    }}
+                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono font-bold text-[#5D3704]"
+                  />
+                  <p className="text-[10px] font-['Marcellus'] text-[#7A614A]">Precio por 1 set (ej. 45).</p>
                 </div>
                 <div className="p-3.5 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-1 transition-colors">
-                  <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Precio por pareja (2 sets) (S/.) *</label>
-                  <input type="number" required value={promoPressOnForm.pairPrice} onChange={(e) => setPromoPressOnForm((p) => ({ ...p, pairPrice: Number(e.target.value) }))} className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono font-bold text-[#5D3704]" />
+                  <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Descuento por pareja (S/.)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={Math.max(0, (Number(promoPressOnForm.price) || 0) * 2 - (Number(promoPressOnForm.pairPrice) || 0))}
+                    onChange={(e) => {
+                      const discount = Math.max(0, Number(e.target.value) || 0);
+                      const unit = Number(promoPressOnForm.price) || 0;
+                      setPromoPressOnForm((p) => ({ ...p, pairPrice: Math.max(0, (unit * 2) - discount) }));
+                    }}
+                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono font-bold text-[#5D3704]"
+                  />
+                  <p className="text-[10px] font-['Marcellus'] text-[#7A614A]">Descuento fijo por cada 2 sets (ej. 10).</p>
+                </div>
+                <div className="p-3.5 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-1 transition-colors sm:col-span-2">
+                  <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Precio por pareja / 2 sets (S/.) *</label>
+                  <input
+                    type="number"
+                    required
+                    min={0}
+                    value={promoPressOnForm.pairPrice}
+                    onChange={(e) => setPromoPressOnForm((p) => ({ ...p, pairPrice: Math.max(0, Number(e.target.value) || 0) }))}
+                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono font-bold text-[#5D3704]"
+                  />
+                  <p className="text-[10px] font-['Marcellus'] text-[#7A614A]">
+                    Se calcula como (precio unitario x 2 - descuento). Ej.: 45+45-10 = S/. 80. Si luego subes a S/. 50 con descuento S/. 10, la pareja será S/. 90.
+                  </p>
                 </div>
               </div>
 
+
               {/* Tip & Stock */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="p-3.5 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-1 transition-colors">
-                      <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Punta Sugerida</label>
-                      <select
-                        value={promoPressOnForm.defaultTip}
-                        onChange={(e) => setPromoPressOnForm((p) => ({ ...p, defaultTip: e.target.value as TipType }))}
-                        className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs text-[#5D3704] font-['Cinzel']"
-                      >
-                        <option value="almendra">Almendra (Almond)</option>
-                        <option value="coffin">Coffin / Ballerina</option>
-                        <option value="square">Cuadrada (Square)</option>
-                        <option value="stiletto">Stiletto</option>
-                      </select>
-                    </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-1 transition-colors">
+                  <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Punta Sugerida</label>
+                  <select
+                    value={promoPressOnForm.defaultTip}
+                    onChange={(e) => setPromoPressOnForm((p) => ({ ...p, defaultTip: e.target.value as TipType }))}
+                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs text-[#5D3704] font-['Cinzel']"
+                  >
+                    <option value="almendra">Almendra (Almond)</option>
+                    <option value="coffin">Coffin / Ballerina</option>
+                    <option value="square">Cuadrada (Square)</option>
+                    <option value="stiletto">Stiletto</option>
+                  </select>
+                </div>
+                <div className="p-3.5 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-1 transition-colors">
+                  <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Stock Disponible</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={promoPressOnForm.stock}
+                    onChange={(e) => setPromoPressOnForm((p) => ({ ...p, stock: Number(e.target.value) }))}
+                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono font-bold text-[#5D3704]"
+                  />
+                </div>
+              </div>
 
-                    <div className="p-3.5 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-1 transition-colors">
-                      <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Stock Disponible</label>
-                      <input
-                        type="number"
-                        value={promoPressOnForm.stock}
-                        onChange={(e) => setPromoPressOnForm((p) => ({ ...p, stock: Number(e.target.value) }))}
-                        className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono font-bold text-[#5D3704]"
-                      />
-                    </div>
-                  </div>
-
-              {/* Kit Incluido de Regalo Selector (Admin Configurable) */}
+              {/* Kit Incluido de Regalo */}
               <div className="p-3.5 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-1 transition-colors">
                 <label className="block font-['Cinzel'] font-bold text-[#5D3704] flex items-center gap-1.5">
                   <Gift className="w-4 h-4 text-[#D4AF37]" />
-                  <span>
-                    'Kit Incluido de Regalo *'
-                  </span>
+                  <span>Kit Incluido de Regalo *</span>
                 </label>
                 <select
                   value={promoPressOnForm.includedKit || 'elemental'}
@@ -7089,354 +7074,101 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
                   <option value="standard">Kit Standard (Valor S/. 20 - Incluido Gratis)</option>
                   <option value="premium">Kit Premium (Valor S/. 25 - Incluido Gratis)</option>
                 </select>
-                <p className="text-[10px] font-['Marcellus'] text-[#7A614A] pt-1">
-                  {promoPressOnForm.pressOnStructure === 'duo'
-                    ? 'El kit seleccionado se incluirá gratis en cada uno de los 2 sets del Duo.'
-                    : 'El kit seleccionado aparecerá automáticamente marcado con precio "S/. 0.00 (¡INCLUIDO GRATIS!)" para la clienta al elegir su talla y kit.'}
-                </p>
+                <p className="text-[10px] font-['Marcellus'] text-[#7A614A] pt-1">El kit seleccionado se incluir? gratis con cada set de la promo.</p>
               </div>
 
-              {/* Tip & Stock */}
-                  {/* Sizes Available - Interactive luxury cards with golden borders */}
-                  <div className="p-4 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-2 transition-colors">
-                    <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Disponibilidad de Tallas</label>
-                    <div className="grid grid-cols-4 gap-2">
-                      {(['XS', 'S', 'M', 'L'] as const).map((sz) => {
-                        const isAvail = promoPressOnForm.sizeStock?.[sz] ?? true;
-                        return (
-                          <button
-                            key={sz}
-                            type="button"
-                            onClick={() =>
-                              setPromoPressOnForm((p) => ({
-                                ...p,
-                                sizeStock: { ...p.sizeStock, [sz]: !isAvail },
-                              }))
-                            }
-                            className={`py-2.5 px-2 rounded-xl border text-center transition-all cursor-pointer font-['Cinzel'] font-bold text-xs flex flex-col items-center justify-center ${
-                              isAvail
-                                ? 'bg-[#5D3704]/10 border-[#D4AF37] shadow-[0_0_8px_rgba(212,175,55,0.3)] text-[#5D3704]'
-                                : 'bg-white/80 border-[#DFD1BD] text-[#8C7664] line-through opacity-60'
-                            }`}
-                          >
-                            <span>Talla {sz}</span>
-                            <span className="text-[9px] font-sans no-underline font-semibold block mt-0.5">
-                              {isAvail ? 'Disponible ✓' : 'Agotado ✕'}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+              {/* Disponibilidad de Tallas */}
+              <div className="p-4 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-2 transition-colors">
+                <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Disponibilidad de Tallas</label>
+                <div className="grid grid-cols-4 gap-2">
+                  {(['XS', 'S', 'M', 'L'] as const).map((sz) => {
+                    const isAvail = promoPressOnForm.sizeStock?.[sz] ?? true;
+                    return (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() =>
+                          setPromoPressOnForm((p) => ({
+                            ...p,
+                            sizeStock: { ...p.sizeStock, [sz]: !isAvail },
+                          }))
+                        }
+                        className={`py-2.5 px-2 rounded-xl border text-center transition-all cursor-pointer font-['Cinzel'] font-bold text-xs flex flex-col items-center justify-center ${isAvail ? 'bg-[#5D3704]/10 border-[#D4AF37] shadow-[0_0_8px_rgba(212,175,55,0.3)] text-[#5D3704]' : 'bg-white/80 border-[#DFD1BD] text-[#8C7664] line-through opacity-60'}`}
+                      >
+                        <span>Talla {sz}</span>
+                        <span className="text-[9px] font-sans no-underline font-semibold block mt-0.5">{isAvail ? 'Disponible' : 'Agotado'}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-              {false && (
-                <>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {([1, 2] as const).map((setNumber) => {
-                      const stock = setNumber === 1
-                        ? promoPressOnForm.duoSet1SizeStock
-                        : promoPressOnForm.duoSet2SizeStock;
-                      return (
-                        <div key={setNumber} className="p-3 rounded-xl border border-[#DFD1BD] bg-white/80 space-y-2">
-                          <span className="block font-['Cinzel'] font-bold text-[11px] uppercase tracking-wider text-[#5D3704]">
-                            TALLAS SET {setNumber}
-                          </span>
-                          <div className="grid grid-cols-4 gap-1.5">
-                            {(['XS', 'S', 'M', 'L'] as const).map((sz) => {
-                              const isAvail = stock?.[sz] ?? true;
-                              return (
-                                <button
-                                  key={sz}
-                                  type="button"
-                                  onClick={() =>
-                                    setPromoPressOnForm((p) =>
-                                      setNumber === 1
-                                        ? { ...p, duoSet1SizeStock: { ...p.duoSet1SizeStock, [sz]: !isAvail } }
-                                        : { ...p, duoSet2SizeStock: { ...p.duoSet2SizeStock, [sz]: !isAvail } }
-                                    )
-                                  }
-                                  className={`py-2 px-1 rounded-lg border text-center transition-all cursor-pointer font-['Cinzel'] font-bold text-[11px] flex flex-col items-center justify-center ${
-                                    isAvail
-                                      ? 'bg-[#5D3704]/10 border-[#D4AF37] text-[#5D3704]'
-                                      : 'bg-white border-[#DFD1BD] text-[#8C7664] line-through opacity-60'
-                                  }`}
-                                >
-                                  <span>{sz}</span>
-                                  <span className="text-[8px] font-sans no-underline font-semibold block mt-0.5">
-                                    {isAvail ? 'SÍ' : 'NO'}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="p-4 rounded-2xl border border-[#D4AF37] bg-gradient-to-br from-[#FFFDF9] to-[#F5EBE1] space-y-2 shadow-2xs">
-                  <div className="flex items-center gap-1.5 border-b border-[#5D3704]/15 pb-2">
-                    <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
-                    <span className="font-['Cinzel'] font-bold text-xs uppercase tracking-wider text-[#5D3704]">
-                      Diseños Press On participantes del Duo *
-                    </span>
-                  </div>
-                  <p className="text-[10px] font-['Marcellus'] text-[#7A614A]">
-                    Activa o desactiva los diseños Press On que la clienta podrá elegir libremente en el Set 1 y en el Set 2 (puede repetir diseño).
-                  </p>
-
-                  {pressOnDuoDesignOptions.filter((design) => design.id !== editingPromoPressOnId).length === 0 ? (
-                    <p className="text-[11px] font-['Marcellus'] text-[#A65B5B] bg-white/80 rounded-xl border border-[#DFD1BD] p-3">
-                      No hay diseños Press On activos disponibles. Crea primero los sets individuales que participarán en el Duo.
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1 custom-scrollbar">
-                      {pressOnDuoDesignOptions
-                        .filter((design) => design.id !== editingPromoPressOnId)
-                        .map((design) => {
-                          const isChecked = promoPressOnForm.duoDesignIds.includes(design.id);
-                          return (
-                            <button
-                              key={design.id}
-                              type="button"
-                              onClick={() =>
-                                setPromoPressOnForm((p) => ({
-                                  ...p,
-                                  duoDesignIds: isChecked
-                                    ? p.duoDesignIds.filter((id) => id !== design.id)
-                                    : [...p.duoDesignIds, design.id],
-                                }))
-                              }
-                              className={`p-2.5 rounded-xl border flex items-center gap-2.5 text-left transition-all cursor-pointer ${
-                                isChecked
-                                  ? 'bg-white border-[#D4AF37] shadow-[0_0_10px_rgba(212,175,55,0.25)]'
-                                  : 'bg-white/70 border-[#DFD1BD] hover:border-[#D4AF37]'
-                              }`}
-                            >
-                              <div className="w-12 h-12 rounded-lg overflow-hidden border border-[#DFD1BD] bg-[#F0E9DF] shrink-0">
-                                <img src={design.image} alt={design.title} className="w-full h-full object-cover" />
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <p className="font-['Cinzel'] font-bold text-[11px] text-[#5D3704] leading-snug line-clamp-2">
-                                  {design.title}
-                                </p>
-                                <p className="text-[9px] font-['Marcellus'] text-[#7A614A] mt-0.5">
-                                  S/. {design.price} · {design.active !== false ? 'Activo' : 'Inactivo'}
-                                </p>
-                              </div>
-                              {isChecked ? (
-                                <CheckCircle2 className="w-4 h-4 text-[#C89D3C] shrink-0" />
-                              ) : (
-                                <span className="w-4 h-4 rounded-full border border-[#C5A059]/60 shrink-0" />
-                              )}
-                            </button>
-                          );
-                        })}
-                    </div>
-                  )}
-                  </div>
-                </>
-              )}
-
-              {/* Descripción (único campo) */}
+              {/* Descripci?n */}
               <div className="p-3.5 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-1 transition-colors">
-                <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Descripción</label>
+                <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Descripci?n breve</label>
                 <textarea
                   rows={3}
-                  placeholder={promoPressOnForm.pressOnStructure === 'duo' ? 'Detalles del pack Duo, promoción y beneficios...' : 'Detalles del set, técnicas y geles...'}
+                  placeholder="Descripci?n breve del dise?o (t?cnicas, estilo, acabado, etc.)"
                   value={promoPressOnForm.description}
                   onChange={(e) => setPromoPressOnForm((p) => ({ ...p, description: e.target.value, fullDesc: e.target.value }))}
                   className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-['Marcellus'] text-[#5D3704]"
                 />
               </div>
 
-              {/* DETALLES Y TÉRMINOS DE LA PROMOCIÓN ( conectado al modal público "Detalles de la promo" ) */}
+              {/* Detalles y T?rminos (modal p?blico) */}
               <div className="p-4 rounded-2xl border border-[#D4AF37] bg-gradient-to-br from-[#FFFDF9] to-[#F5EBE1] space-y-3 shadow-2xs">
                 <div className="flex items-center gap-1.5 border-b border-[#5D3704]/15 pb-2">
                   <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
-                  <span className="font-['Cinzel'] font-bold text-xs uppercase tracking-wider text-[#5D3704]">
-                    Detalles y Términos de la Promoción
-                  </span>
+                  <span className="font-['Cinzel'] font-bold text-xs uppercase tracking-wider text-[#5D3704]">Detalles y T?rminos de la Promo</span>
                 </div>
-
                 <div className="p-3.5 rounded-xl border border-[#DFD1BD] bg-white/80 space-y-1">
-                  <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Título principal</label>
-                  <input
-                    type="text"
-                    value={promoPressOnForm.promoDetailsTitle}
-                    onChange={(e) => setPromoPressOnForm((p) => ({ ...p, promoDetailsTitle: e.target.value }))}
-                    placeholder="Ej: TÉRMINOS Y CONDICIONES (PRESS ON EN PROMOCIÓN)"
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-['Cinzel'] font-bold text-[#5D3704]"
-                  />
+                  <label className="block font-['Cinzel'] font-bold text-[#5D3704]">T?tulo principal</label>
+                  <input type="text" value={promoPressOnForm.promoDetailsTitle} onChange={(e) => setPromoPressOnForm((p) => ({ ...p, promoDetailsTitle: e.target.value }))} placeholder="Ej: T?RMINOS Y CONDICIONES (PRESS ON EN PROMOCI?N)" className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-['Cinzel'] font-bold text-[#5D3704]" />
                 </div>
-
                 <div className="space-y-2">
                   {promoPressOnForm.promoDetailsBlocks.map((block, idx) => (
                     <div key={block.id} className="p-3.5 rounded-xl border border-[#DFD1BD] bg-white/80 space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#8C6B1C]">
-                          Bloque {idx + 1}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPromoPressOnForm((p) => ({
-                              ...p,
-                              promoDetailsBlocks: p.promoDetailsBlocks.filter((_, i) => i !== idx),
-                            }))
-                          }
-                          className="p-1.5 rounded-lg text-[#A65B5B] hover:bg-[#F7E9E9] cursor-pointer transition-colors"
-                          title="Eliminar bloque"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#8C6B1C]">Bloque {idx + 1}</span>
+                        <button type="button" onClick={() => setPromoPressOnForm((p) => ({ ...p, promoDetailsBlocks: p.promoDetailsBlocks.filter((_, i) => i !== idx) }))} className="text-[10px] font-semibold text-[#A65B5B] hover:underline cursor-pointer">Eliminar</button>
                       </div>
-                      <input
-                        type="text"
-                        value={block.title}
-                        onChange={(e) =>
-                          setPromoPressOnForm((p) => ({
-                            ...p,
-                            promoDetailsBlocks: p.promoDetailsBlocks.map((b, i) => (i === idx ? { ...b, title: e.target.value } : b)),
-                          }))
-                        }
-                        placeholder="Título del bloque"
-                        className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-['Cinzel'] font-bold text-[#5D3704]"
-                      />
-                      <textarea
-                        rows={3}
-                        value={block.content}
-                        onChange={(e) =>
-                          setPromoPressOnForm((p) => ({
-                            ...p,
-                            promoDetailsBlocks: p.promoDetailsBlocks.map((b, i) => (i === idx ? { ...b, content: e.target.value } : b)),
-                          }))
-                        }
-                        placeholder="Texto o viñetas (una por línea). Usa **negrita** para resaltar."
-                        className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-['Marcellus'] text-[#5D3704] leading-relaxed"
-                      />
-                      <label className="flex items-center gap-2 text-[10px] font-['Marcellus'] text-[#7A6655] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={!!block.bulleted}
-                          onChange={(e) =>
-                            setPromoPressOnForm((p) => ({
-                              ...p,
-                              promoDetailsBlocks: p.promoDetailsBlocks.map((b, i) => (i === idx ? { ...b, bulleted: e.target.checked } : b)),
-                            }))
-                          }
-                          className="w-3.5 h-3.5 accent-[#5D3704] rounded"
-                        />
-                        Mostrar como lista de viñetas
-                      </label>
+                      <input type="text" value={block.title} onChange={(e) => setPromoPressOnForm((p) => ({ ...p, promoDetailsBlocks: p.promoDetailsBlocks.map((b, i) => i === idx ? { ...b, title: e.target.value } : b) }))} placeholder="T?tulo del bloque" className="w-full p-2 rounded-lg border border-[#DDD1BF] bg-white text-xs font-['Cinzel'] font-bold text-[#5D3704]" />
+                      <textarea rows={3} value={block.content} onChange={(e) => setPromoPressOnForm((p) => ({ ...p, promoDetailsBlocks: p.promoDetailsBlocks.map((b, i) => i === idx ? { ...b, content: e.target.value } : b) }))} placeholder="Contenido (usa saltos de l?nea para vi?etas)" className="w-full p-2 rounded-lg border border-[#DDD1BF] bg-white text-xs font-['Marcellus'] text-[#5D3704]" />
                     </div>
                   ))}
+                  <button type="button" onClick={() => setPromoPressOnForm((p) => ({ ...p, promoDetailsBlocks: [...p.promoDetailsBlocks, { id: `blk_${Date.now()}_${Math.random().toString(36).slice(2,6)}`, title: '', content: '' }] }))} className="w-full py-2 rounded-xl border border-dashed border-[#D4AF37]/70 text-[11px] font-['Cinzel'] font-bold text-[#8C6B1C] bg-white/60 hover:bg-white cursor-pointer">+ Agregar bloque</button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPromoPressOnForm((p) => ({
-                      ...p,
-                      promoDetailsBlocks: [
-                        ...p.promoDetailsBlocks,
-                        { id: `block_${Date.now()}`, title: '', content: '', bulleted: false },
-                      ],
-                    }))
-                  }
-                  className="w-full py-2.5 px-4 rounded-xl border border-[#C89D3C]/60 bg-[#FAF4E6] hover:bg-[#FFFDF8] text-[#5C3A1E] text-xs font-['Cinzel'] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                >
-                  <Plus className="w-3.5 h-3.5 text-[#C89D3C]" />
-                  <span>+ Añadir bloque</span>
-                </button>
               </div>
 
-              {/* INTERACTIVE SELECTION CARDS WITH FINE GOLDEN BORDER (NO CHECKBOXES / NO BRACKET TEXT - REQUERIMIENTO 7 & 8) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#E8DEC9]">
-                <button
-                  type="button"
-                  onClick={() => setPromoPressOnForm((p) => ({ ...p, isTrending: !p.isTrending }))}
-                  className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${
-                    promoPressOnForm.isTrending
-                      ? 'bg-[#5D3704]/10 border-[#D4AF37] shadow-[0_0_8px_rgba(212,175,55,0.3)] text-[#5D3704]'
-                      : 'bg-white/80 border-[#DFD1BD] hover:border-[#D4AF37] text-[#7A6655]'
-                  }`}
-                >
-                  <span className="font-['Cinzel'] font-bold text-xs">◈ Tendencia Coreana</span>
-                  <span className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-bold ${
-                    promoPressOnForm.isTrending ? 'bg-[#5D3704] text-white border-[#D4AF37]' : 'border-[#CBD5E1] bg-white'
-                  }`}>
-                    {promoPressOnForm.isTrending ? '✓' : ''}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setPromoPressOnForm((p) => ({ ...p, isBestSeller: !p.isBestSeller }))}
-                  className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${
-                    promoPressOnForm.isBestSeller
-                      ? 'bg-[#5D3704]/10 border-[#D4AF37] shadow-[0_0_8px_rgba(212,175,55,0.3)] text-[#5D3704]'
-                      : 'bg-white/80 border-[#DFD1BD] hover:border-[#D4AF37] text-[#7A6655]'
-                  }`}
-                >
-                  <span className="font-['Cinzel'] font-bold text-xs">✧ Más Vendido</span>
-                  <span className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-bold ${
-                    promoPressOnForm.isBestSeller ? 'bg-[#5D3704] text-white border-[#D4AF37]' : 'border-[#CBD5E1] bg-white'
-                  }`}>
-                    {promoPressOnForm.isBestSeller ? '✓' : ''}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setPromoPressOnForm((p) => ({ ...p, featured: !p.featured }))}
-                  className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${
-                    promoPressOnForm.featured
-                      ? 'bg-[#5D3704]/10 border-[#D4AF37] shadow-[0_0_8px_rgba(212,175,55,0.3)] text-[#5D3704]'
-                      : 'bg-white/80 border-[#DFD1BD] hover:border-[#D4AF37] text-[#7A6655]'
-                  }`}
-                >
-                  <span className="font-['Cinzel'] font-bold text-xs">✨ Destacar en Inicio</span>
-                  <span className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-bold ${
-                    promoPressOnForm.featured ? 'bg-[#5D3704] text-white border-[#D4AF37]' : 'border-[#CBD5E1] bg-white'
-                  }`}>
-                    {promoPressOnForm.featured ? '✓' : ''}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setPromoPressOnForm((p) => ({ ...p, active: !p.active }))}
-                  className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${
-                    promoPressOnForm.active
-                      ? 'bg-[#5D3704]/10 border-[#D4AF37] shadow-[0_0_8px_rgba(212,175,55,0.3)] text-[#5D3704]'
-                      : 'bg-white/80 border-[#DFD1BD] hover:border-[#D4AF37] text-[#7A6655]'
-                  }`}
-                >
-                  <span className="font-['Cinzel'] font-bold text-xs">🌟 Promoción Activa</span>
-                  <span className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-bold ${
-                    promoPressOnForm.active ? 'bg-[#5D3704] text-white border-[#D4AF37]' : 'border-[#CBD5E1] bg-white'
-                  }`}>
-                    {promoPressOnForm.active ? '✓' : ''}
-                  </span>
-                </button>
+              {/* Activo */}
+              <div className="flex items-center gap-2.5 p-3 rounded-2xl bg-[#F5EBE1] border border-[#D4AF37]/50">
+                <input
+                  type="checkbox"
+                  id="promoPressOnActiveCheck"
+                  checked={promoPressOnForm.active !== false}
+                  onChange={(e) => setPromoPressOnForm((p) => ({ ...p, active: e.target.checked }))}
+                  className="w-4 h-4 rounded text-[#B89230] accent-[#B89230] cursor-pointer"
+                />
+                <label htmlFor="promoPressOnActiveCheck" className="text-xs font-semibold text-[#5D3704] cursor-pointer flex items-center gap-1.5 flex-wrap">
+                  <span className="font-['Cinzel'] font-bold">Dise?o activo en Promo Press On</span>
+                  <span className="text-[11px] font-['Marcellus'] text-[#7A6655]">(Si est? desactivado, no aparecer? en la cuadr?cula de la promo)</span>
+                </label>
               </div>
 
-              {/* Actions */}
-              <div className="pt-4 border-t border-[#E8DEC9] flex justify-end gap-2.5">
+              <div className="pt-3 border-t border-[#E8DEC9] flex justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setShowPromoPressOnModal(false)}
-                  className="py-2.5 px-4 rounded-xl border border-[#D5C6B1] text-xs font-['Cinzel'] font-bold text-[#574334] cursor-pointer hover:bg-[#F2ECE2]"
+                  className="py-2 px-4 rounded-xl border border-[#D5C6B1] text-xs font-semibold text-[#574334] cursor-pointer hover:bg-[#F2ECE2]"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="py-2.5 px-5 rounded-xl bg-[#FDFBF7] border border-[#C5A059] hover:bg-[#F2E5D5] text-[#5D3704] text-xs font-['Cinzel'] font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all"
+                  className="py-2 px-5 rounded-xl bg-[#FDFBF7] border border-[#C5A059] hover:bg-[#F2E5D5] text-[#5D3704] text-xs font-['Cinzel'] font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all"
                 >
                   <Save className="w-3.5 h-3.5 text-[#C89D3C]" />
-                  <span>{editingPromoPressOnId ? 'Guardar Modificación' : 'Grabar Press On Promoción'}</span>
+                  <span>{editingPromoPressOnId ? 'Guardar Modificaci?n' : 'Grabar Dise?o Press On'}</span>
                 </button>
               </div>
             </form>
@@ -7445,503 +7177,39 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onExitAdmin }) => {
       )}
 
       {/* ========================================================= */}
-      {/* MODAL 2: ADD / EDIT APPOINTMENT (GRABAR & MODIFICAR CITAS) */}
+      {/* MODAL 2: ADD / EDIT PRESS ON (CAT?LOGO) */}
       {/* ========================================================= */}
-      {showAppointmentModal && (
+      {showPressOnModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
           <div className="bg-[#FAF7F2] border border-[#E3D6C3] rounded-3xl max-w-xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
             <div className="px-6 py-4 border-b border-[#E8DEC9] bg-[#F5EFE6] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-[#C29D38]" />
+                <Gem className="w-4 h-4 text-[#C29D38]" />
                 <h3 className="text-lg font-display font-bold text-[#302117]">
-                  {editingAppointmentId ? 'Modificar Cita de la Agenda' : 'Grabar Nueva Cita en la Agenda'}
+                  {editingPressOnId ? 'Modificar Set Press On' : 'Grabar Nuevo Set Press On'}
                 </h3>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowAppointmentModal(false)}
-                className="p-1.5 text-[#7A6655] hover:text-[#2E2017] rounded-lg hover:bg-[#EAE0D0] cursor-pointer"
-              >
+              <button type="button" onClick={() => setShowPressOnModal(false)} className="p-1.5 text-[#7A6655] hover:text-[#2E2017] rounded-lg hover:bg-[#EAE0D0] cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveAppointment} className="p-6 overflow-y-auto space-y-4 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="relative">
-                  <label className="block font-semibold text-[#48372A] mb-1">
-                    Nombre de la Clienta *
+            <form onSubmit={handleSavePressOn} className="p-6 overflow-y-auto space-y-4 text-xs">
+              <div className="p-4 rounded-2xl border border-[#DFD1BD] hover:border-[#D4AF37] bg-white/80 space-y-3 transition-colors">
+                <label className="block font-['Cinzel'] font-bold text-[#5D3704]">Foto del Set (URL o Subir Archivo) *</label>
+                <div className="flex gap-2">
+                  <input type="text" required placeholder="https://... o sube una imagen" value={pressOnForm.image} onChange={(e) => setPressOnForm((p) => ({ ...p, image: e.target.value }))} className="flex-1 p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs text-[#5D3704]" />
+                  <label className="py-2.5 px-3.5 rounded-xl border border-[#D4AF37]/60 bg-[#FDFBF7] text-[#5D3704] text-xs font-['Cinzel'] font-bold cursor-pointer hover:bg-[#F2E5D5] flex items-center gap-1.5 shrink-0 shadow-2xs transition-all">
+                    <Upload className="w-3.5 h-3.5 text-[#C89D3C]" />
+                    <span>Subir</span>
+                    <input type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.HEIC,.heif,.HEIF,image/heic,image/heif" onChange={handlePressOnImageFileChange} className="hidden" />
                   </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Buscar cuenta registrada o escribir nombre..."
-                    value={appointmentForm.clientName}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      setAppointmentForm((p) => ({ ...p, clientName: v, clientUserId: '', clientEmail: '' }));
-                      setShowClientSuggestions(true);
-                    }}
-                    onFocus={() => setShowClientSuggestions(true)}
-                    onBlur={() => setTimeout(() => setShowClientSuggestions(false), 150)}
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
-                    autoComplete="off"
-                  />
-                  {showClientSuggestions && clientNameSuggestions.length > 0 && (
-                    <div className="absolute z-20 mt-1 w-full rounded-xl border border-[#E7DCCB] bg-[#FFFDF8] shadow-lg overflow-hidden max-h-56 overflow-y-auto">
-                      {clientNameSuggestions.map((u: any) => {
-                        const fullName = `${u.firstName || ''} ${u.lastName || ''}`.trim() || 'Sin nombre';
-                        return (
-                          <button
-                            key={u.id || `${u.email}-${u.phone}`}
-                            type="button"
-                            onMouseDown={(ev) => ev.preventDefault()}
-                            onClick={() => selectRegisteredClient(u)}
-                            className="w-full text-left px-3 py-2.5 hover:bg-[#FBF5E8] border-b last:border-b-0 border-[#EFE5D7] cursor-pointer"
-                          >
-                            <p className="text-[11px] font-semibold text-[#3E2C20]">{fullName}</p>
-                            <p className="text-[10px] text-[#7A6758] font-mono">
-                              {u.email || 'Sin correo'}{u.phone ? ` · ${u.phone}` : ''}
-                            </p>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {appointmentForm.clientUserId && (
-                    <p className="mt-1 text-[10px] text-[#7A5A12] font-['Marcellus']">
-                      Cuenta vinculada: {appointmentForm.clientEmail || 'registrada'} (historial de mantenimiento activo)
-                    </p>
-                  )}
                 </div>
-
-                <div>
-                  <label className="block font-semibold text-[#48372A] mb-1">
-                    Teléfono WhatsApp *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="+51 987 654 321"
-                    value={appointmentForm.clientPhone}
-                    onChange={(e) => setAppointmentForm((p) => ({ ...p, clientPhone: e.target.value }))}
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-[#48372A] mb-1">
-                    Instagram de la Clienta (Opcional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="@usuario"
-                    value={appointmentForm.clientInstagram}
-                    onChange={(e) => setAppointmentForm((p) => ({ ...p, clientInstagram: e.target.value }))}
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-[#48372A] mb-1">Tipo de Servicio</label>
-                  <select
-                    value={appointmentForm.serviceChoice}
-                    onChange={(e) => handleServiceChoiceChange(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
-                  >
-                    {!manualAppointmentServiceOptions.some((s) => `service:${s.id}` === appointmentForm.serviceChoice) &&
-                      !manualAppointmentSystemPromos.some((p) => `promo:${p.id}` === appointmentForm.serviceChoice) && (
-                        <option value={appointmentForm.serviceChoice}>{appointmentForm.serviceChoiceLabel}</option>
-                      )}
-                    <optgroup label="Nuestros Servicios">
-                      {manualAppointmentServiceOptions.map((service) => (
-                        <option key={service.id} value={`service:${service.id}`}>
-                          {service.title}
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="Promociones de Sistemas">
-                      {manualAppointmentSystemPromos.map((promo) => (
-                        <option key={promo.id} value={`promo:${promo.id}`}>
-                          {promo.title} · S/. {promo.price}
-                        </option>
-                      ))}
-                    </optgroup>
-                  </select>
-                </div>
-              </div>
-
-              {isManualTwoForOnePromo && (
-                <div className="p-3 rounded-xl bg-[#F5EBE1] border border-[#D5C6B1] grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-semibold text-[#48372A] mb-1">
-                      Nombre de la Clienta 2
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Ej: Camila Rojas"
-                      value={appointmentForm.companionName}
-                      onChange={(e) =>
-                        setAppointmentForm((p) => ({ ...p, companionName: e.target.value }))
-                      }
-                      className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
-                    />
+                {pressOnForm.image && (
+                  <div className="h-36 rounded-xl overflow-hidden border border-[#DDD1BF] bg-[#F0E9DF]">
+                    <img src={pressOnForm.image} alt="Preview" className="w-full h-full object-cover" />
                   </div>
-                  <div>
-                    <label className="block font-semibold text-[#48372A] mb-1">
-                      WhatsApp de la Clienta 2
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="+51 987 654 321"
-                      value={appointmentForm.companionPhone}
-                      onChange={(e) =>
-                        setAppointmentForm((p) => ({ ...p, companionPhone: e.target.value }))
-                      }
-                      className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-[#48372A] mb-1">
-                      Sistema de la Clienta 2
-                    </label>
-                    <select
-                      value={appointmentForm.companionSystem}
-                      onChange={(e) =>
-                        setAppointmentForm((p) => ({ ...p, companionSystem: e.target.value }))
-                      }
-                      className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
-                    >
-                      {['polygel', 'softgel', 'builder_gel', 'acrilicas', 'esmaltado_gel', 'rubber'].map(
-                        (id) => (
-                          <option key={id} value={id}>
-                            {SERVICE_SYSTEM_LABELS[id] || id}
-                          </option>
-                        )
-                      )}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-[#48372A] mb-1">
-                      Nivel de la Clienta 2
-                    </label>
-                    <select
-                      value={appointmentForm.companionLevel}
-                      onChange={(e) =>
-                        setAppointmentForm((p) => ({
-                          ...p,
-                          companionLevel: e.target.value as DesignLevel,
-                        }))
-                      }
-                      className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
-                    >
-                      <option value="sencillo">Sutil</option>
-                      <option value="moderado">Moderado</option>
-                      <option value="complejo">Complejo</option>
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-semibold text-[#48372A] mb-1">Complejidad del Diseño</label>
-                  <select
-                    value={appointmentForm.designLevel}
-                    onChange={(e) =>
-                      setAppointmentForm((p) => ({ ...p, designLevel: e.target.value as DesignLevel }))
-                    }
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
-                  >
-                    <option value="sencillo">Sutil</option>
-                    <option value="moderado">Moderado</option>
-                    <option value="complejo">Complejo</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-[#48372A] mb-1">Largo de la uña</label>
-                  <select
-                    value={appointmentForm.nailLengthId}
-                    onChange={(e) => setAppointmentForm((p) => ({ ...p, nailLengthId: e.target.value }))}
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
-                  >
-                    {NAIL_LENGTHS.map((length) => (
-                      <option key={length.id} value={length.id}>
-                        {length.range.replace(' - ', ' | ')}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-[#48372A] mb-1">Forma de la uña</label>
-                  <select
-                    value={appointmentForm.nailShapeId}
-                    onChange={(e) => setAppointmentForm((p) => ({ ...p, nailShapeId: e.target.value }))}
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
-                  >
-                    {MANUAL_APPOINTMENT_SHAPES.map((shape) => (
-                      <option key={shape.id} value={shape.id}>
-                        {shape.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-[#48372A] mb-1">
-                  Foto de Referencia del Diseño (Opcional)
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleManualReferencePhoto}
-                    className="flex-1 text-[11px] text-[#7A6655] file:mr-2 file:px-3 file:py-2 file:rounded-xl file:border-0 file:bg-[#F5EBE1] file:text-[#5D3704] file:font-semibold file:cursor-pointer"
-                  />
-                  {appointmentForm.referencePhoto && (
-                    <button
-                      type="button"
-                      onClick={() => setLightboxImage(appointmentForm.referencePhoto || null)}
-                      className="p-1.5 rounded-lg border border-[#D5C6B1] bg-white hover:bg-[#F5EBE1] cursor-pointer shrink-0"
-                      title="Ver foto de referencia"
-                    >
-                      <ImageIcon className="w-4 h-4 text-[#8C6B1C]" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-[#48372A] mb-1">Fecha de la Cita</label>
-                  <input
-                    type="date"
-                    required
-                    value={appointmentForm.date}
-                    onChange={(e) => setAppointmentForm((p) => ({ ...p, date: e.target.value }))}
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-[#48372A] mb-1">Horario (Lima GMT -05)</label>
-                  <select
-                    value={appointmentForm.timeSlot}
-                    onChange={(e) => setAppointmentForm((p) => ({ ...p, timeSlot: e.target.value }))}
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
-                  >
-                    <option value="09:00 AM">09:00 AM</option>
-                    <option value="11:30 AM">11:30 AM</option>
-                    <option value="02:30 PM">02:30 PM</option>
-                    <option value="05:00 PM">05:00 PM</option>
-                    <option value="07:30 PM">07:30 PM</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-[#48372A] mb-1">Modalidad</label>
-                  <select
-                    value={appointmentForm.locationType}
-                    onChange={(e) => setAppointmentForm((p) => ({ ...p, locationType: e.target.value as any }))}
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
-                  >
-                    <option value="studio">En Estudio</option>
-                    <option value="home">A Domicilio</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-[#48372A] mb-1">Estado de la Cita</label>
-                  <select
-                    value={appointmentForm.status}
-                    onChange={(e) => setAppointmentForm((p) => ({ ...p, status: e.target.value as any }))}
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs font-semibold"
-                  >
-                    <option value="pending_deposit">Esperando Adelanto</option>
-                    <option value="confirmed">Confirmada (Adelanto OK)</option>
-                    <option value="completed">Atendida</option>
-                    <option value="cancelled">Cancelada</option>
-                  </select>
-                </div>
-              </div>
-
-              {appointmentForm.locationType === 'home' && (
-                <div>
-                  <label className="block font-semibold text-[#48372A] mb-1">Dirección de la Clienta</label>
-                  <input
-                    type="text"
-                    placeholder="Distrito, Calle, Número y Referencia"
-                    value={appointmentForm.homeAddress}
-                    onChange={(e) => setAppointmentForm((p) => ({ ...p, homeAddress: e.target.value }))}
-                    className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
-                  />
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="block font-semibold text-[#48372A] mb-1">Total (S/.)</label>
-                  <input
-                    type="number"
-                    value={appointmentForm.totalPrice}
-                    onChange={(e) => setAppointmentForm((p) => ({ ...p, totalPrice: Number(e.target.value) }))}
-                    className="w-full p-2 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-[#48372A] mb-1">Adelanto (S/.)</label>
-                  <input
-                    type="number"
-                    value={appointmentForm.depositRequired}
-                    onChange={(e) => setAppointmentForm((p) => ({ ...p, depositRequired: Number(e.target.value) }))}
-                    className="w-full p-2 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-[#48372A] mb-1">Medio Adelanto</label>
-                  <select
-                    value={appointmentForm.paymentMethod}
-                    onChange={(e) => setAppointmentForm((p) => ({ ...p, paymentMethod: e.target.value as any }))}
-                    className="w-full p-2 rounded-xl border border-[#DDD1BF] bg-white text-xs uppercase"
-                  >
-                    <option value="yape">Yape</option>
-                    <option value="plin">Plin</option>
-                    <option value="bcp">BCP (Transferencia)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-[#48372A] mb-1">Código de Operación</label>
-                  <input
-                    type="text"
-                    placeholder="Ej: 12345678"
-                    value={appointmentForm.paymentOperationNumber}
-                    onChange={(e) =>
-                      setAppointmentForm((p) => ({ ...p, paymentOperationNumber: e.target.value }))
-                    }
-                    className="w-full p-2 rounded-xl border border-[#DDD1BF] bg-white text-xs font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="depositPaidCheck"
-                  checked={appointmentForm.depositPaid}
-                  onChange={(e) => setAppointmentForm((p) => ({ ...p, depositPaid: e.target.checked }))}
-                  className="w-4 h-4 rounded text-[#B89230]"
-                />
-                <label htmlFor="depositPaidCheck" className="text-xs font-semibold text-[#302117] cursor-pointer">
-                  Adelanto verificado y recibido en cuenta bancaria
-                </label>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-[#48372A] mb-1">
-                  Notas Especiales de la Clienta
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="Preferencias de color, diseño previo, requerimientos especiales..."
-                  value={appointmentForm.notes}
-                  onChange={(e) => setAppointmentForm((p) => ({ ...p, notes: e.target.value }))}
-                  className="w-full p-2.5 rounded-xl border border-[#DDD1BF] bg-white text-xs"
-                />
-              </div>
-
-              <div className="pt-4 border-t border-[#E8DEC9] flex justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setShowAppointmentModal(false)}
-                  className="py-2 px-4 rounded-xl border border-[#D5C6B1] text-xs font-semibold text-[#574334] cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="py-2 px-5 rounded-xl bg-[#FDFBF7] border border-[#C5A059] hover:bg-[#F2E5D5] text-[#5D3704] text-xs font-semibold shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all"
-                >
-                  <Save className="w-3.5 h-3.5 text-[#C89D3C]" />
-                  <span>{editingAppointmentId ? 'Guardar Modificación de Cita' : 'Grabar Cita en Agenda'}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================= */}
-      {/* MODAL PRESS ON: ADD / EDIT SET PRESS ON (ADMIN) */}
-      {/* ========================================================= */}
-      {showPressOnModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-[#FAF7F2] border border-[#E3D6C3] rounded-3xl max-w-xl w-full p-6 shadow-2xl relative max-h-[92vh] flex flex-col">
-            <button
-              type="button"
-              onClick={() => setShowPressOnModal(false)}
-              className="absolute top-4 right-4 p-1.5 text-[#5D3704] hover:bg-[#EAE0D0] rounded-full cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            <div className="mb-4">
-              <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-widest text-[#5D3704] block">
-                Catálogo Press On Nails
-              </span>
-              <h3 className="text-xl font-['Cinzel'] font-bold text-[#5D3704]">
-                {editingPressOnId ? 'Modificar Set e Imagen' : 'Agregar Nuevo Set al Catálogo'}
-              </h3>
-              <p className="text-xs font-['Marcellus'] text-[#7A6655] mt-0.5">
-                Configura la foto del set, precio, tipo de punta sugerida y descripciones.
-              </p>
-            </div>
-
-            <form onSubmit={handleSavePressOn} className="space-y-4 text-xs overflow-y-auto pr-1 flex-1">
-              {/* Image Upload & Preview */}
-              <div className="p-3.5 bg-white rounded-2xl border border-[#DDD1BF] space-y-3">
-                <label className="block font-semibold text-[#5D3704]">
-                  Foto del Set (Autoconfigurable desde dispositivo o URL) *
-                </label>
-                <div className="flex gap-4 items-center">
-                  <div className="w-24 h-24 rounded-2xl border border-[#DDD1BF] overflow-hidden bg-[#F0E6D8] shrink-0 relative">
-                    {pressOnForm.image ? (
-                      <img src={pressOnForm.image} alt="Preview" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-[10px] text-[#5D3704]/60 text-center p-1 font-['Cinzel']">
-                        Sin imagen
-                      </div>
-                    )}
-                  </div>
-                  <div className="space-y-2 flex-1">
-                    <label className="py-2.5 px-3 rounded-xl bg-[#FDFBF7] border border-[#C5A059] hover:bg-[#F2E5D5] text-[#5D3704] font-['Cinzel'] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs transition-all">
-                      <Upload className="w-3.5 h-3.5 text-[#C89D3C]" />
-                      <span>Subir Foto del Dispositivo</span>
-                      <input
-                        type="file"
-                        accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.HEIC,.heif,.HEIF,image/heic,image/heif"
-                        onChange={handlePressOnImageFileChange}
-                        className="hidden"
-                      />
-                    </label>
-                    <input
-                      type="text"
-                      value={pressOnForm.image}
-                      onChange={(e) => setPressOnForm((p) => ({ ...p, image: e.target.value }))}
-                      placeholder="O pega el link/URL de la imagen aquí"
-                      className="w-full p-2 text-xs bg-[#FAF7F2] border border-[#DDD1BF] rounded-xl text-[#5D3704]"
-                    />
-                  </div>
-                </div>
+                )}
               </div>
 
               {/* Set Name */}

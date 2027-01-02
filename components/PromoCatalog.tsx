@@ -244,13 +244,8 @@ export const PromoCatalog: React.FC<PromoCatalogProps> = ({ isEmbedded = false }
                           title={design.title}
                         >
                           {design.title}
-                        </h3>
-                        <div className="mt-0.5 text-xs font-['Cinzel'] font-bold text-[#A67C2E]">
-                          {isPressOn ? (
-                            <span>S/. {design.price} <span className="text-[#8D6B19]/80 font-semibold">· 2x S/. 80</span></span>
-                          ) : (
-                            <>S/. {design.price}</>
-                          )}
+                        </h3>                        <div className="mt-0.5 text-xs font-['Cinzel'] font-bold text-[#A67C2E]">
+                          S/. {design.price}
                         </div>
                       </div>
 

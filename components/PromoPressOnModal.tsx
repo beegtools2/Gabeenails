@@ -17,6 +17,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Info,
+  Plus,
+  Minus,
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useApp } from '../context/AppContext';
@@ -176,16 +178,15 @@ export const PromoPressOnModal: React.FC = () => {
     });
   }, [promoDesigns, selectedPromoPressOnDesign, isDuoPressOn]);
 
-  // Diseños participantes para la Promo Press On (cantidad/pares). Incluye el diseño actual.
+  // Diseños participantes para la Promo Press On (cantidad/pares).
+  // "Promo Press On" es solo el contenedor: nunca debe aparecer como diseño elegible.
   const participatingPressOnDesigns = useMemo(() => {
     const all = (promoDesigns || []).filter((design) => {
       const isPressOn = design.category === 'press_on' || (design.collection || '').toLowerCase().includes('press on');
-      return isPressOn && design.active !== false;
+      const title = (design.title || '').trim().toLowerCase();
+      const isContainer = title === 'promo press on' || design.id === selectedPromoPressOnDesign?.id;
+      return isPressOn && design.active !== false && !isContainer;
     });
-    // asegurar que el diseño seleccionado esté disponible como opción
-    if (selectedPromoPressOnDesign && !all.some((d) => d.id === selectedPromoPressOnDesign.id)) {
-      return [selectedPromoPressOnDesign, ...all];
-    }
     return all;
   }, [promoDesigns, selectedPromoPressOnDesign]);
 
@@ -198,218 +199,10 @@ export const PromoPressOnModal: React.FC = () => {
     { designId: '', size: '' },
   ]);
   // Nueva promo Press On (cantidad + pares): 1,2,3,4,5... sets
+  type PressOnSetSelection = { uid: string; designId: string; size: SizeType | '' };
+  const makeSetUid = () => `set_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const [quantity, setQuantity] = useState<number>(1);
-  const [setSelections, setSetSelections] = useState<DuoSetSelection[]>([{ designId: '', size: '' }]);
-  const [selectedAdditionals, setSelectedAdditionals] = useState<string[]>([]);
-  const [isAccordionOpen, setIsAccordionOpen] = useState(false);
-  const [showSizeChart, setShowSizeChart] = useState(false);
-
-  // Roulette Birthday Prize State
-  const [applyBirthdayDiscount, setApplyBirthdayDiscount] = useState(false);
-
-  // Client & delivery details
-  const [deliveryType, setDeliveryType] = useState<'studio' | 'delivery'>('studio');
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [instagram, setInstagram] = useState('');
-  const [departmentProvince, setDepartmentProvince] = useState('');
-  const [district, setDistrict] = useState('');
-  const [address, setAddress] = useState('');
-  const [reference, setReference] = useState('');
-  const [notes, setNotes] = useState('');
-
-  // Payment method
-  const [paymentMethod, setPaymentMethod] = useState<'yape' | 'plin' | 'bcp'>('yape');
-  const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('');
-  const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [orderConfirmed, setOrderConfirmed] = useState(false);
-  const [confirmedOrderCode, setConfirmedOrderCode] = useState('');
-  const [paymentOperationNumber, setPaymentOperationNumber] = useState('');
-  const [isZoomOpen, setIsZoomOpen] = useState(false);
-  const [zoomImageSrc, setZoomImageSrc] = useState<string>('');
-  const [zoomImageTitle, setZoomImageTitle] = useState<string>('');
-
-  // 20-minute reservation timer state (1200 seconds)
-  const [timerSeconds, setTimerSeconds] = useState(1200);
-
-  // Aviso emergente temporal de validación (solo talla; el kit promocional ya viene incluido)
-  const [validationToast, setValidationToast] = useState<string | null>(null);
-  const validationToastTimer = useRef<number | null>(null);
-
-  const showValidationToast = (message: string, durationMs: number) => {
-    if (validationToastTimer.current) window.clearTimeout(validationToastTimer.current);
-    setValidationToast(message);
-    validationToastTimer.current = window.setTimeout(() => {
-      setValidationToast(null);
-      validationToastTimer.current = null;
-    }, durationMs);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (validationToastTimer.current) window.clearTimeout(validationToastTimer.current);
-    };
-  }, []);
-
-  // Full reset function on closing modal
-  const handleCloseAndReset = () => {
-    if (validationToastTimer.current) window.clearTimeout(validationToastTimer.current);
-    validationToastTimer.current = null;
-    setValidationToast(null);
-    setStep(1);
-    setSelectedSize('');
-    setDuoSelections([
-      { designId: '', size: '' },
-      { designId: '', size: '' },
-    ]);
-    setQuantity(1);
-    setSetSelections([{ designId: '', size: '' }]);
-    setSelectedAdditionals([]);
-    setIsAccordionOpen(false);
-    setShowSizeChart(false);
-    setApplyBirthdayDiscount(false);
-    setDeliveryType('studio');
-    setFirstName('');
-    setLastName('');
-    setPhone('');
-    setInstagram('');
-    setDepartmentProvince('');
-    setDistrict('');
-    setAddress('');
-    setReference('');
-    setNotes('');
-    setPaymentMethod('yape');
-    setPaymentOperationNumber('');
-    setQrCodeDataUrl('');
-    setCopiedField(null);
-    setIsSubmitting(false);
-    setOrderConfirmed(false);
-    setConfirmedOrderCode('');
-    setTimerSeconds(1200);
-    setIsZoomOpen(false);
-
-    closePromoPressOnModal();
-  };
-
-  // Countdown ticker
-  useEffect(() => {
-    if (!selectedPromoPressOnDesign || orderConfirmed) return;
-    const interval = setInterval(() => {
-      setTimerSeconds((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [selectedPromoPressOnDesign, orderConfirmed]);
-
-  const formatTimer = (totalSeconds: number) => {
-    const mins = Math.floor(totalSeconds / 60);
-    const secs = totalSeconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  // Synchronize initial values only when a promo design is first opened
-  useEffect(() => {
-    if (selectedPromoPressOnDesign) {
-      setStep(1);
-      setOrderConfirmed(false);
-      setConfirmedOrderCode('');
-      setSelectedSize(isDuoPressOn ? '' : 'S');
-      setDuoSelections([
-        { designId: '', size: '' },
-        { designId: '', size: '' },
-      ]);
-      setQuantity(1);
-      setSetSelections([{ designId: selectedPromoPressOnDesign.id, size: '' }]);
-      setSelectedAdditionals([]);
-      setApplyBirthdayDiscount(false);
-      setDeliveryType('studio');
-      setTimerSeconds(1200); // Reset to 20:00 min
-      setIsZoomOpen(false);
-
-      if (currentUser) {
-        setFirstName(currentUser.firstName || '');
-        setLastName(currentUser.lastName || '');
-        setPhone(currentUser.phone || '');
-        setInstagram(currentUser.instagram || '');
-        setDepartmentProvince(currentUser.departmentProvince || currentUser.department || 'Lima');
-        setDistrict(currentUser.district || '');
-        setAddress(currentUser.address || '');
-        setReference(currentUser.reference || '');
-      } else {
-        setFirstName('');
-        setLastName('');
-        setPhone('');
-        setInstagram('');
-        setDepartmentProvince('');
-        setDistrict('');
-        setAddress('');
-        setReference('');
-      }
-    }
-  }, [selectedPromoPressOnDesign, currentUser, isDuoPressOn]);
-
-  // Autocompletado de dirección de inmediato al seleccionar envío a domicilio
-  useEffect(() => {
-    if (deliveryType === 'delivery' && currentUser) {
-      if (currentUser.departmentProvince || currentUser.department) {
-        setDepartmentProvince(currentUser.departmentProvince || currentUser.department || 'Lima');
-      }
-      if (currentUser.district) setDistrict(currentUser.district);
-      if (currentUser.address) setAddress(currentUser.address);
-      if (currentUser.reference) setReference(currentUser.reference);
-    }
-  }, [deliveryType, currentUser]);
-
-  const isSizeAvailableForDesign = (design: PromoDesign | null, size: SizeType) => {
-    if (!design) return false;
-    if (design.sizeStock) return design.sizeStock[size] ?? true;
-    return settings.sizeStock?.[size] ?? true;
-  };
-
-  // En el Duo 2x1 la disponibilidad la define Admin por set (TALLAS SET 1 / SET 2).
-  const isDuoSetSizeAvailable = (setIndex: 0 | 1, size: SizeType): boolean => {
-    const stock = setIndex === 0
-      ? selectedPromoPressOnDesign?.duoSet1SizeStock
-      : selectedPromoPressOnDesign?.duoSet2SizeStock;
-    return stock?.[size] ?? true;
-  };
-
-  const duoSetDesigns = duoSelections.map((selection) =>
-    duoDesignOptions.find((design) => design.id === selection.designId) || null
-  );
-
-  const duoSelectionsComplete =
-    isDuoPressOn &&
-    duoSelections.every(
-      (selection, index) =>
-        !!duoSetDesigns[index] &&
-        !!selection.size &&
-        isDuoSetSizeAvailable(index as 0 | 1, selection.size as SizeType)
-    );
-
-  const getSetDesign = (selection: DuoSetSelection) =>
-    participatingPressOnDesigns.find((d) => d.id === selection.designId) || selectedPromoPressOnDesign || null;
-
-  const quantitySelectionsComplete =
-    isQuantityPromoFlow &&
-    setSelections.length === quantity &&
-    setSelections.every((selection) => {
-      const d = getSetDesign(selection);
-      return !!d && !!selection.size && isSizeAvailableForDesign(d, selection.size as SizeType);
-    });
-
-  const updateDuoDesign = (setIndex: 0 | 1, designId: string) => {
-    setDuoSelections((prev) =>
-      prev.map((selection, index) => (index === setIndex ? { designId, size: '' } : selection))
-    );
-  };
-
-  const updateDuoSize = (setIndex: 0 | 1, size: SizeType) => {
-    setDuoSelections((prev) =>
-      prev.map((selection, index) => (index === setIndex ? { ...selection, size } : selection))
-    );
-  };
+  const [setSelections, setSetSelections] = useState<PressOnSetSelection[]>([]);
 
   const clampQuantity = (n: number) => Math.max(1, Math.min(20, Math.floor(Number(n) || 1)));
   const updateQuantity = (next: number) => {
@@ -419,7 +212,7 @@ export const PromoPressOnModal: React.FC = () => {
       const nextArr = [...prev];
       if (nextArr.length < q) {
         for (let i = nextArr.length; i < q; i++) {
-          nextArr.push({ designId: selectedPromoPressOnDesign?.id || participatingPressOnDesigns[0]?.id || '', size: '' });
+          nextArr.push({ uid: makeSetUid(), designId: '', size: '' });
         }
       } else if (nextArr.length > q) {
         nextArr.length = q;
@@ -427,12 +220,206 @@ export const PromoPressOnModal: React.FC = () => {
       return nextArr;
     });
   };
-  const updateSetDesign = (index: number, designId: string) => {
-    setSetSelections((prev) => prev.map((s, i) => (i === index ? { ...s, designId } : s)));
+  const addSetSelection = (designId: string) => {
+    setSetSelections((prev) => {
+      if (prev.length >= 20) return prev;
+      const nextArr = [...prev, { uid: makeSetUid(), designId, size: '' as SizeType | '' }];
+      setQuantity(nextArr.length);
+      return nextArr;
+    });
+  };
+  const removeOneSetSelection = (designId: string) => {
+    setSetSelections((prev) => {
+      const idx = [...prev].reverse().findIndex((s) => s.designId === designId);
+      if (idx === -1) return prev;
+      const realIdx = prev.length - 1 - idx;
+      const nextArr = prev.filter((_, i) => i !== realIdx);
+      setQuantity(Math.max(0, nextArr.length));
+      return nextArr;
+    });
+  };
+  const removeSetSelectionByUid = (uid: string) => {
+    setSetSelections((prev) => {
+      const nextArr = prev.filter((s) => s.uid !== uid);
+      setQuantity(nextArr.length);
+      return nextArr;
+    });
+  };
+  const updateSetDesign = (_index: number, _designId: string) => {
+    // No-op: el diseño se define desde la cuadrícula visual.
   };
   const updateSetSize = (index: number, size: SizeType) => {
     setSetSelections((prev) => prev.map((s, i) => (i === index ? { ...s, size } : s)));
   };
+
+  const updateDuoSelection = (index: 0 | 1, patch: Partial<DuoSetSelection>) => {
+    setDuoSelections((prev) => prev.map((s, i) => (i === index ? { ...s, ...patch } : s)) as DuoSetSelection[]);
+  };
+
+  const [selectedAdditionals, setSelectedAdditionals] = useState<string[]>([]);
+  const [isAccordionOpen, setIsAccordionOpen] = useState(false);
+  const [showSizeChart, setShowSizeChart] = useState(false);
+  const [isZoomOpen, setIsZoomOpen] = useState(false);
+  const [zoomImageSrc, setZoomImageSrc] = useState('');
+  const [zoomImageTitle, setZoomImageTitle] = useState('');
+
+  // Customer / delivery
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [instagram, setInstagram] = useState('');
+  const [deliveryType, setDeliveryType] = useState<'studio' | 'delivery'>('studio');
+  const [address, setAddress] = useState('');
+  const [district, setDistrict] = useState('');
+  const [departmentProvince, setDepartmentProvince] = useState('');
+  const [reference, setReference] = useState('');
+  const [notes, setNotes] = useState('');
+
+  // Payment
+  const [paymentMethod, setPaymentMethod] = useState<'yape' | 'plin' | 'bcp'>('yape');
+  const [paymentOperationNumber, setPaymentOperationNumber] = useState('');
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [orderConfirmed, setOrderConfirmed] = useState(false);
+  const [confirmedOrderCode, setConfirmedOrderCode] = useState('');
+  const [applyBirthdayDiscount, setApplyBirthdayDiscount] = useState(false);
+  const [qrCodeDataUrl, setQrCodeDataUrl] = useState('');
+
+  // Validation toast
+  const [validationToast, setValidationToast] = useState<string | null>(null);
+  const validationToastTimer = useRef<number | null>(null);
+  const showValidationToast = (message: string, durationMs = 3000) => {
+    if (validationToastTimer.current) window.clearTimeout(validationToastTimer.current);
+    setValidationToast(message);
+    validationToastTimer.current = window.setTimeout(() => {
+      setValidationToast(null);
+      validationToastTimer.current = null;
+    }, durationMs);
+  };
+
+  // Timer (20 min)
+  const [timerSeconds, setTimerSeconds] = useState<number>(1200);
+  useEffect(() => {
+    if (!isPromoPressOnModalOpen || orderConfirmed) return;
+    if (timerSeconds <= 0) return;
+    const t = window.setTimeout(() => setTimerSeconds((prev) => prev - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [isPromoPressOnModalOpen, timerSeconds, orderConfirmed]);
+
+  const formatTimer = (totalSeconds: number) => {
+    const m = Math.floor(Math.max(0, totalSeconds) / 60);
+    const s = Math.max(0, totalSeconds) % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
+
+  const getSetDesign = (selection: { designId: string }) =>
+    participatingPressOnDesigns.find((d) => d.id === selection.designId) ||
+    promoDesigns.find((d) => d.id === selection.designId);
+
+  const isSizeAvailableForDesign = (design: PromoDesign | undefined, size: SizeType) => {
+    if (!design) return true;
+    if (design.sizeStock) return design.sizeStock[size] ?? true;
+    return settings.sizeStock?.[size] ?? true;
+  };
+
+  const duoSetDesigns = useMemo(() => {
+    return duoSelections.map((sel) =>
+      sel.designId ? promoDesigns.find((d) => d.id === sel.designId) : undefined
+    );
+  }, [duoSelections, promoDesigns]);
+
+  const duoSelectionsComplete = useMemo(() => {
+    if (!isDuoPressOn) return true;
+    return duoSelections.every((sel, idx) => {
+      if (!sel.designId || !sel.size) return false;
+      const d = promoDesigns.find((p) => p.id === sel.designId);
+      return isSizeAvailableForDesign(d, sel.size as SizeType);
+    });
+  }, [isDuoPressOn, duoSelections, promoDesigns, settings.sizeStock]);
+
+  const quantitySelectionsComplete = useMemo(() => {
+    if (!isQuantityPromoFlow) return true;
+    if (setSelections.length === 0) return false;
+    return setSelections.every((sel) => {
+      if (!sel.designId || !sel.size) return false;
+      const d = getSetDesign(sel);
+      return isSizeAvailableForDesign(d, sel.size as SizeType);
+    });
+  }, [isQuantityPromoFlow, setSelections, participatingPressOnDesigns, promoDesigns, settings.sizeStock]);
+
+  const resetForm = () => {
+    setStep(1);
+    setSelectedSize('');
+    setDuoSelections([{ designId: '', size: '' }, { designId: '', size: '' }]);
+    setQuantity(1);
+    setSetSelections([]);
+    setSelectedAdditionals([]);
+    setIsAccordionOpen(false);
+    setShowSizeChart(false);
+    setIsZoomOpen(false);
+    setZoomImageSrc('');
+    setZoomImageTitle('');
+    setFirstName('');
+    setLastName('');
+    setPhone('');
+    setInstagram('');
+    setDeliveryType('studio');
+    setAddress('');
+    setDistrict('');
+    setDepartmentProvince('');
+    setReference('');
+    setNotes('');
+    setPaymentMethod('yape');
+    setPaymentOperationNumber('');
+    setCopiedField(null);
+    setIsSubmitting(false);
+    setOrderConfirmed(false);
+    setConfirmedOrderCode('');
+    setApplyBirthdayDiscount(false);
+    setQrCodeDataUrl('');
+    setValidationToast(null);
+    setTimerSeconds(1200);
+    if (validationToastTimer.current) {
+      window.clearTimeout(validationToastTimer.current);
+      validationToastTimer.current = null;
+    }
+  };
+
+  const handleCloseAndReset = () => {
+    resetForm();
+    closePromoPressOnModal();
+  };
+
+  // Reset when modal opens / design changes
+  useEffect(() => {
+    if (isPromoPressOnModalOpen && selectedPromoPressOnDesign) {
+      setStep(1);
+      setSelectedSize('');
+      setDuoSelections([{ designId: '', size: '' }, { designId: '', size: '' }]);
+      setQuantity(1);
+      setSetSelections([]);
+      setSelectedAdditionals([]);
+      setIsAccordionOpen(false);
+      setShowSizeChart(false);
+      setIsZoomOpen(false);
+      setZoomImageSrc('');
+      setZoomImageTitle('');
+      setPaymentOperationNumber('');
+      setOrderConfirmed(false);
+      setConfirmedOrderCode('');
+      setApplyBirthdayDiscount(false);
+      setValidationToast(null);
+      setTimerSeconds(1200);
+      // Pre-fill from logged user
+      if (currentUser) {
+        const parts = (currentUser.name || '').trim().split(/\s+/).filter(Boolean);
+        setFirstName((prev) => prev || parts[0] || '');
+        setLastName((prev) => prev || parts.slice(1).join(' '));
+        setPhone((prev) => prev || currentUser.phone || '');
+        setInstagram((prev) => prev || currentUser.instagram || '');
+      }
+    }
+  }, [isPromoPressOnModalOpen, selectedPromoPressOnDesign?.id]);
 
   // Additionals total
   const additionalsTotal = useMemo(() => {
@@ -864,477 +851,235 @@ export const PromoPressOnModal: React.FC = () => {
         {/* Scrollable Content */}
         <div className="relative z-10 flex-1 overflow-y-auto p-4 sm:p-6 custom-scrollbar space-y-6">
           {orderConfirmed ? (
-            /* Order Confirmed View (Inspirado en CONFIRMACION.png) */
-            <div className="max-w-xl mx-auto py-6 text-center space-y-5 animate-fadeIn">
-              {/* Círculo translúcido en tonos dorados con brillo suave y check dorado brillante */}
-              <div className="w-20 h-20 bg-[#FBF7EE] rounded-full flex items-center justify-center mx-auto text-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.4)] border border-[#D4AF37]/60 animate-bounce">
-                <Check className="w-10 h-10 text-[#C89D3C] filter drop-shadow-[0_2px_4px_rgba(200,157,60,0.5)]" />
+            <div className="max-w-xl mx-auto py-10 text-center space-y-4 animate-fadeIn">
+              <div className="w-16 h-16 bg-[#FBF7EE] rounded-full flex items-center justify-center mx-auto text-[#D4AF37] border border-[#D4AF37]/60">
+                <Check className="w-8 h-8 text-[#C89D3C]" />
               </div>
-
-              <div className="space-y-1">
-                <h3 className="text-xl sm:text-2xl font-['Cinzel'] font-bold text-[#5D3704] uppercase tracking-tight">
-                  PEDIDO CONFIRMADO CON ÉXITO
-                </h3>
-                <span className="text-xs font-['Cinzel'] font-bold uppercase tracking-widest text-[#9C7954] block">
-                  CÓDIGO DE ORDEN: {confirmedOrderCode}
-                </span>
-              </div>
-
-              <p className="text-xs sm:text-sm font-['Marcellus'] text-[#5D3704]/90 leading-relaxed max-w-md mx-auto">
-                Nuestro equipo confirmará tu comprobante y luego procederemos a alistar tu pedido, cualquier duda adicional puedes comunicarte con nosotros presionando en el botón de WhatsApp 💬
-              </p>
-
-              {/* Recuadro limpio con la lista detallada del pedido */}
-              <div className="bg-white/95 p-4 sm:p-5 rounded-2xl border border-[#D4AF37]/40 text-left space-y-2.5 shadow-xs text-xs font-['Marcellus'] text-[#5D3704]">
-                <div className="flex justify-between border-b border-[#EFE5D7] pb-2 font-['Cinzel'] font-bold uppercase">
-                  <span>Cliente:</span>
-                  <span>{firstName} {lastName}</span>
-                </div>
-                {isDuoPressOn ? (
-                  <>
-                    <div className="flex justify-between">
-                      <span>? Set 1: <strong>{duoSetDesigns[0]?.title || 'N/A'}</strong> (Talla {duoSelections[0].size || 'N/A'})</span>
-                      <span className="font-mono font-bold">Incluido</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>? Set 2: <strong>{duoSetDesigns[1]?.title || 'N/A'}</strong> (Talla {duoSelections[1].size || 'N/A'})</span>
-                      <span className="font-mono font-bold">Incluido</span>
-                    </div>
-                  </>
-                ) : isQuantityPromoFlow ? (
-                  <>
-                    <div className="flex justify-between">
-                      <span>? Cantidad: <strong>{quantity} set{quantity === 1 ? '' : 's'}</strong></span>
-                      <span className="font-mono font-bold">S/. {promoSetsTotal.toFixed(2)}</span>
-                    </div>
-                    {setSelections.map((sel, idx) => {
-                      const d = getSetDesign(sel);
-                      return (
-                        <div key={idx} className="flex justify-between gap-2">
-                          <span className="min-w-0">? Set {idx + 1}: <strong className="break-words">{d?.title || 'Dise?o'}</strong> (Talla {sel.size || 'N/A'})</span>
-                          <span className="font-mono font-bold shrink-0">Incluido</span>
-                        </div>
-                      );
-                    })}
-                    <div className="flex justify-between text-[11px] text-[#8C6B1C]">
-                      <span>? Desglose: {pairsCount} par(es) x S/. {pairPrice.toFixed(2)} + {singlesCount} suelto(s) x S/. {unitPrice.toFixed(2)}</span>
-                      <span className="font-mono font-bold">S/. {promoSetsTotal.toFixed(2)}</span>
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex justify-between">
-                    <span>? Set: <strong>{selectedPromoPressOnDesign.title}</strong> (Talla {selectedSize})</span>
-                    <span className="font-mono font-bold">S/. {basePromoPrice.toFixed(2)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between">
-                  <span>• {isDuoPressOn ? 'Kits Incluidos' : 'Kit Incluido'}: <strong>{orderKitText}</strong></span>
-                  <span className="font-mono font-bold text-emerald-700">S/. 0.00 (Gratis)</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>• Modalidad: <strong>{deliveryType === 'studio' ? 'Recojo en Studio Jesús María' : `Envío a Domicilio (${district})`}</strong></span>
-                  <span className="font-mono font-bold">{deliveryType === 'studio' ? 'Gratis' : 'Por calcular'}</span>
-                </div>
-                {selectedAdditionals.length > 0 && (
-                  <div className="flex justify-between">
-                    <span>• Adicionales ({selectedAdditionals.length})</span>
-                    <span className="font-mono font-bold">+ S/. {additionalsTotal.toFixed(2)}</span>
-                  </div>
-                )}
-                {clientDiscountAmount > 0 && (
-                  <div className="flex justify-between text-[11px] text-[#8C6B1C] pt-2">
-                    <span>Descuento clienta {clientDiscountPercent}% aplicado:</span>
-                    <span className="font-mono font-bold">-S/. {clientDiscountAmount.toFixed(2)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between pt-2 border-t border-[#DFD1BD] font-['Cinzel'] font-bold text-sm text-[#5D3704]">
-                  <span>TOTAL A CANCELAR:</span>
-                  <span className="font-mono text-[#C89D3C]">S/. {finalTotal.toFixed(2)}</span>
-                </div>
-                {paymentOperationNumber && (
-                  <div className="flex justify-between text-[11px] text-[#5D3704]/70 pt-1">
-                    <span>Operación {paymentMethod.toUpperCase()}:</span>
-                    <span className="font-mono">{paymentOperationNumber}</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Botón con verde oficial de WhatsApp (#25D366) e icono de avioncito de papel */}
-              <div className="pt-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const waPhone = settings.whatsappNumber.replace(/[^0-9]/g, '');
-                    const clientBirthday = currentUser?.birthDate || 'N/A';
-                    const deliveryLabel = deliveryType === 'studio' ? 'Recojo en Studio' : 'Envío a Domicilio';
-                    const isPickupResend = /studio|recojo/i.test(deliveryLabel);
-                    const addressStr = isPickupResend ? 'Av. Arnaldo Márquez 1165 N° 168' : `${address.trim()}${district.trim() ? ` (${district.trim()})` : ''}`.trim() || 'N/A';
-                    const referenceStr = isPickupResend ? 'Plaza Márquez' : (reference.trim() || 'N/A');
-                    const instagramStr = instagram.trim() ? `@${instagram.trim().replace('@', '')}` : 'N/A';
-                    const additionalsListNames = selectedAdditionals.length > 0
-                      ? selectedAdditionals.map((id) => pressOnAdditionals.find((a: any) => a.id === id)?.name).filter(Boolean).join(', ')
-                      : '';
-                    const notesStr = notes.trim() ? `Nota: ${notes.trim()}` : '';
-                    const additionalsStr = [additionalsListNames, notesStr].filter(Boolean).join(' | ') || 'N/A';
-                    const primarySetName = isDuoPressOn ? (duoSetDesigns[0]?.title || '') : orderSetName;
-                    const primarySetSize = isDuoPressOn ? (duoSelections[0].size || '') : orderSizeText;
-                    const secondSetName = isDuoPressOn ? (duoSetDesigns[1]?.title || '') : '';
-                    const secondSetSize = isDuoPressOn ? (duoSelections[1].size || '') : '';
-
-                    let waMsg = `*✦ CONFIRMACIÓN DE PEDIDO PROMOCIONAL | GABEE STUDIO ✦*\n` +
-                      `*✧ Reserva:* ${confirmedOrderCode}\n` +
-                      `──────────────────────────\n` +
-                      `*✧ Cliente:* ${firstName.trim() || 'N/A'} ${lastName.trim() || 'N/A'}\n` +
-                      `*✧ WhatsApp:* ${phone.trim() || 'N/A'}\n` +
-                      `*✧ Nombre del set:* ${orderSetName}\n` +
-                      `*✧ Talla:* ${orderSizeText}\n` +
-                      `*✧ Entrega:* ${deliveryType === 'studio' ? 'Recojo en Studio' : 'Envío a Domicilio'}\n` +
-                      `*✧ Dirección:* ${addressStr}\n` +
-                      `*✧ Referencia:* ${referenceStr}\n` +
-                      `*✧ Cumpleaños:* ${clientBirthday}\n` +
-                      `*✧ Instagram:* ${instagramStr}\n` +
-                      `*✧ Adicionales:* ${additionalsStr}\n` +
-                      `──────────────────────────\n` +
-                      `*✧ Monto Total:* S/. ${finalTotal.toFixed(2)}\n` +
-                      (clientDiscountAmount > 0
-                        ? `*✧ Descuento clienta ${clientDiscountPercent}%:* -S/. ${clientDiscountAmount.toFixed(2)}\n` +
-                          `*✧ Total antes de descuento:* S/. ${calculatedTotal.toFixed(2)}\n`
-                        : '') +
-                      `*✧ Método de pago:* ${paymentMethod.toUpperCase()}\n` +
-                      `*✧ N° de Operación:* ${paymentOperationNumber.trim()}\n` +
-                      `──────────────────────────\n` +
-                      `*¡Hola Gaby! Te adjunto mi comprobante de pago para confirmar mi pedido. ¡Muchas gracias! ♡*`;
-
-                    try {
-                      const flow = isDuoPressOn ? 'promo_presson_2x1' : 'promo_presson';
-                      const tmpl = getWhatsAppTemplate(settings, flow);
-                      const vars: Record<string, string> = {
-                        codigo: confirmedOrderCode,
-                        cliente: `${firstName.trim() || 'N/A'} ${lastName.trim() || 'N/A'}`,
-                        cliente_2: '',
-                        whatsapp: phone.trim() || 'N/A',
-                        whatsapp_2: '',
-                        servicio: primarySetName || 'N/A',
-                        servicio_2: secondSetName,
-                        talla: primarySetSize || 'N/A',
-                        talla_2: secondSetSize,
-                        kit: orderKitText,
-                        nivel: '',
-                        nivel_2: '',
-                        modalidad: deliveryLabel,
-                        direccion: addressStr,
-                        referencia: referenceStr,
-                        cumpleanos: clientBirthday || 'N/A',
-                        instagram: instagramStr || 'N/A',
-                        adicionales: additionalsStr || 'N/A',
-                        total: finalTotal.toFixed(2),
-                        metodo_pago: paymentMethod.toUpperCase(),
-                        operacion: paymentOperationNumber.trim() || 'Sin número de operación',
-                        numero_operacion: paymentOperationNumber.trim() || 'Sin número de operación',
-                      };
-                      const rendered = renderWhatsAppTemplate(
-                        tmpl,
-                        vars,
-                        isTwoForOneWhatsAppFlow(flow)
-                          ? [...TWO_FOR_ONE_WHATSAPP_VARIABLES, ...PRESS_ON_DUO_WHATSAPP_VARIABLES]
-                          : []
-                      );
-                      if (rendered) waMsg = rendered;
-                    } catch (e) {
-                      // se conserva el mensaje por defecto
-                    }
-
-                    window.open(`https://api.whatsapp.com/send?phone=${waPhone}&text=${encodeURIComponent(waMsg)}`, '_blank');
-                    handleCloseAndReset();
-                  }}
-                  className="w-full sm:w-auto py-3.5 px-8 rounded-2xl bg-[#25D366] hover:bg-[#20ba5a] text-white text-xs sm:text-sm font-['Cinzel'] font-bold tracking-wider cursor-pointer shadow-lg transition-all flex items-center justify-center gap-2 mx-auto"
-                >
-                  <span>CONTINUAR POR WHATSAPP</span>
-                  <Send className="w-4 h-4 text-white" />
-                </button>
-              </div>
+              <h3 className="text-xl font-['Cinzel'] font-bold text-[#5D3704] uppercase">PEDIDO REGISTRADO</h3>
+              <p className="text-xs font-['Cinzel'] font-bold text-[#9C7954]">C?DIGO: {confirmedOrderCode}</p>
+              <p className="text-sm font-['Marcellus'] text-[#5D3704]/90">Tu pedido fue registrado. Contin?a por WhatsApp para validar tu comprobante.</p>
             </div>
           ) : step === 1 ? (
-            /* STEP 1: PERSONALIZA TU SET EN PROMO */
             <div className="max-w-2xl mx-auto space-y-5">
-              {/* Promo Design Card: Photo, Title, Description, and Exclusive Promo Price */}
-              <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#DFD1BD] p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row items-center gap-4">
-                {/* Thumbnail with AMPLIAR hover overlay (ges.png) */}
-                <div
-                  className="relative group cursor-pointer w-full sm:w-36 h-36 rounded-2xl overflow-hidden border border-[#DFD1BD] bg-[#FAF7F2] shrink-0"
-                  onClick={() => setIsZoomOpen(true)}
-                  title="Clic para ampliar imagen"
-                >
-                  <img
-                    src={resolveImageUrl(selectedPromoPressOnDesign.image) || getAssignedAistudioImage({ id: selectedPromoPressOnDesign.id, name: selectedPromoPressOnDesign.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI}
-                    alt={selectedPromoPressOnDesign.title}
-                    referrerPolicy="no-referrer"
-                    data-aistudio-fallback={getAssignedAistudioImage({ id: selectedPromoPressOnDesign.id, name: selectedPromoPressOnDesign.title, kind: 'promo' }) || ''}
-                    onError={(e) => handleImageError(e, getAssignedAistudioImage({ id: selectedPromoPressOnDesign.id, name: selectedPromoPressOnDesign.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI)}
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-
-                  {/* Hover Overlay with AMPLIAR Pill Badge */}
-                  <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-2">
-                    <div className="bg-[#FAF7F2]/95 backdrop-blur-xs border border-[#5D3704]/30 text-[#5D3704] text-[10px] font-['Cinzel'] font-bold px-3 py-1.5 rounded-full shadow-md flex items-center gap-1.5 transform group-hover:scale-105 transition-transform tracking-wider">
-                      <ZoomIn className="w-3.5 h-3.5 text-[#5D3704]" />
-                      <span>AMPLIAR</span>
+              {isQuantityPromoFlow ? (
+                <>
+                  {/* Cuadrícula visual de diseños participantes */}
+                  <div className="p-4 rounded-2xl bg-white border border-[#DFD1BD] shadow-2xs space-y-3">
+                    <div className="flex items-start justify-between gap-3 border-b border-[#E8DEC9] pb-2.5">
+                      <div>
+                        <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">
+                          Elige tus diseños Press On
+                        </label>
+                        <p className="text-[11px] font-['Marcellus'] text-[#7A6655] mt-0.5">
+                          Toca un diseño para agregarlo. Puedes elegir 1, 2, 3 o más sets y repetir el mismo diseño (por ejemplo, para tallas distintas).
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#9C7954] block">Seleccionados</span>
+                        <span className="text-sm font-['Cinzel'] font-bold text-[#C89D3C]">{setSelections.length} set{setSelections.length === 1 ? '' : 's'}</span>
+                      </div>
                     </div>
-                  </div>
-                </div>
 
-                <div className="flex-1 text-center sm:text-left space-y-2 w-full">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8DEC9] pb-2">
-                    <div>
-                      <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-widest text-[#9C7954] block">
-                        {isDuoPressOn ? 'PROMO DUO PRESS ON · 2 SETS:' : 'SET EN PROMOCIÓN:'}
-                      </span>
-                      <h4 className="text-base sm:text-lg font-['Cinzel'] font-bold text-[#5D3704] uppercase">
-                        {selectedPromoPressOnDesign.title}
-                      </h4>
-                    </div>
-                    <div className="text-center sm:text-right">
-                      <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-widest text-[#9C7954] block">
-                        {isDuoPressOn ? 'PRECIO ÚNICO DEL DUO:' : (isQuantityPromoFlow ? 'PRECIO PROMO:' : 'PRECIO PROMO:')}
-                      </span>
-                      <span className="text-lg sm:text-xl font-['Cinzel'] font-bold text-[#C89D3C]">
-                        S/. {isQuantityPromoFlow ? unitPrice.toFixed(2) : basePromoPrice.toFixed(2)}
-                      </span>
-                      {isQuantityPromoFlow && (
-                        <span className="block text-[10px] font-['Marcellus'] text-[#7A6655] mt-0.5">2x S/. {pairPrice.toFixed(2)} · {quantity} set{quantity===1?'':'s'}: <strong className="text-[#C89D3C]">S/. {promoSetsTotal.toFixed(2)}</strong></span>
-                      )}
-                    </div>
-                  </div>
-
-                  <p className="text-xs font-['Marcellus'] text-[#5D3704]/90 leading-relaxed bg-[#FAF7F2] p-2.5 rounded-xl border border-[#DFD1BD]/70">
-                    {selectedPromoPressOnDesign.description || 'Set artesanal exclusivo elaborado a mano con geles de alta gama.'}
-                  </p>
-                </div>
-              </div>
-
-              {/* REGLA ESTRICTA DE BEECOINS: AVISO CON MONEDA A LA IZQUIERDA ARRIBA DE "SELECCIONA TU TALLA:" */}
-              <div className="p-2.5 sm:p-3 rounded-2xl bg-amber-50/90 border border-amber-300/80 text-[#5D3704] text-xs font-['Marcellus'] flex items-center gap-2.5 shadow-2xs backdrop-blur-xs">
-                <BeeCoinIcon className="w-5 h-5 shrink-0" />
-                <span className="leading-snug">
-                  Las tarifas de promoción no acumulan BeeCoins ni beneficios VIP.
-                </span>
-              </div>
-
-              {isDuoPressOn ? (
-                <div className="space-y-4">
-                  {duoDesignOptions.length === 0 ? (
-                    <div className="p-4 rounded-2xl bg-[#FFF9EC] border border-[#D4AF37]/70 flex items-start gap-2.5 text-[#5D3704]">
-                      <Info className="w-4 h-4 text-[#C89D3C] shrink-0 mt-0.5" />
-                      <p className="text-xs font-['Marcellus'] leading-relaxed">
-                        No hay diseños Press On habilitados para este Duo. Comunícate con el estudio para armar tu promoción.
-                      </p>
-                    </div>
-                  ) : (
-                    [0, 1].map((setIndex) => {
-                      const typedIndex = setIndex as 0 | 1;
-                      const selection = duoSelections[typedIndex];
-                      const selectedDesign = duoSetDesigns[typedIndex];
-                      const isReady =
-                        !!selectedDesign &&
-                        !!selection.size &&
-                        isDuoSetSizeAvailable(typedIndex, selection.size as SizeType);
-
-                      return (
-                        <div
-                          key={setIndex}
-                          className="p-4 rounded-2xl bg-white border border-[#DFD1BD] shadow-2xs space-y-3"
-                        >
-                          <div className="flex items-center justify-between gap-2 border-b border-[#E8DEC9] pb-2">
-                            <span className="text-xs sm:text-sm font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]">
-                              SET {setIndex + 1}
-                            </span>
-                            <span
-                              className={`text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border flex items-center gap-1 ${
-                                isReady
-                                  ? 'bg-[#F1F7EE] border-emerald-600/50 text-emerald-800'
-                                  : 'bg-[#FAF7F2] border-[#D4AF37]/50 text-[#9C7954]'
+                    {participatingPressOnDesigns.length === 0 ? (
+                      <div className="p-4 rounded-xl bg-[#FFF9EC] border border-[#D4AF37]/60 text-xs font-['Marcellus'] text-[#5D3704] flex items-start gap-2">
+                        <Info className="w-4 h-4 text-[#C89D3C] shrink-0 mt-0.5" />
+                        <span>Aún no hay diseños Press On activos para esta promo. Actívalos desde /admin y aparecerán aquí automáticamente.</span>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                        {participatingPressOnDesigns.map((design) => {
+                          const count = setSelections.filter((s) => s.designId === design.id).length;
+                          const isSelected = count > 0;
+                          const previewImg = resolveImageUrl(design.image) || getAssignedAistudioImage({ id: design.id, name: design.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI;
+                          return (
+                            <div
+                              key={design.id}
+                              className={`rounded-2xl border overflow-hidden bg-[#FAF7F2] transition-all shadow-2xs ${
+                                isSelected ? 'border-[#5D3704] ring-1 ring-[#5D3704]/30' : 'border-[#DFD1BD] hover:border-[#D4AF37]'
                               }`}
                             >
-                              {isReady && <CheckCircle2 className="w-3 h-3" />}
-                              {isReady ? 'LISTO' : 'PENDIENTE'}
-                            </span>
-                          </div>
+                              <button
+                                type="button"
+                                onClick={() => { setZoomImageSrc(previewImg); setZoomImageTitle(design.title); setIsZoomOpen(true); }}
+                                className="relative w-full aspect-[4/5] bg-[#EFE8DD] block cursor-pointer group"
+                                title={`Ver ${design.title}`}
+                              >
+                                <img
+                                  src={previewImg}
+                                  alt={design.title}
+                                  referrerPolicy="no-referrer"
+                                  data-aistudio-fallback={getAssignedAistudioImage({ id: design.id, name: design.title, kind: 'promo' }) || ''}
+                                  onError={(e) => handleImageError(e, getAssignedAistudioImage({ id: design.id, name: design.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI)}
+                                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                                />
+                                <div className="absolute top-2 right-2 w-7 h-7 rounded-full bg-[#FAF7F2]/95 border border-[#5D3704]/20 text-[#5D3704] flex items-center justify-center shadow-xs">
+                                  <ZoomIn className="w-3.5 h-3.5" />
+                                </div>
+                                {isSelected && (
+                                  <div className="absolute top-2 left-2 min-w-[24px] h-6 px-1.5 rounded-full bg-[#5D3704] text-white text-[10px] font-['Cinzel'] font-bold flex items-center justify-center shadow-sm border border-[#D4AF37]/60">
+                                    {count}
+                                  </div>
+                                )}
+                              </button>
 
-                          <div className="space-y-2">
-                            <label className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">
-                              ELIGE EL DISEÑO DEL SET {setIndex + 1}:
-                            </label>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1 custom-scrollbar">
-                              {duoDesignOptions.map((design) => {
-                                const isSelected = selection.designId === design.id;
-                                return (
+                              <div className="p-2.5 space-y-2">
+                                <p className="text-[10px] sm:text-[11px] font-['Cinzel'] font-bold text-[#5D3704] uppercase leading-snug text-center min-h-[2.2em] flex items-center justify-center">
+                                  {design.title}
+                                </p>
+
+                                <div className="flex items-center justify-center gap-2">
                                   <button
-                                    key={design.id}
                                     type="button"
-                                    onClick={() => updateDuoDesign(typedIndex, design.id)}
-                                    className={`p-2 rounded-xl border text-left flex items-center gap-2.5 transition-all cursor-pointer ${
+                                    onClick={() => removeOneSetSelection(design.id)}
+                                    disabled={!isSelected}
+                                    className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-colors ${
                                       isSelected
-                                        ? 'bg-[#F5EBE1] border-[#5D3704]'
-                                        : 'bg-[#FAF7F2] border-[#DFD1BD] hover:border-[#D4AF37]'
+                                        ? 'bg-[#F5EBE1] border-[#5D3704]/40 text-[#5D3704] hover:bg-[#ebdccf] cursor-pointer'
+                                        : 'bg-gray-50 border-[#E5DDD0] text-[#B8AA98] cursor-not-allowed'
                                     }`}
+                                    aria-label={`Quitar un set de ${design.title}`}
+                                    title="Quitar"
                                   >
-                                    <div className="w-12 h-12 rounded-lg overflow-hidden border border-[#DFD1BD] bg-[#F0E9DF] shrink-0">
-                                      <img
-                                        src={resolveImageUrl(design.image) || getAssignedAistudioImage({ id: design.id, name: design.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI}
-                                        alt={design.title}
-                                        referrerPolicy="no-referrer"
-                                        data-aistudio-fallback={getAssignedAistudioImage({ id: design.id, name: design.title, kind: 'promo' }) || ''}
-                                        onError={(e) => handleImageError(e, getAssignedAistudioImage({ id: design.id, name: design.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI)}
-                                        className="w-full h-full object-cover"
-                                      />
-                                    </div>
-                                    <div className="min-w-0">
-                                      <p className="text-[11px] font-['Cinzel'] font-bold text-[#5D3704] leading-snug line-clamp-2 uppercase">
-                                        {design.title}
-                                      </p>
-                                      <p className="text-[9px] font-['Marcellus'] text-[#7A6655] mt-0.5">
-                                        Diseño promocional
-                                      </p>
-                                    </div>
+                                    <Minus className="w-3.5 h-3.5" />
                                   </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-
-                          <div className="space-y-1.5">
-                            <label className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">
-                              TALLAS SET {setIndex + 1}:
-                            </label>
-                            <div className="grid grid-cols-4 gap-1.5">
-                              {(['XS', 'S', 'M', 'L'] as SizeType[]).map((size) => {
-                                const isAvailable = isDuoSetSizeAvailable(typedIndex, size);
-                                const isSelected = selection.size === size;
-                                return (
+                                  <span className="min-w-[18px] text-center text-xs font-['Cinzel'] font-bold text-[#5D3704]">{count}</span>
                                   <button
-                                    key={size}
                                     type="button"
-                                    disabled={!isAvailable}
-                                    onClick={() => updateDuoSize(typedIndex, size)}
-                                    className={`py-2 px-1 rounded-lg border text-[11px] font-['Cinzel'] font-bold transition-all flex flex-col items-center justify-center ${
-                                      !isAvailable
-                                        ? 'bg-gray-100/70 text-gray-400 border-gray-300 line-through opacity-60 cursor-not-allowed'
-                                        : isSelected
-                                        ? 'bg-[#F5EBE1] text-[#5D3704] border-[#5D3704] cursor-pointer'
-                                        : 'bg-[#FAF7F2] text-[#5D3704]/80 border-[#DFD1BD] hover:border-[#5D3704]/50 cursor-pointer'
-                                    }`}
+                                    onClick={() => addSetSelection(design.id)}
+                                    className="w-7 h-7 rounded-lg border border-[#5D3704]/40 bg-[#F5EBE1] text-[#5D3704] hover:bg-[#ebdccf] flex items-center justify-center cursor-pointer transition-colors"
+                                    aria-label={`Agregar un set de ${design.title}`}
+                                    title="Agregar"
                                   >
-                                    <span>{size}</span>
-                                    {!isAvailable && (
-                                      <span className="text-[8px] font-['Cinzel'] font-bold text-rose-700 block mt-0.5 no-underline uppercase tracking-wider">
-                                        Agotado
-                                      </span>
-                                    )}
+                                    <Plus className="w-3.5 h-3.5" />
                                   </button>
-                                );
-                              })}
+                                </div>
+                              </div>
                             </div>
-                          </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <div className="rounded-xl bg-[#FAF7F2] border border-[#E8DEC9] p-3 text-[11px] font-['Marcellus'] text-[#5D3704] flex flex-wrap gap-x-4 gap-y-1">
+                      <span><strong>Promo:</strong> 1 set S/. {unitPrice.toFixed(2)} · 2 sets S/. {pairPrice.toFixed(2)} (cada par)</span>
+                      <span><strong>Tu selección:</strong> {pairsCount} par(es) + {singlesCount} suelto(s)</span>
+                      <span className="font-['Cinzel'] font-bold text-[#C89D3C]">Total: S/. {promoSetsTotal.toFixed(2)}</span>
+                    </div>
+                  </div>
+
+                  {/* Recuadro de talla independiente por cada set elegido */}
+                  {setSelections.length > 0 && (
+                    <div className="p-4 rounded-2xl bg-white border border-[#DFD1BD] shadow-2xs space-y-3">
+                      <div className="flex items-start justify-between gap-3 border-b border-[#E8DEC9] pb-2.5">
+                        <div>
+                          <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">
+                            Talla y detalle por cada set
+                          </label>
+                          <p className="text-[11px] font-['Marcellus'] text-[#7A6655] mt-0.5">
+                            Elige la talla de cada set de forma independiente. Si repetiste un diseño, puedes escoger tallas distintas.
+                          </p>
                         </div>
-                      );
-                    })
+                      </div>
+
+                      <div className="space-y-3">
+                        {setSelections.map((selection, index) => {
+                          const selectedDesign = getSetDesign(selection);
+                          const isReady = !!selectedDesign && !!selection.size && isSizeAvailableForDesign(selectedDesign, selection.size as SizeType);
+                          const previewImg = resolveImageUrl(selectedDesign?.image) || getAssignedAistudioImage({ id: selectedDesign?.id, name: selectedDesign?.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI;
+                          return (
+                            <div key={selection.uid} className="p-3 sm:p-3.5 rounded-2xl border border-[#E8DEC9] bg-[#FAF7F2]/70 space-y-3">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="flex items-start gap-3 min-w-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => { setZoomImageSrc(previewImg); setZoomImageTitle(selectedDesign?.title || `Set ${index + 1}`); setIsZoomOpen(true); }}
+                                    className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-[#DFD1BD] bg-[#EFE8DD] shrink-0 cursor-pointer group"
+                                    title="Ver foto"
+                                  >
+                                    <img src={previewImg} alt={selectedDesign?.title || 'Diseño'} referrerPolicy="no-referrer" data-aistudio-fallback={getAssignedAistudioImage({ id: selectedDesign?.id, name: selectedDesign?.title, kind: 'promo' }) || ''} onError={(e) => handleImageError(e, getAssignedAistudioImage({ id: selectedDesign?.id, name: selectedDesign?.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI)} className="w-full h-full object-cover" />
+                                    <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                      <ZoomIn className="w-4 h-4 text-white" />
+                                    </div>
+                                  </button>
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span className="text-[10px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#9C7954]">Set {index + 1}</span>
+                                      <span className={`text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${isReady ? 'bg-[#F1F7EE] border-emerald-600/40 text-emerald-800' : 'bg-[#FFF9EC] border-[#D4AF37]/50 text-[#9C7954]'}`}>
+                                        {isReady ? 'Listo' : 'Falta talla'}
+                                      </span>
+                                    </div>
+                                    <p className="text-xs sm:text-sm font-['Cinzel'] font-bold text-[#5D3704] uppercase leading-snug break-words">
+                                      {selectedDesign?.title || 'Diseño'}
+                                    </p>
+                                    <p className="text-[10px] sm:text-[11px] font-['Marcellus'] text-[#7A6655] leading-snug mt-0.5 line-clamp-2">
+                                      {selectedDesign?.description || selectedDesign?.fullDesc || 'Set Press On artesanal reutilizable.'}
+                                    </p>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => removeSetSelectionByUid(selection.uid)}
+                                  className="p-1.5 rounded-lg text-[#8C7664] hover:text-[#5D3704] hover:bg-[#F5EBE1] cursor-pointer shrink-0"
+                                  title="Quitar este set"
+                                  aria-label={`Quitar set ${index + 1}`}
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <label className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">
+                                    Talla del set {index + 1}:
+                                  </label>
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowSizeChart(true)}
+                                    className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704] underline underline-offset-2 cursor-pointer hover:text-[#C89D3C] flex items-center gap-1"
+                                  >
+                                    <Ruler className="w-3 h-3" />
+                                    <span>VER TABLA DE TALLAS</span>
+                                  </button>
+                                </div>
+                                <div className="grid grid-cols-4 gap-1.5">
+                                  {(['XS', 'S', 'M', 'L'] as SizeType[]).map((size) => {
+                                    const available = selectedDesign ? isSizeAvailableForDesign(selectedDesign, size) : true;
+                                    const isSelected = selection.size === size;
+                                    return (
+                                      <button
+                                        key={size}
+                                        type="button"
+                                        disabled={!available}
+                                        onClick={() => available && updateSetSize(index, size)}
+                                        className={`py-2 px-1 rounded-lg border text-[11px] font-['Cinzel'] font-bold transition-all flex flex-col items-center justify-center ${
+                                          !available
+                                            ? 'bg-gray-100/70 text-gray-400 border-gray-300 line-through opacity-60 cursor-not-allowed'
+                                            : isSelected
+                                            ? 'bg-[#F5EBE1] text-[#5D3704] border-[#5D3704] cursor-pointer'
+                                            : 'bg-[#FAF7F2] text-[#5D3704]/80 border-[#DFD1BD] hover:border-[#5D3704]/50 cursor-pointer'
+                                        }`}
+                                      >
+                                        <span>{size}</span>
+                                        {!available && <span className="text-[8px] font-['Cinzel'] font-bold text-rose-700 block mt-0.5 no-underline uppercase tracking-wider">Agotado</span>}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
                   )}
 
                   <div className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#D4AF37]/60 flex items-start gap-2.5 shadow-2xs">
                     <Gift className="w-4 h-4 text-[#C89D3C] shrink-0 mt-0.5" />
                     <p className="text-xs font-['Marcellus'] text-[#5D3704]/90 leading-relaxed">
-                      <strong>Ambos sets incluyen {includedKitInfo.duoLabel} de regalo</strong> sin costo adicional.
+                      <strong>Cada set incluye su {includedKitInfo.label} de regalo</strong> sin costo adicional.
                     </p>
                   </div>
-
-                </div>
-              ) : isQuantityPromoFlow ? (
-                <div className="space-y-4">
-                  {/* Cantidad de sets */}
-                  <div className="p-4 rounded-2xl bg-white border border-[#DFD1BD] shadow-2xs space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">Cantidad de sets</label>
-                        <p className="text-[11px] font-['Marcellus'] text-[#7A6655] mt-0.5">Pares en promo: cada 2 sets = S/. {pairPrice.toFixed(2)}. Un set suelto = S/. {unitPrice.toFixed(2)}.</p>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button type="button" onClick={() => updateQuantity(quantity - 1)} className="w-9 h-9 rounded-xl border border-[#D4AF37]/60 bg-[#FAF7F2] text-[#5D3704] font-bold cursor-pointer">-</button>
-                        <span className="w-8 text-center text-sm font-['Cinzel'] font-bold text-[#5D3704]">{quantity}</span>
-                        <button type="button" onClick={() => updateQuantity(quantity + 1)} className="w-9 h-9 rounded-xl border border-[#D4AF37]/60 bg-[#FAF7F2] text-[#5D3704] font-bold cursor-pointer">+</button>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {[1,2,3,4,5].map((n) => (
-                        <button key={n} type="button" onClick={() => updateQuantity(n)} className={`px-3 py-1.5 rounded-lg border text-[11px] font-['Cinzel'] font-bold cursor-pointer ${quantity===n ? 'bg-[#F5EBE1] border-[#5D3704] text-[#5D3704]' : 'bg-[#FAF7F2] border-[#DFD1BD] text-[#5D3704]/80'}`}>
-                          {n} {n===1?'set':'sets'}
-                        </button>
-                      ))}
-                      <span className="text-[10px] font-['Marcellus'] text-[#7A6655] self-center">(+ usa los botones para más)</span>
-                    </div>
-                    <div className="rounded-xl bg-[#FAF7F2] border border-[#E8DEC9] p-3 text-[11px] font-['Marcellus'] text-[#5D3704] flex flex-wrap gap-x-4 gap-y-1">
-                      <span><strong>Desglose:</strong> {pairsCount} par(es) x S/. {pairPrice.toFixed(2)} + {singlesCount} suelto(s) x S/. {unitPrice.toFixed(2)}</span>
-                      <span className="font-['Cinzel'] font-bold text-[#C89D3C]">Total sets: S/. {promoSetsTotal.toFixed(2)}</span>
-                    </div>
-                  </div>
-
-                  {/* Selección por set */}
-                  {setSelections.map((selection, index) => {
-                    const selectedDesign = getSetDesign(selection);
-                    const isReady = !!selectedDesign && !!selection.size && isSizeAvailableForDesign(selectedDesign, selection.size as SizeType);
-                    const previewImg = resolveImageUrl(selectedDesign?.image) || getAssignedAistudioImage({ id: selectedDesign?.id, name: selectedDesign?.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI;
-                    return (
-                      <div key={index} className="p-4 rounded-2xl bg-white border border-[#DFD1BD] shadow-2xs space-y-3">
-                        <div className="flex items-center justify-between gap-2 border-b border-[#E8DEC9] pb-2">
-                          <span className="text-xs sm:text-sm font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704]">SET {index + 1}</span>
-                          <span className={`text-[9px] font-['Cinzel'] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${isReady ? 'bg-[#F1F7EE] border-emerald-600/50 text-emerald-800' : 'bg-[#FAF7F2] border-[#D4AF37]/50 text-[#9C7954]'}`}>{isReady ? 'LISTO' : 'PENDIENTE'}</span>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-[96px_1fr] gap-3 items-start">
-                          <button type="button" onClick={() => { setZoomImageSrc(previewImg); setZoomImageTitle(selectedDesign?.title || `Set ${index+1}`); setIsZoomOpen(true); }} className="relative group w-full sm:w-24 h-28 sm:h-24 rounded-xl overflow-hidden border border-[#DFD1BD] bg-[#FAF7F2] cursor-pointer" title="Ver diseño">
-                            <img src={previewImg} alt={selectedDesign?.title || 'Diseño'} referrerPolicy="no-referrer" data-aistudio-fallback={getAssignedAistudioImage({ id: selectedDesign?.id, name: selectedDesign?.title, kind: 'promo' }) || ''} onError={(e) => handleImageError(e, getAssignedAistudioImage({ id: selectedDesign?.id, name: selectedDesign?.title, kind: 'promo' }) || IMAGE_FALLBACK_DATA_URI)} className="w-full h-full object-cover" />
-                            <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                              <span className="bg-[#FAF7F2]/95 text-[#5D3704] text-[9px] font-['Cinzel'] font-bold px-2 py-1 rounded-full border border-[#5D3704]/20">VER</span>
-                            </div>
-                          </button>
-                          <div className="space-y-2 min-w-0">
-                            <label className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">Diseño del set {index + 1}:</label>
-                            <select value={selection.designId} onChange={(e) => updateSetDesign(index, e.target.value)} className="w-full p-2.5 rounded-xl border border-[#DFD1BD] bg-[#FAF7F2] text-xs font-['Marcellus'] text-[#5D3704]">
-                              <option value="">Selecciona un diseño...</option>
-                              {participatingPressOnDesigns.map((d) => (
-                                <option key={d.id} value={d.id}>{d.title}</option>
-                              ))}
-                            </select>
-                            <p className="text-[10px] font-['Marcellus'] text-[#7A6655]">Puedes repetir el mismo diseño en varios sets.</p>
-                          </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <label className="text-[11px] font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">Talla del set {index + 1}:</label>
-                            <button type="button" onClick={() => { setZoomImageSrc(previewImg); setZoomImageTitle(selectedDesign?.title || `Set ${index+1}`); setShowSizeChart(true); }} className="text-[10px] font-['Cinzel'] font-bold text-[#5D3704] underline underline-offset-2 cursor-pointer">Ver tabla de tallas</button>
-                          </div>
-                          <div className="grid grid-cols-4 gap-1.5">
-                            {(['XS','S','M','L'] as SizeType[]).map((size) => {
-                              const available = selectedDesign ? isSizeAvailableForDesign(selectedDesign, size) : true;
-                              const isSelected = selection.size === size;
-                              return (
-                                <button key={size} type="button" disabled={!available} onClick={() => available && updateSetSize(index, size)} className={`py-2 px-1 rounded-lg border text-[11px] font-['Cinzel'] font-bold transition-all flex flex-col items-center justify-center ${!available ? 'bg-gray-100/70 text-gray-400 border-gray-300 line-through opacity-60 cursor-not-allowed' : isSelected ? 'bg-[#F5EBE1] text-[#5D3704] border-[#5D3704] cursor-pointer' : 'bg-[#FAF7F2] text-[#5D3704]/80 border-[#DFD1BD] hover:border-[#5D3704]/50 cursor-pointer'}`}>
-                                  <span>{size}</span>
-                                  {!available && <span className="text-[8px] font-['Cinzel'] font-bold text-rose-700 block mt-0.5 no-underline uppercase tracking-wider">Agotado</span>}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  <div className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#D4AF37]/60 flex items-start gap-2.5 shadow-2xs">
-                    <Gift className="w-4 h-4 text-[#C89D3C] shrink-0 mt-0.5" />
-                    <p className="text-xs font-['Marcellus'] text-[#5D3704]/90 leading-relaxed"><strong>Cada set incluye su {includedKitInfo.label} de regalo</strong> sin costo adicional.</p>
-                  </div>
-                </div>
+                </>
               ) : (
                 <>
                   {/* SELECCIONA TU TALLA */}
