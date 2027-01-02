@@ -66,11 +66,11 @@ const ALL_SIZE_CHARTS: {
     title: 'Tabla I: Punta Almendra',
     description: 'Guía de referencia para saber escoger tu talla:',
     rows: [
-      { finger: 'Pulgar', xs: '1.5 cm (3)', s: '1.6 cm (2)', m: '1.7 cm (1)', l: '1.8 cm (0)' },
-      { finger: 'Índice', xs: '1.1 cm (6)', s: '1.2 cm (5)', m: '1.3 cm (4)', l: '1.4 cm (3)' },
-      { finger: 'Medio', xs: '1.2 cm (5)', s: '1.3 cm (4)', m: '1.4 cm (3)', l: '1.5 cm (2)' },
-      { finger: 'Anular', xs: '1.1 cm (6)', s: '1.2 cm (5)', m: '1.3 cm (4)', l: '1.4 cm (3)' },
-      { finger: 'Meñique', xs: '0.8 cm (11)', s: '0.9 cm (10)', m: '1.0 cm (9)', l: '1.1 cm (8)' },
+      { finger: 'Pulgar', xs: '1.23 cm (#2)', s: '1.31 cm (#1)', m: '1.41 cm (#0)', l: '1.50 cm (#0)' },
+      { finger: 'Índice', xs: '1.04 cm (#5)', s: '1.10 cm (#4)', m: '1.19 cm (#3)', l: '1.23 cm (#2)' },
+      { finger: 'Medio', xs: '1.10 cm (#4)', s: '1.19 cm (#3)', m: '1.23 cm (#2)', l: '1.31 cm (#1)' },
+      { finger: 'Anular', xs: '1.04 cm (#5)', s: '1.10 cm (#4)', m: '1.19 cm (#3)', l: '1.23 cm (#2)' },
+      { finger: 'Meñique', xs: '0.76 cm (#10)', s: '0.85 cm (#9)', m: '0.94 cm (#8)', l: '0.97 cm (#7)' },
     ],
   },
   {

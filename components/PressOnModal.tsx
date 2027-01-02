@@ -67,11 +67,11 @@ const ALL_SIZE_CHARTS: {
     title: 'Tabla I: Punta Almendra',
     description: 'Guía de referencia para saber escoger tu talla:',
     rows: [
-      { finger: 'Pulgar', xs: '1.5 cm (3)', s: '1.6 cm (2)', m: '1.7 cm (1)', l: '1.8 cm (0)' },
-      { finger: 'Índice', xs: '1.1 cm (6)', s: '1.2 cm (5)', m: '1.3 cm (4)', l: '1.4 cm (3)' },
-      { finger: 'Medio', xs: '1.2 cm (5)', s: '1.3 cm (4)', m: '1.4 cm (3)', l: '1.5 cm (2)' },
-      { finger: 'Anular', xs: '1.1 cm (6)', s: '1.2 cm (5)', m: '1.3 cm (4)', l: '1.4 cm (3)' },
-      { finger: 'Meñique', xs: '0.8 cm (11)', s: '0.9 cm (10)', m: '1.0 cm (9)', l: '1.1 cm (8)' },
+      { finger: 'Pulgar', xs: '1.23 cm (#2)', s: '1.31 cm (#1)', m: '1.41 cm (#0)', l: '1.50 cm (#0)' },
+      { finger: 'Índice', xs: '1.04 cm (#5)', s: '1.10 cm (#4)', m: '1.19 cm (#3)', l: '1.23 cm (#2)' },
+      { finger: 'Medio', xs: '1.10 cm (#4)', s: '1.19 cm (#3)', m: '1.23 cm (#2)', l: '1.31 cm (#1)' },
+      { finger: 'Anular', xs: '1.04 cm (#5)', s: '1.10 cm (#4)', m: '1.19 cm (#3)', l: '1.23 cm (#2)' },
+      { finger: 'Meñique', xs: '0.76 cm (#10)', s: '0.85 cm (#9)', m: '0.94 cm (#8)', l: '0.97 cm (#7)' },
     ],
   },
   {
@@ -1226,7 +1226,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                     {renderDeliveryModeBanner()}
                   </div>
 
-                  {/* Sets Grid - Clean Cards with Photo, Name, Price, and "ELEGIR ♥" */}
+                  {/* Sets Grid - Clean Cards with Photo, Name, Price, and "ELEGIR" */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5 pt-2 max-h-[62vh] overflow-y-auto pr-1">
                     {catalogItems.map((item, idx) => {
                       const isSelected = selectedSetIndex === idx;
@@ -1309,7 +1309,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                             </div>
                           </div>
 
-                          {/* Card Footer: Price & ELEGIR ♥ Button */}
+                          {/* Card Footer: Price & ELEGIR Button */}
                           <div className="p-4 pt-0">
                             <div className="pt-3 border-t border-[#F2ECE4] flex items-center justify-between">
                               <span className="font-['Cinzel'] font-bold text-sm sm:text-base text-[#C89D3C]">
@@ -1324,7 +1324,7 @@ export const PressOnModal: React.FC<PressOnModalProps> = ({ isOpen, onClose }) =
                                 }}
                                 className="py-2 px-3.5 rounded-xl bg-[#F5EBE1] border border-[#5D3704]/40 hover:bg-[#ebdccf] text-[#5D3704] font-['Cinzel'] font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
                               >
-                                <span>ELEGIR ♥</span>
+                                <span>ELEGIR</span>
                               </button>
                             </div>
                           </div>
