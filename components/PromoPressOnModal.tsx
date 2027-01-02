@@ -864,6 +864,10 @@ export const PromoPressOnModal: React.FC = () => {
               {isQuantityPromoFlow ? (
                 <>
                   {/* Cuadrícula visual de diseños participantes */}
+                  <div className="p-2.5 rounded-xl bg-amber-50/90 border border-amber-300/80 text-amber-950 text-[11px] font-['Marcellus'] flex items-center gap-2 shadow-2xs">
+                    <BeeCoinIcon className="w-4 h-4 shrink-0" />
+                    <span>Las tarifas de promoción no acumulan BeeCoins ni beneficios VIP.</span>
+                  </div>
                   <div className="p-4 rounded-2xl bg-white border border-[#DFD1BD] shadow-2xs space-y-3">
                     <div className="flex items-start justify-between gap-3 border-b border-[#E8DEC9] pb-2.5">
                       <div>
