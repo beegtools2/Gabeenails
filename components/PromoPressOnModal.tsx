@@ -872,10 +872,10 @@ export const PromoPressOnModal: React.FC = () => {
                     <div className="flex items-start justify-between gap-3 border-b border-[#E8DEC9] pb-2.5">
                       <div>
                         <label className="text-xs font-['Cinzel'] font-bold uppercase tracking-wider text-[#5D3704] block">
-                          Elige tus diseños Press On
+                          Elige tus diseños favoritos
                         </label>
                         <p className="text-[11px] font-['Marcellus'] text-[#7A6655] mt-0.5">
-                          Toca un diseño para agregarlo. Puedes elegir 1, 2, 3 o más sets y repetir el mismo diseño (por ejemplo, para tallas distintas).
+                          Selecciona alguno para agregarlo, puedes seleccionar varios o repetir el mismo diseño y luego selecciona tu talla.
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
@@ -966,8 +966,6 @@ export const PromoPressOnModal: React.FC = () => {
 
                     <div className="rounded-xl bg-[#FAF7F2] border border-[#E8DEC9] p-3 text-[11px] font-['Marcellus'] text-[#5D3704] flex flex-wrap gap-x-4 gap-y-1">
                       <span><strong>Promo:</strong> 1 set S/. {unitPrice.toFixed(2)} · 2 sets S/. {pairPrice.toFixed(2)} (cada par)</span>
-                      <span><strong>Tu selección:</strong> {pairsCount} par(es) + {singlesCount} suelto(s)</span>
-                      <span className="font-['Cinzel'] font-bold text-[#C89D3C]">Total: S/. {promoSetsTotal.toFixed(2)}</span>
                     </div>
                   </div>
 
